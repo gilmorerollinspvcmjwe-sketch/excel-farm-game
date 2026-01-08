@@ -1,51 +1,241 @@
 
 import React, { useState } from 'react';
-import { CellData, VisibilityState, GamePhase, CellType, DiscoveryType, ItemType, ResourceState, ItemCategory } from '../../types';
+import { CellData, VisibilityState, GamePhase, CellType, ItemType, ResourceState, ItemCategory, ZoneData } from '../../types';
 import { BUILDINGS, ITEMS, TERRAINS } from '../../data/gameData';
-import { Coins, Package, Sprout, Database, Pickaxe, Info, Users, Briefcase, PlusCircle, MinusCircle, UserPlus, Eye, Battery } from 'lucide-react';
-import { getPotentialDrops } from '../../systems/farmingSystem';
+import { Coins, Maximize, Map, Trash2, Info, Users, UserPlus, MinusCircle, Sprout, Pickaxe, Eye, ChevronRight, ChevronLeft, Lock, PlusCircle } from 'lucide-react';
 
 interface SidebarProps {
   selectedCell: { x: number; y: number } | null;
+  selectedCells: { x: number; y: number }[];
   grid: CellData[][];
+  zones: ZoneData[];
   gamePhase: GamePhase;
   resources: ResourceState;
   workers: any[];
-  logs: any[];
-  tickCount: number;
   onAssignWorker: (cellId: string) => void;
   onRecruitWorker?: () => void;
   onBuyItem: (item: ItemType, amount: number) => void;
   onSellItem: (item: ItemType, amount: number) => void;
-  onExplore?: (x: number, y: number) => void; // New prop
+  onExplore?: (x: number, y: number) => void;
+  onDemolish: () => void;
+  onCreateZone: (name: string, color: string) => void;
+  onUpdateZonePolicy: (id: string, policy: any) => void;
+  onMergeBuildings: () => void;
+  onBuyLand: (x: number, y: number) => void;
+  playerId: string;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ 
-    selectedCell, grid, gamePhase, resources, workers, logs, tickCount, onAssignWorker, onRecruitWorker, onBuyItem, onSellItem, onExplore 
+    selectedCell, selectedCells, grid, gamePhase, resources, workers, playerId,
+    onAssignWorker, onRecruitWorker, onBuyItem, onSellItem, onExplore, onDemolish,
+    onMergeBuildings, onBuyLand
 }) => {
   const [marketTab, setMarketTab] = useState<'BUY' | 'SELL'>('BUY');
+  const [isCollapsed, setIsCollapsed] = useState(false);
 
-  const checkAdjacency = (x: number, y: number): boolean => {
-      const neighbors = [
-          { dx: 0, dy: -1 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }, { dx: 1, dy: 0 }
-      ];
-      for (const n of neighbors) {
-          const nx = x + n.dx;
-          const ny = y + n.dy;
-          if (ny >= 0 && ny < grid.length && nx >= 0 && nx < grid[0].length) {
-              if (grid[ny][nx].visibility === VisibilityState.VISIBLE) return true;
-          }
-      }
-      return false;
+  if (isCollapsed) {
+      return (
+          <div className="w-8 bg-gray-100 border-l border-gray-300 flex flex-col items-center py-4 cursor-pointer hover:bg-gray-200 transition-colors z-30 h-full shadow-md" onClick={() => setIsCollapsed(false)}>
+              <Info size={16} className="text-gray-500"/>
+              <div className="flex-1"></div>
+              <ChevronLeft size={16} className="text-gray-400"/>
+          </div>
+      );
+  }
+
+  const renderCellDetails = (c: CellData) => {
+    // 1. Explore Logic (Priority: Hidden cells must be explored first)
+    if (c.visibility === VisibilityState.HIDDEN) {
+         const neighbors = [{dx:0, dy:1}, {dx:0, dy:-1}, {dx:1, dy:0}, {dx:-1, dy:0}];
+         let adjacentToVisible = false;
+         for (const n of neighbors) {
+             const ny = c.y + n.dy;
+             const nx = c.x + n.dx;
+             if (grid[ny] && grid[ny][nx] && grid[ny][nx].visibility === VisibilityState.VISIBLE) {
+                 adjacentToVisible = true;
+                 break;
+             }
+         }
+
+         return (
+            <div className="p-4 space-y-4">
+                 <div className="text-sm text-gray-500 italic bg-gray-50 p-4 rounded-lg border border-gray-200 text-center">
+                     <div className="font-bold mb-2 text-gray-700">未知区域</div>
+                     <p className="text-xs">这片区域被迷雾覆盖。</p>
+                 </div>
+                 {onExplore && (
+                     <button 
+                        onClick={() => onExplore(c.x, c.y)} 
+                        disabled={resources.stamina < 10 || !adjacentToVisible} 
+                        className="w-full py-3 bg-indigo-600 text-white rounded shadow-md text-xs font-bold flex items-center justify-center gap-2 hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                     >
+                         <Eye size={16} /> 派遣侦查 (消耗 10 体力)
+                     </button>
+                 )}
+                 {!adjacentToVisible && <div className="text-center text-[10px] text-red-400">只能侦查可见区域周边的迷雾。</div>}
+            </div>
+        );
+    }
+
+    // 2. Unowned Land Logic (Visible but not owned)
+    if (c.ownerId !== playerId && c.type === CellType.EMPTY) {
+         // Check if adjacent to owned land
+         let adjacentToOwned = false;
+         const neighbors = [{dx:0, dy:1}, {dx:0, dy:-1}, {dx:1, dy:0}, {dx:-1, dy:0}];
+         for (const n of neighbors) {
+             const ny = c.y + n.dy;
+             const nx = c.x + n.dx;
+             if (grid[ny] && grid[ny][nx] && grid[ny][nx].ownerId === playerId) {
+                 adjacentToOwned = true;
+                 break;
+             }
+         }
+
+         return (
+            <div className="p-6 space-y-6 text-center">
+                 <div className="p-4 bg-gray-100 rounded-full mx-auto w-16 h-16 flex items-center justify-center">
+                     <Lock size={32} className="text-gray-400"/>
+                 </div>
+                 <div>
+                     <div className="font-bold text-gray-700">未开发土地</div>
+                     <div className="text-xs text-gray-500 mt-1">这块土地目前归市政所有。</div>
+                 </div>
+                 {adjacentToOwned ? (
+                     <button 
+                        onClick={() => onBuyLand(c.x, c.y)}
+                        disabled={resources.gold < 100}
+                        className="w-full py-2 bg-[#217346] text-white rounded shadow-sm hover:bg-[#1a5c38] font-bold text-xs disabled:opacity-50 disabled:cursor-not-allowed"
+                     >
+                         购买地契 ($100)
+                     </button>
+                 ) : (
+                     <div className="text-xs text-red-500 bg-red-50 p-2 rounded">
+                         必须先购买相邻的土地。
+                     </div>
+                 )}
+            </div>
+         );
+    }
+
+    if (c.type === CellType.MARKET) return <div className="p-4 h-full">{renderMarket()}</div>;
+
+    const bDef = BUILDINGS[c.type];
+    const terrainName = TERRAINS[c.terrain] ? TERRAINS[c.terrain].name : c.terrain;
+    const label = bDef ? bDef.name : (c.item ? ITEMS[c.item].name : (c.type === CellType.EMPTY ? '空地' : c.type));
+    const workerAssigned = workers.find(w => w.assignedCellId === c.id);
+
+    return (
+        <div className="text-xs space-y-4 p-4">
+            {/* Header / Main Info */}
+            <div className="bg-white rounded-lg p-3 shadow-sm border border-gray-200">
+                <div className="flex items-center justify-between mb-2">
+                     <span className="font-bold text-lg text-gray-800">{label}</span>
+                     <span className="text-[10px] font-mono text-gray-400 bg-gray-100 px-1 rounded">{c.id}</span>
+                </div>
+                <div className="text-gray-500 mb-2 flex items-center gap-1">
+                     <Map size={12}/> {terrainName} ({c.biome})
+                </div>
+                {bDef && <div className="text-gray-600 italic border-l-2 border-blue-400 pl-2 my-2 text-[11px]">{bDef.description}</div>}
+            </div>
+
+            {/* Actions */}
+            <div className="flex gap-2">
+                {c.type !== CellType.EMPTY && c.type !== CellType.CAMP && (
+                    <button onClick={onDemolish} className="flex-1 py-2 bg-red-50 text-red-600 border border-red-200 rounded hover:bg-red-100 flex items-center justify-center gap-1 font-bold transition-colors">
+                        <Trash2 size={14}/> 拆除建筑
+                    </button>
+                )}
+            </div>
+
+            {/* Merge Info */}
+            {c.mergeData && (
+                <div className="bg-purple-50 p-3 rounded-lg border border-purple-200 text-purple-800 shadow-sm">
+                    <div className="font-bold flex items-center gap-2 mb-1"><Maximize size={14}/> 联合建筑群</div>
+                    <div className="grid grid-cols-2 gap-2 text-[10px]">
+                        <div>规模: <span className="font-bold">{c.mergeData.width}x{c.mergeData.height}</span></div>
+                        <div>效率加成: <span className="font-bold text-purple-600">+{(c.mergeData.width * c.mergeData.height * 2)}%</span></div>
+                    </div>
+                </div>
+            )}
+
+            {/* Worker Panel */}
+            <div className="bg-gray-50 p-3 rounded-lg border border-gray-200 shadow-sm">
+                <div className="flex justify-between items-center mb-3">
+                    <span className="font-bold text-gray-700 flex items-center gap-1"><Users size={14}/> 人员分配</span>
+                    {onRecruitWorker && !workerAssigned && (
+                       <button onClick={onRecruitWorker} disabled={resources.gold < 100 || resources.population >= resources.maxPopulation} className="text-[10px] text-blue-600 hover:underline disabled:text-gray-400">
+                           招聘员工
+                       </button>
+                    )}
+                </div>
+                {workerAssigned ? (
+                     <div className="flex justify-between items-center bg-white p-2 rounded border border-gray-200 shadow-sm">
+                         <div className="flex flex-col">
+                             <span className="font-bold text-blue-700 flex items-center gap-1"><UserPlus size={12}/> {workerAssigned.name}</span>
+                             <span className="text-[9px] text-gray-400">正在工作</span>
+                         </div>
+                         <button onClick={() => onAssignWorker(c.id)} className="text-red-500 hover:bg-red-50 p-1 rounded transition-colors" title="解雇/移除"><MinusCircle size={16}/></button>
+                     </div>
+                ) : (
+                    <button 
+                        onClick={() => onAssignWorker(c.id)}
+                        disabled={workers.filter(w => !w.assignedCellId).length === 0}
+                        className={`w-full py-2 rounded text-[11px] border flex justify-center items-center gap-2 font-bold transition-all
+                            ${workers.filter(w => !w.assignedCellId).length > 0 ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-md' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}
+                        `}
+                    >
+                        <PlusCircle size={14}/> 分配空闲员工 ({workers.filter(w => !w.assignedCellId).length})
+                    </button>
+                )}
+            </div>
+
+            {/* Farm/Stats Details */}
+             {c.type === CellType.FARM && (
+                <div className="bg-emerald-50 border border-emerald-200 p-3 rounded-lg space-y-2 text-emerald-900">
+                    <div className="font-bold flex items-center gap-1"><Sprout size={14}/> 耕作状态</div>
+                    <div className="flex justify-between text-[11px]">
+                         <span>肥力:</span>
+                         <span className="font-mono">{c.fertility * 100}%</span>
+                    </div>
+                    <div className="flex justify-between text-[11px]">
+                         <span>水分:</span>
+                         <span className={c.isWatered ? "text-blue-600 font-bold" : "text-gray-500"}>{c.isWatered ? "湿润" : "干燥"}</span>
+                    </div>
+                    {c.item && (
+                         <div className="mt-2 pt-2 border-t border-emerald-200">
+                              <div className="font-bold text-emerald-800 mb-1">{ITEMS[c.item].name}</div>
+                              <div className="w-full bg-emerald-200 h-2 rounded-full overflow-hidden">
+                                  <div className="bg-emerald-600 h-full transition-all" style={{width: `${c.growth}%`}}></div>
+                              </div>
+                              <div className="text-right text-[10px] mt-0.5">{Math.floor(c.growth)}% 生长</div>
+                         </div>
+                    )}
+                </div>
+            )}
+            
+             {/* Resource Node */}
+             {c.type === CellType.EMPTY && c.resourceAmount > 0 && (
+                <div className="bg-amber-50 border border-amber-200 p-3 rounded-lg space-y-2">
+                    <div className="flex justify-between items-center">
+                        <span className="text-amber-800 font-bold flex items-center gap-2"><Pickaxe size={14}/> 资源储量</span>
+                        <span className="font-mono font-bold text-amber-900 text-lg">{c.resourceAmount}</span>
+                    </div>
+                    <div className="text-[10px] text-amber-700">派遣员工或使用采集工具进行开采。</div>
+                </div>
+            )}
+        </div>
+    );
   };
-
+  
   const renderMarket = () => {
-      // Filter items for buying/selling
       const buyableItems = Object.values(ITEMS).filter(i => (i.category === ItemCategory.SEED || i.category === ItemCategory.ANIMAL || i.category === ItemCategory.CONSUMABLE || i.category === ItemCategory.MATERIAL) && i.buyPrice < 999);
       const sellableInventory = Object.entries(resources.inventory).filter(([k, v]) => (v as number) > 0);
 
       return (
-          <div className="flex flex-col h-full bg-white">
+          <div className="flex flex-col h-full bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+              <div className="bg-gray-100 p-2 font-bold text-gray-700 text-sm flex items-center gap-2">
+                  <Coins size={16} /> 交易市场
+              </div>
               <div className="flex border-b border-gray-200">
                   <button onClick={() => setMarketTab('BUY')} className={`flex-1 py-2 text-xs font-bold ${marketTab === 'BUY' ? 'bg-blue-50 text-blue-600 border-b-2 border-blue-600' : 'text-gray-500 hover:bg-gray-50'}`}>买入</button>
                   <button onClick={() => setMarketTab('SELL')} className={`flex-1 py-2 text-xs font-bold ${marketTab === 'SELL' ? 'bg-green-50 text-green-600 border-b-2 border-green-600' : 'text-gray-500 hover:bg-gray-50'}`}>卖出</button>
@@ -57,7 +247,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           <div key={item.type} className="flex justify-between items-center p-2 border border-gray-200 rounded hover:border-blue-300 transition-all bg-white shadow-sm">
                               <div>
                                   <div className="font-bold text-xs">{item.name}</div>
-                                  <div className="text-[10px] text-gray-500">{item.description}</div>
+                                  <div className="text-[10px] text-gray-500 line-clamp-1">{item.description}</div>
                               </div>
                               <button 
                                 onClick={() => onBuyItem(item.type, 1)}
@@ -96,258 +286,57 @@ export const Sidebar: React.FC<SidebarProps> = ({
       );
   };
 
-  const renderCellDetails = (c: CellData) => {
-    if (c.visibility === VisibilityState.HIDDEN && gamePhase !== GamePhase.SPAWN_SELECTION) {
-        // Check if adjacent to explore
-        const canExplore = checkAdjacency(c.x, c.y);
+  const renderMultiSelectActions = () => {
+      return (
+          <div className="p-4 space-y-4">
+              <div className="bg-blue-50 border border-blue-200 p-3 rounded-lg shadow-sm">
+                  <div className="font-bold text-blue-800 text-sm mb-2 flex items-center gap-2"><Maximize size={16}/> 批量操作</div>
+                  <div className="text-xs text-blue-600 mb-3 font-semibold">已选中 {selectedCells.length} 个地块</div>
+                  
+                  {/* Demolish All */}
+                  <button 
+                    onClick={onDemolish}
+                    className="w-full py-2 bg-red-100 text-red-600 border border-red-200 rounded text-xs hover:bg-red-200 flex items-center justify-center gap-2 mb-2 font-bold transition-colors"
+                  >
+                      <Trash2 size={14}/> 批量拆除 (返还50%)
+                  </button>
 
-        return (
-            <div className="p-4 space-y-4">
-                 <div className="text-xs text-gray-400 italic bg-gray-50 p-2 rounded border border-gray-200">
-                     <div className="font-bold mb-1">未知区域</div>
-                     此地块被迷雾覆盖，未连接到公司网络。
-                 </div>
-                 {canExplore && onExplore && (
-                     <button 
-                        onClick={() => onExplore(c.x, c.y)}
-                        disabled={resources.stamina < 10}
-                        className="w-full py-2 bg-indigo-600 text-white rounded text-xs flex items-center justify-center gap-2 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
-                     >
-                         <Eye size={14} /> 派遣侦查 (消耗 10 体力)
-                     </button>
-                 )}
-            </div>
-        );
-    }
-
-    if (c.type === CellType.MARKET) {
-        return renderMarket();
-    }
-
-    const bDef = BUILDINGS[c.type];
-    const iDef = c.item ? ITEMS[c.item] : null;
-    const terrainName = TERRAINS[c.terrain] ? TERRAINS[c.terrain].name : c.terrain;
-    const label = BUILDINGS[c.type] ? BUILDINGS[c.type].name : (c.item ? ITEMS[c.item].name : (c.type === CellType.EMPTY ? '空地' : c.type));
-
-    const potentialDrops = getPotentialDrops(c);
-    const workerAssigned = workers.find(w => w.assignedCellId === c.id);
-
-    return (
-        <div className="text-xs space-y-3 p-4">
-            <div className="grid grid-cols-2 gap-2 text-gray-600 border-b border-gray-100 pb-2">
-            <span>坐标:</span> <span className="font-mono text-black">{c.id}</span>
-            <span>地形:</span> <span className="font-mono text-black">{terrainName}</span>
-            <span>类型:</span> <span className="font-bold text-black">{label}</span>
-            </div>
-
-            {/* HR / Worker Assignment Panel */}
-            <div className="bg-gray-100 p-2 rounded border border-gray-300">
-                <div className="flex justify-between items-center mb-2">
-                    <span className="font-bold text-gray-700 flex items-center gap-1"><Users size={12}/> 人员分配</span>
-                </div>
-                {workerAssigned ? (
-                     <div className="flex justify-between items-center bg-white p-2 rounded border border-gray-200">
-                         <div className="flex flex-col">
-                             <span className="font-bold text-blue-700">{workerAssigned.name} ({workerAssigned.id})</span>
-                             <span className="text-[9px] text-gray-500">正在工作</span>
-                         </div>
-                         <button 
-                            onClick={() => onAssignWorker(c.id)}
-                            className="text-red-600 hover:bg-red-50 p-1 rounded" title="撤回员工"
-                         >
-                             <MinusCircle size={16}/>
-                         </button>
-                     </div>
-                ) : (
-                    <div className="flex justify-between items-center">
-                        <span className="text-[10px] text-gray-400 italic">当前无人值守</span>
-                        <button 
-                            onClick={() => onAssignWorker(c.id)}
-                            disabled={workers.filter(w => !w.assignedCellId).length === 0}
-                            className={`flex items-center gap-1 px-2 py-1 rounded text-[10px] border
-                                ${workers.filter(w => !w.assignedCellId).length > 0 
-                                    ? 'bg-blue-600 text-white border-blue-700 hover:bg-blue-700' 
-                                    : 'bg-gray-200 text-gray-400 border-gray-300 cursor-not-allowed'}
-                            `}
-                        >
-                            <PlusCircle size={10}/> 分配员工
-                        </button>
-                    </div>
-                )}
-                {/* Automation Hint */}
-                <div className="mt-2 text-[9px] text-gray-500 border-t border-gray-200 pt-1">
-                    {c.type === CellType.FARM && "自动化: 浇水 (未收获时)"}
-                    {c.type === CellType.BARN && "自动化: 喂食 (消耗饲料)"}
-                    {(c.type === CellType.EMPTY && c.resourceAmount > 0) && "自动化: 每日采集资源"}
-                    {!(c.type === CellType.FARM || c.type === CellType.BARN || (c.type === CellType.EMPTY && c.resourceAmount > 0)) && "该区域无法执行自动化工作。"}
-                </div>
-            </div>
-
-            {/* Terrain Metadata Stats */}
-            <div className="grid grid-cols-2 gap-2 bg-gray-50 p-2 rounded border border-gray-100">
-                 <div className="flex flex-col">
-                     <span className="text-[10px] text-gray-400 flex items-center gap-1"><Sprout size={10}/> 肥力</span>
-                     <span className={`font-mono font-bold ${c.fertility > 1 ? 'text-green-600' : (c.fertility < 1 ? 'text-amber-600' : 'text-gray-700')}`}>
-                         {(c.fertility * 100).toFixed(0)}%
-                     </span>
-                 </div>
-                 <div className="flex flex-col">
-                     <span className="text-[10px] text-gray-400 flex items-center gap-1"><Database size={10}/> 丰富度</span>
-                     <span className={`font-mono font-bold ${c.resourceValue > 100 ? 'text-purple-600' : 'text-gray-700'}`}>
-                         {c.resourceValue}
-                     </span>
-                 </div>
-            </div>
-
-            {/* Resource Info for Empty/Nature Cells */}
-            {c.type === CellType.EMPTY && c.resourceAmount > 0 && (
-                <div className="bg-amber-50 border border-amber-200 p-2 rounded space-y-2">
-                    <div className="flex justify-between items-center">
-                        <span className="text-amber-800 font-bold flex items-center gap-1"><Pickaxe size={12}/> 可采集资源</span>
-                        <span className="font-mono font-bold text-amber-900">{c.resourceAmount}</span>
-                    </div>
-                    {potentialDrops.length > 0 && (
-                        <div className="flex flex-wrap gap-1 mt-1">
-                            {potentialDrops.map(drop => (
-                                <div key={drop.item} className="bg-white px-2 py-0.5 rounded border border-amber-100 text-[10px] text-gray-600 flex items-center gap-1" title={`概率: ${drop.chance}`}>
-                                    <span>{ITEMS[drop.item].name}</span>
-                                    <span className="text-[9px] text-gray-400">({drop.chance})</span>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </div>
-            )}
-            
-            {c.type === CellType.EMPTY && c.resourceAmount <= 0 && (
-                 <div className="text-gray-400 italic text-[10px] flex items-center gap-1"><Info size={10}/> 此地块资源枯竭</div>
-            )}
-
-            {/* Farm Specifics */}
-            {c.type === CellType.FARM && (
-                <div className="text-[10px] text-gray-500">
-                    <div>化肥时效: {(c.fertilizerTurns || 0) > 0 ? <span className="text-purple-600 font-bold">{c.fertilizerTurns} 天</span> : "无"}</div>
-                </div>
-            )}
-
-            {/* Animal/Crop Info */}
-            {iDef && (
-            <div className="bg-gray-50 p-2 rounded">
-                <div className="font-bold mb-1">{iDef.name}</div>
-                {iDef.isAnimal && (
-                    <>
-                        <div className="flex justify-between text-gray-500 mb-1">
-                            <span>消耗饲料:</span>
-                            <span>{iDef.feedConsumption}/天</span>
-                        </div>
-                        <div className="flex justify-between text-gray-500 mb-1">
-                            <span>心情:</span>
-                            <span className={(c.happiness || 0) > 80 ? 'text-green-600' : 'text-gray-600'}>{Math.round(c.happiness || 0)}</span>
-                        </div>
-                    </>
-                )}
-                <div className="w-full bg-gray-200 h-2 rounded-full overflow-hidden">
-                <div className="bg-green-500 h-full" style={{ width: `${c.growth}%` }}></div>
-                </div>
-                <div className="text-right mt-1 text-[10px] text-gray-500">成长进度: {Math.floor(c.growth)}%</div>
-            </div>
-            )}
-            
-            {c.productReady && c.item && (
-                <div className="bg-green-50 p-2 rounded border border-green-200 text-green-700 font-bold flex items-center gap-2">
-                    <Package size={14} />
-                    <span>产出就绪 ({c.productCount}个)</span>
-                </div>
-            )}
-        </div>
-    );
+                  {/* Merge */}
+                  {selectedCells.length > 1 && (
+                      <button
+                        onClick={onMergeBuildings}
+                        className="w-full py-2 bg-purple-100 text-purple-600 border border-purple-200 rounded text-xs hover:bg-purple-200 flex items-center justify-center gap-2 mb-2 font-bold transition-colors"
+                      >
+                          <Maximize size={14}/> 合并建筑 (效率+2%/格)
+                      </button>
+                  )}
+              </div>
+          </div>
+      );
   };
 
   return (
-    <div className="w-80 bg-white border-l border-gray-300 flex flex-col shadow-xl z-30">
-      <div className="flex-1 overflow-y-auto flex flex-col">
-        {selectedCell ? (
-             (() => {
-                 const c = grid[selectedCell.y][selectedCell.x];
-                 return renderCellDetails(c);
-             })()
-        ) : (
-             <div className="p-4 text-xs text-gray-400 italic">在左侧网格中选择一个单元格以查看详情。</div>
+    <div className="w-[320px] bg-white border-l border-gray-300 flex flex-col shadow-xl z-30 h-full transition-all duration-300">
+      {/* Title */}
+      <div className="p-2 bg-[#f3f2f1] border-b border-gray-300 font-bold text-gray-700 flex items-center justify-between shadow-sm">
+          <div className="flex items-center gap-2"><Info size={16} className="text-[#217346]"/> 检查器</div>
+          <button onClick={() => setIsCollapsed(true)} className="hover:bg-gray-200 p-1 rounded"><ChevronRight size={16} /></button>
+      </div>
+
+      <div className="flex-1 overflow-y-auto flex flex-col custom-scrollbar bg-white">
+        {selectedCells.length > 1 ? renderMultiSelectActions() : (
+            selectedCell ? renderCellDetails(grid[selectedCell.y][selectedCell.x]) : (
+                <div className="flex flex-col items-center justify-center h-full text-gray-400 p-6 text-center space-y-4">
+                    <div className="p-4 bg-gray-50 rounded-full border border-gray-100">
+                        <Pickaxe size={32} className="opacity-20"/>
+                    </div>
+                    <div>
+                        <div className="font-bold text-sm mb-1 text-gray-600">无选择</div>
+                        <div className="text-xs">选择一个单元格以查看属性。</div>
+                    </div>
+                </div>
+            )
         )}
-      </div>
-
-      {/* Stats Summary Panel */}
-      <div className="p-4 bg-gray-50 border-t border-b border-gray-200">
-           <div className="text-xs font-bold text-gray-500 mb-2 flex justify-between items-center">
-               <span>公司概况</span>
-               {onRecruitWorker && (
-                   <button 
-                    onClick={onRecruitWorker}
-                    title="招募新员工 ($100)"
-                    disabled={resources.gold < 100 || resources.population >= resources.maxPopulation}
-                    className="text-[10px] bg-blue-600 text-white px-2 py-0.5 rounded flex items-center gap-1 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
-                   >
-                       <UserPlus size={10}/> 招聘
-                   </button>
-               )}
-           </div>
-           
-           {/* Stamina Bar */}
-           <div className="mb-2 bg-white border border-gray-200 rounded p-1">
-               <div className="flex justify-between text-[10px] text-gray-500 mb-1">
-                   <span className="flex items-center gap-1"><Battery size={10} /> 体力</span>
-                   <span>{resources.stamina}/{resources.maxStamina}</span>
-               </div>
-               <div className="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden">
-                   <div 
-                        className={`h-full transition-all ${resources.stamina < 20 ? 'bg-red-500' : 'bg-green-500'}`} 
-                        style={{ width: `${(resources.stamina / resources.maxStamina) * 100}%` }}
-                   ></div>
-               </div>
-           </div>
-
-           <div className="grid grid-cols-3 gap-2">
-               <div className="bg-white border border-gray-200 p-2 rounded flex flex-col items-center">
-                   <span className="text-lg font-bold text-black">{resources.gold}</span>
-                   <span className="text-[9px] text-gray-500">流动资金</span>
-               </div>
-               <div className="bg-white border border-gray-200 p-2 rounded flex flex-col items-center">
-                   <span className={`text-lg font-bold ${resources.storageUsed >= resources.storageCapacity ? 'text-red-600' : 'text-green-600'}`}>
-                       {resources.storageUsed}/{resources.storageCapacity}
-                   </span>
-                   <span className="text-[9px] text-gray-500">仓储占用</span>
-               </div>
-               <div className="bg-white border border-gray-200 p-2 rounded flex flex-col items-center">
-                   <span className={`text-lg font-bold ${resources.population >= resources.maxPopulation ? 'text-orange-600' : 'text-blue-600'}`}>
-                       {resources.population}/{resources.maxPopulation}
-                   </span>
-                   <span className="text-[9px] text-gray-500">在职员工</span>
-               </div>
-           </div>
-           <div className="mt-2 text-[9px] text-gray-400 flex justify-between">
-               <span>满意度: {resources.satisfaction}%</span>
-               <span>每日消耗: {resources.population} 食物</span>
-           </div>
-      </div>
-
-      {/* Logs */}
-      <div className="h-48 flex flex-col border-t border-gray-300 bg-white">
-        <div className="p-2 bg-gray-100 border-b border-gray-200 text-xs font-bold text-gray-500 flex justify-between">
-          <span>系统日志</span>
-        </div>
-        <div className="flex-1 overflow-y-auto p-2 space-y-1 font-mono text-[11px]">
-          {logs.map((log) => (
-            <div key={log.id} className="text-gray-600 truncate flex hover:bg-gray-50">
-              <span className="text-gray-400 mr-2 flex-shrink-0">[{log.timestamp}]</span>
-              <span className="truncate" title={log.message}>{log.message}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="bg-[#f3f2f1] border-t border-gray-300 px-2 py-1 text-[10px] text-gray-500 flex justify-between">
-        <span>{gamePhase === GamePhase.PLAYING ? "运行中" : "就绪"}</span>
-        <span>Tick: {tickCount}</span>
       </div>
     </div>
   );

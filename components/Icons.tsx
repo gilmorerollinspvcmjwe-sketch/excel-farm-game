@@ -22,7 +22,11 @@ import {
   Coffee,
   Users,
   Factory,
-  Wrench
+  Wrench,
+  Fan,
+  Croissant,
+  Flame,
+  Anvil
 } from 'lucide-react';
 
 export const IconFarm = () => <Tractor size={14} className="text-green-600" />;
@@ -36,9 +40,13 @@ export const IconSchool = () => <GraduationCap size={14} className="text-indigo-
 export const IconClinic = () => <HeartPulse size={14} className="text-red-600" />;
 export const IconPark = () => <Coffee size={14} className="text-pink-600" />;
 
-// Industry
+// Industry & Processing
 export const IconSawmill = () => <Factory size={14} className="text-amber-800" />;
 export const IconWorkshop = () => <Wrench size={14} className="text-slate-700" />;
+export const IconWindmill = () => <Fan size={14} className="text-sky-700" />;
+export const IconBakery = () => <Croissant size={14} className="text-orange-600" />;
+export const IconSmelter = () => <Flame size={14} className="text-red-700" />;
+export const IconSmithy = () => <Anvil size={14} className="text-gray-800" />;
 
 export const IconEmpty = () => <div className="w-3 h-3" />;
 export const IconSeed = () => <Sprout size={14} className="text-emerald-500" />;

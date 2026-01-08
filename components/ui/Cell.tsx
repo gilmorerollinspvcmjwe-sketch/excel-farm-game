@@ -1,130 +1,206 @@
 
 import React from 'react';
-import { CellData, CellType, VisibilityState, TerrainType, BiomeType, DiscoveryType } from '../../types';
+import { CellData, CellType, VisibilityState, TerrainType, BiomeType, DiscoveryType, DisasterType, MapOverlay } from '../../types';
 import { BUILDINGS, ITEMS } from '../../data/gameData';
-import { IconFarm, IconBarn, IconHouse, IconWarehouse, IconCompost, IconMarket, IconWell, IconSchool, IconClinic, IconPark, IconBuild } from '../Icons';
-import { Flag, Mountain, Trees, Waves, User, Sparkles, Smile, Frown, PackageCheck, Utensils, Zap } from 'lucide-react';
+import { Flag, Mountain, Trees, Waves, Sparkles, PackageCheck, Utensils, Zap, Flame, Bug, Lock, Hammer } from 'lucide-react';
 
 interface CellProps {
   cell: CellData;
   isSelected: boolean;
   onClick: () => void;
   canInteract?: boolean;
-  minimal?: boolean; // For preview mode
+  minimal?: boolean; 
+  zoneColor?: string;
+  overlayMode?: MapOverlay;
+  playerId?: string;
 }
 
 const getLabelCN = (key: string): string => {
   if (BUILDINGS[key]) return BUILDINGS[key].name;
   if (ITEMS[key]) return ITEMS[key].name;
-  if (key === CellType.EMPTY) return '空地';
+  if (key === CellType.EMPTY) return '';
+  if (key === CellType.CONSTRUCTION) return '施工中';
   return key;
 };
 
-export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canInteract = true, minimal = false }) => {
+export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canInteract = true, minimal = false, zoneColor, overlayMode = MapOverlay.NONE, playerId }) => {
   
+  // MERGE LOGIC
+  const isMerged = !!cell.mergeData;
+  const isMaster = cell.mergeData?.isMaster;
+  
+  // Base Styling
   const getCellBg = () => {
-    if (isSelected && !minimal) return "bg-green-50 border-2 border-green-600 z-10";
+    if (cell.visibility === VisibilityState.HIDDEN && !minimal) return `bg-slate-200`; 
     
-    // Borders
-    const border = minimal ? "" : "border-r border-b border-gray-300";
-    
-    if (cell.visibility === VisibilityState.HIDDEN && !minimal) return `bg-[#d1d5db] border-r border-b border-gray-400`;
-
-    if (cell.terrain === TerrainType.WATER) return `bg-blue-50 ${minimal ? '' : 'border-r border-b border-blue-200'}`;
-    if (cell.terrain === TerrainType.MOUNTAIN) return `bg-stone-200 ${minimal ? '' : 'border-r border-b border-stone-300'}`;
-
-    let base = "bg-white";
-    if (cell.biome === BiomeType.DESERT) base = "bg-amber-50";
-    else if (cell.biome === BiomeType.FOREST) base = "bg-emerald-50";
-    else if (cell.biome === BiomeType.GRASSLAND) base = "bg-lime-50";
-
-    if (!minimal && cell.type !== CellType.EMPTY) {
-      switch (cell.type) {
-        case CellType.FARM: return "bg-[#e8f5e9] border-r border-b border-green-200";
-        case CellType.BARN: return "bg-orange-50 border-r border-b border-orange-200";
-        case CellType.HOUSE: return "bg-blue-50 border-r border-b border-blue-200";
-        case CellType.WAREHOUSE: return "bg-slate-100 border-r border-b border-slate-300";
-        case CellType.COMPOST: return "bg-emerald-100 border-r border-b border-emerald-300";
-        case CellType.MARKET: return "bg-purple-50 border-r border-b border-purple-200";
-        case CellType.WELL: return "bg-cyan-50 border-r border-b border-cyan-200";
-        case CellType.SCHOOL: return "bg-indigo-50 border-r border-b border-indigo-200";
-        case CellType.CLINIC: return "bg-red-50 border-r border-b border-red-200";
-        case CellType.PARK: return "bg-pink-50 border-r border-b border-pink-200";
-        case CellType.SAWMILL: return "bg-amber-100 border-r border-b border-amber-300";
-        case CellType.WORKSHOP: return "bg-slate-200 border-r border-b border-slate-400";
-        case CellType.CAMP: return "bg-white border-2 border-blue-600";
-      }
+    // LOCKED STATE (Unowned)
+    if (playerId && cell.ownerId !== playerId && cell.type === CellType.EMPTY && !minimal) {
+        return "bg-gray-200"; // Locked Land Color
     }
-    return `${base} ${border}`;
+
+    if (cell.type === CellType.CONSTRUCTION) {
+        return "bg-[repeating-linear-gradient(45deg,#fcd34d,#fcd34d_10px,#fbbf24_10px,#fbbf24_20px)]"; // Warning stripes
+    }
+
+    if (cell.terrain === TerrainType.WATER) return `bg-cyan-100`; 
+    if (cell.terrain === TerrainType.MOUNTAIN) return `bg-stone-200`; 
+
+    let base = "bg-white"; 
+    if (cell.biome === BiomeType.DESERT) base = "bg-yellow-50";
+    else if (cell.biome === BiomeType.FOREST) base = "bg-green-50";
+    else if (cell.biome === BiomeType.GRASSLAND) base = "bg-emerald-50/30";
+
+    return base;
+  };
+
+  const getCellBorder = () => {
+     if (minimal) return "";
+     return "border-r border-b border-gray-300"; // Excel grid lines
+  }
+
+  // Overlay Logic
+  const renderOverlay = () => {
+      if (overlayMode === MapOverlay.FERTILITY) {
+          const opacity = cell.fertility * 0.5;
+          return <div className="absolute inset-0 z-20 pointer-events-none bg-green-500" style={{opacity}} />;
+      }
+      if (overlayMode === MapOverlay.RICHNESS) {
+          const opacity = (cell.resourceValue / 200) * 0.5;
+          return <div className="absolute inset-0 z-20 pointer-events-none bg-amber-500" style={{opacity}} />;
+      }
+      if (overlayMode === MapOverlay.OWNERSHIP && cell.ownerId === playerId) {
+          return <div className="absolute inset-0 z-20 pointer-events-none border-2 border-blue-500/50 bg-blue-500/10" />;
+      }
+      return null;
+  };
+
+  // Zone Overlay - Only show if mode is ZONES
+  const renderZoneOverlay = () => {
+      if (!zoneColor || minimal) return null;
+      if (overlayMode === MapOverlay.ZONES) {
+           return <div className="absolute inset-0 z-0 opacity-20 pointer-events-none" style={{backgroundColor: zoneColor}} />;
+      }
+      return null;
   };
 
   const renderContent = () => {
     if (minimal) return null;
     if (cell.visibility === VisibilityState.HIDDEN) return null;
 
+    // MERGED DISPLAY: Only render content on Master
+    if (isMerged && !isMaster) return null;
+
+    // CONSTRUCTION SITE
+    if (cell.type === CellType.CONSTRUCTION && cell.constructionData) {
+        const { currentProgress, totalDuration, targetBuildingType } = cell.constructionData;
+        const pct = Math.min(100, Math.floor((currentProgress / totalDuration) * 100));
+        const targetName = BUILDINGS[targetBuildingType]?.name || "建筑";
+        
+        return (
+            <div className="flex flex-col items-center justify-center w-full h-full p-1 relative z-10 bg-white/80 m-1 rounded shadow-sm">
+                <div className="text-[10px] font-bold text-amber-700 flex items-center gap-1">
+                    <Hammer size={10} /> 施工中
+                </div>
+                <div className="text-[9px] text-gray-500">{targetName}</div>
+                
+                <div className="w-full h-1.5 bg-gray-200 rounded-full mt-1 overflow-hidden">
+                    <div className="h-full bg-amber-500" style={{width: `${pct}%`}}></div>
+                </div>
+                
+                {cell.workerId && <div className="text-[8px] text-blue-600 mt-0.5">工人已就位</div>}
+                {!cell.workerId && <div className="text-[8px] text-red-500 mt-0.5 animate-pulse">需分配工人</div>}
+            </div>
+        );
+    }
+
+    // EMPTY CELLS WITH FEATURES
     if (cell.type === CellType.EMPTY) {
       if (cell.isDiscoveryRevealed) {
-        if (cell.discoveryType === DiscoveryType.RUIN) return <div className="flex justify-center items-center h-full opacity-50"><div className="text-[10px] text-gray-600">🏛️</div></div>;
-        if (cell.discoveryType === DiscoveryType.WONDER) return <div className="flex justify-center items-center h-full opacity-50"><div className="text-[10px] text-purple-600">✨</div></div>;
-        if (cell.discoveryType === DiscoveryType.RESOURCE_CACHE) return <div className="flex justify-center items-center h-full opacity-50"><div className="text-[10px] text-yellow-600">📦</div></div>;
-        if (cell.discoveryType === DiscoveryType.ANOMALY) return <div className="flex justify-center items-center h-full opacity-50"><div className="text-[10px] text-red-600">🌀</div></div>;
+        return <div className="flex justify-center items-center h-full opacity-60 text-[10px] animate-pulse">?</div>;
       }
-
-      if (cell.terrain === TerrainType.MOUNTAIN) return <div className="p-1 opacity-20"><Mountain size={12} /></div>;
-      if (cell.terrain === TerrainType.WATER) return <div className="p-1 opacity-20"><Waves size={12} /></div>;
-      if (cell.biome === BiomeType.FOREST) return <div className="p-1 opacity-20"><Trees size={12} /></div>;
+      if (cell.terrain === TerrainType.MOUNTAIN) return <div className="flex items-center justify-center h-full opacity-20"><Mountain size={24} className="text-stone-600"/></div>;
+      if (cell.terrain === TerrainType.WATER) return <div className="flex items-center justify-center h-full opacity-20"><Waves size={24} className="text-cyan-600"/></div>;
+      if (cell.biome === BiomeType.FOREST) return <div className="flex items-center justify-center h-full opacity-15"><Trees size={24} className="text-green-800"/></div>;
+      
+      if (cell.disasterType === DisasterType.FIRE) {
+          return <div className="absolute inset-0 flex items-center justify-center bg-red-500/10"><Flame size={24} className="text-red-500 animate-bounce" /></div>;
+      }
       return "";
     }
 
+    // BUILDINGS & ITEMS
     let label = getLabelCN(cell.type);
+    let subLabel = "";
+    
     if (cell.type === CellType.FARM || cell.type === CellType.BARN) {
-      if (cell.item) label = getLabelCN(cell.item);
-      else label = cell.type === CellType.FARM ? '空闲农田' : '空闲畜棚';
+      if (cell.item) {
+          label = getLabelCN(cell.item);
+          subLabel = `${Math.floor(cell.growth)}%`;
+      } else {
+          label = cell.type === CellType.FARM ? '空闲' : '空棚';
+          subLabel = "";
+      }
     }
 
-    const percent = Math.floor(cell.growth);
-    const bgStyle = (cell.readyToHarvest || cell.productReady) ? "bg-green-100 font-bold text-green-800" : "";
-    
-    // Animal Logic
+    const isReady = cell.readyToHarvest || cell.productReady;
     const isAnimal = cell.item && ITEMS[cell.item].isAnimal;
     const isHungry = isAnimal && !cell.fedToday;
-    const isHappy = isAnimal && (cell.happiness || 0) > 80;
-    const isUnhappy = isAnimal && (cell.happiness || 0) < 30;
-
-    // Fertilizer Effect
     const hasFertilizer = (cell.fertilizerTurns || 0) > 0;
 
     return (
-      <div className={`flex flex-col items-start leading-none ${bgStyle} w-full h-full p-1 relative overflow-hidden`}>
-        <div className="flex justify-between w-full items-center">
-            <span className="text-[10px] uppercase font-semibold text-ellipsis overflow-hidden whitespace-nowrap">{label}</span>
-            {hasFertilizer && <Zap size={8} className="text-purple-600 fill-purple-600 animate-pulse" />}
+      <div 
+        className={`flex flex-col items-center justify-center w-full h-full p-1 relative overflow-hidden transition-all duration-300`}
+        // Merged Master Logic: Explicit sizing & Inherit Zone
+        style={isMerged && isMaster ? { 
+            width: `calc(${cell.mergeData!.width * 6}rem)`, 
+            height: `calc(${cell.mergeData!.height * 4}rem)`,
+            zIndex: 30, // Higher than overlays
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            background: 'inherit',
+            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+            borderRadius: '0.2rem',
+            border: '2px solid rgba(0,0,0,0.1)',
+            backgroundColor: (zoneColor && overlayMode === MapOverlay.ZONES) ? `${zoneColor}20` : '#fff' 
+        } : {}}
+      >
+        <div className="flex flex-col items-center z-10 relative w-full">
+            <span className={`text-[12px] font-bold text-slate-700 truncate ${isReady ? 'text-green-700' : ''}`}>
+                {label}
+            </span>
+            {hasFertilizer && <Zap size={10} className="text-purple-600 fill-purple-600 absolute top-0 right-0" />}
         </div>
         
-        {cell.item && (
-          <div className="w-full bg-gray-200 h-1 mt-1 rounded-full overflow-hidden">
-            <div className={`h-full transition-all ${hasFertilizer ? 'bg-purple-500' : 'bg-green-500'}`} style={{ width: `${percent}%` }}></div>
-          </div>
+        {subLabel && (
+             <div className="w-full text-center">
+                 <div className="w-10 h-1 bg-gray-200 rounded-full mx-auto mt-1 overflow-hidden">
+                     <div className="h-full bg-green-500" style={{width: subLabel}}></div>
+                 </div>
+             </div>
         )}
-        
-        {/* Status Icons Row */}
-        <div className="flex space-x-1 mt-auto">
-            {cell.readyToHarvest && !isAnimal && <span className="text-[9px]">就绪</span>}
-            
-            {cell.productReady && <PackageCheck size={10} className="text-purple-600" />}
-            
-            {isAnimal && (
-                <>
-                   {isHungry && <Utensils size={10} className="text-red-500 animate-pulse" />} 
-                   {isHappy && <Smile size={10} className="text-green-500" />}
-                   {isUnhappy && <Frown size={10} className="text-gray-500" />}
-                </>
-            )}
-            
-            {cell.type === CellType.CAMP && <span className="text-[9px] text-blue-600"><Flag size={8} className="inline" /> HQ</span>}
+
+        {/* Status Indicators */}
+        <div className="absolute top-1 right-1 flex flex-col items-end space-y-0.5 z-10">
+            {cell.readyToHarvest && !isAnimal && <div className="p-0.5 bg-green-100 rounded-full"><PackageCheck size={12} className="text-green-600" /></div>}
+            {cell.productReady && <PackageCheck size={12} className="text-purple-600" />}
+            {isHungry && <Utensils size={12} className="text-red-500 animate-pulse" />}
+            {cell.type === CellType.CAMP && <Flag size={12} className="text-blue-600 fill-blue-600" />}
         </div>
 
-        {cell.landmarkDescription && <div className="absolute top-0 right-0 p-0.5"><Sparkles size={8} className="text-purple-500" /></div>}
+        {cell.landmarkDescription && <div className="absolute bottom-1 right-1 p-0.5 z-10"><Sparkles size={10} className="text-purple-400" /></div>}
+
+        {/* Disaster Overlays */}
+        {cell.disasterType === DisasterType.FIRE && (
+            <div className="absolute inset-0 flex items-center justify-center bg-red-500/30 z-20 backdrop-blur-[1px]">
+                <Flame size={24} className="text-red-600 animate-pulse" />
+            </div>
+        )}
+        {cell.disasterType === DisasterType.PEST && (
+            <div className="absolute inset-0 flex items-center justify-center bg-green-900/20 z-20">
+                <Bug size={24} className="text-green-800" />
+            </div>
+        )}
       </div>
     );
   };
@@ -132,11 +208,18 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
   return (
     <div
       onClick={canInteract ? onClick : undefined}
-      className={`w-full h-full relative outline-none transition-colors duration-75 ${getCellBg()} ${canInteract ? 'cursor-cell' : ''}`}
-      title={minimal ? cell.terrain : undefined}
+      className={`w-full h-full relative outline-none select-none transition-colors duration-200 ${getCellBg()} ${getCellBorder()} ${canInteract ? 'cursor-pointer hover:brightness-95' : ''}`}
     >
+      {renderZoneOverlay()}
+      {renderOverlay()}
       {renderContent()}
-      {!minimal && isSelected && <div className="absolute bottom-[-3px] right-[-3px] w-2 h-2 bg-green-600 z-20 border border-white shadow-sm pointer-events-none"></div>}
+      
+      {!minimal && isSelected && (
+          <div className="absolute inset-0 z-50 pointer-events-none ring-2 ring-[#217346] shadow-inner">
+             {/* Excel selection handle bottom right */}
+             <div className="absolute bottom-[-4px] right-[-4px] w-2 h-2 bg-[#217346] border border-white"></div>
+          </div>
+      )}
     </div>
   );
 };

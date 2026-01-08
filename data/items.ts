@@ -2,14 +2,14 @@
 import { ItemDef, ItemType, ItemCategory } from '../types';
 
 export const ITEMS: Record<string, ItemDef> = {
-  // --- Basic Resources (T1) ---
+  // --- Basic Resources ---
   [ItemType.WOOD]: {
       type: ItemType.WOOD,
       name: "原木",
       category: ItemCategory.MATERIAL,
       description: "森林的基础产出，建筑材料。",
       buyPrice: 5,
-      sellPrice: 1
+      sellPrice: 2
   },
   [ItemType.STONE]: {
       type: ItemType.STONE,
@@ -17,31 +17,7 @@ export const ITEMS: Record<string, ItemDef> = {
       category: ItemCategory.MATERIAL,
       description: "开采自山脉，坚固的基础。",
       buyPrice: 5,
-      sellPrice: 1
-  },
-  [ItemType.IRON_ORE]: {
-      type: ItemType.IRON_ORE,
-      name: "铁矿石",
-      category: ItemCategory.MATERIAL,
-      description: "重要的工业原料。",
-      buyPrice: 15,
-      sellPrice: 3
-  },
-  [ItemType.COAL]: {
-      type: ItemType.COAL,
-      name: "煤炭",
-      category: ItemCategory.MATERIAL,
-      description: "燃料。",
-      buyPrice: 8,
       sellPrice: 2
-  },
-  [ItemType.FIBER]: {
-      type: ItemType.FIBER,
-      name: "植物纤维",
-      category: ItemCategory.MATERIAL,
-      description: "从草丛中获得。",
-      buyPrice: 2,
-      sellPrice: 0.5
   },
   [ItemType.BERRY]: {
       type: ItemType.BERRY,
@@ -51,31 +27,45 @@ export const ITEMS: Record<string, ItemDef> = {
       buyPrice: 3,
       sellPrice: 1
   },
+  [ItemType.WATER]: {
+      type: ItemType.WATER,
+      name: "淡水",
+      category: ItemCategory.MATERIAL,
+      description: "生命之源。",
+      buyPrice: 2,
+      sellPrice: 0
+  },
+  [ItemType.COAL]: {
+      type: ItemType.COAL,
+      name: "煤炭",
+      category: ItemCategory.MATERIAL,
+      description: "重要的燃料资源。",
+      buyPrice: 8,
+      sellPrice: 4
+  },
+  [ItemType.IRON_ORE]: {
+      type: ItemType.IRON_ORE,
+      name: "铁矿石",
+      category: ItemCategory.MATERIAL,
+      description: "工业的基础。",
+      buyPrice: 10,
+      sellPrice: 5
+  },
   [ItemType.HERB]: {
       type: ItemType.HERB,
       name: "草药",
       category: ItemCategory.MATERIAL,
       description: "具有药用价值。",
-      buyPrice: 10,
-      sellPrice: 4
-  },
-
-  // --- Processed & Manufactured (T2/T3) ---
-  [ItemType.PLANK]: {
-      type: ItemType.PLANK,
-      name: "木板",
-      category: ItemCategory.MATERIAL,
-      description: "由原木加工而成，更高级的建材。",
       buyPrice: 15,
-      sellPrice: 5 
+      sellPrice: 8
   },
-  [ItemType.WOODEN_TOOL]: {
-      type: ItemType.WOODEN_TOOL,
-      name: "木制工具",
-      category: ItemCategory.CRAFTED,
-      description: "粗糙但实用的工具。",
-      buyPrice: 50,
-      sellPrice: 25 
+  [ItemType.FIBER]: {
+      type: ItemType.FIBER,
+      name: "纤维",
+      category: ItemCategory.MATERIAL,
+      description: "基础纺织原料。",
+      buyPrice: 4,
+      sellPrice: 2
   },
 
   // --- Consumables ---
@@ -122,7 +112,7 @@ export const ITEMS: Record<string, ItemDef> = {
     sellPrice: 8
   },
 
-  // --- Crops (On Grid & In Inventory) ---
+  // --- Crops ---
   [ItemType.WHEAT]: {
     type: ItemType.WHEAT,
     name: "小麦",
@@ -133,8 +123,8 @@ export const ITEMS: Record<string, ItemDef> = {
     daysToGrow: 3, 
     regrows: false,
     harvestItem: ItemType.WHEAT,
-    harvestMin: 1,
-    harvestMax: 2
+    harvestMin: 2,
+    harvestMax: 4
   },
   [ItemType.CORN]: {
     type: ItemType.CORN,
@@ -147,8 +137,8 @@ export const ITEMS: Record<string, ItemDef> = {
     regrows: true,
     regrowDays: 3,
     harvestItem: ItemType.CORN,
-    harvestMin: 1,
-    harvestMax: 2
+    harvestMin: 2,
+    harvestMax: 3
   },
   [ItemType.CARROT]: {
     type: ItemType.CARROT,
@@ -160,8 +150,8 @@ export const ITEMS: Record<string, ItemDef> = {
     daysToGrow: 3,
     regrows: false,
     harvestItem: ItemType.CARROT,
-    harvestMin: 1,
-    harvestMax: 1
+    harvestMin: 2,
+    harvestMax: 3
   },
 
   // --- Animals ---

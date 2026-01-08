@@ -1,0 +1,132 @@
+
+import { useState } from 'react';
+import { 
+    GameState, 
+    GamePhase, 
+    MapConfig, 
+    ItemType, 
+    ToolType, 
+    WeatherType, 
+    AIModPack, 
+    VisibilityState
+} from '../../types';
+import * as NetworkSystem from '../../systems/networkSystem';
+import * as MapGenerator from '../../systems/mapGenerator';
+import * as EnvironmentSystem from '../../systems/environmentSystem';
+import { registerItem } from '../../data/items';
+import { registerBuilding, registerTech } from '../../data/gameData';
+
+const defaultMapConfig: MapConfig = {
+    width: 20,
+    height: 15,
+    terrainRatios: { water: 20, plains: 60, mountain: 20 },
+    resourceRichness: 5,
+    mysteryFrequency: 2,
+    seed: 'init_seed_' + Date.now()
+};
+
+const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
+    grid: [], 
+    resources: {
+      gold: 600, 
+      wood: 250,
+      stamina: 100,
+      maxStamina: 100,
+      inventory: { [ItemType.WHEAT_SEED]: 2 },
+      storageUsed: 2,
+      storageCapacity: 50, 
+      population: 0,
+      maxPopulation: 5,
+      satisfaction: 80,
+    },
+    selectedCells: [],
+    logs: [],
+    tickCount: 0,
+    day: 1,
+    resourceHistory: [],
+    gamePhase: GamePhase.MAIN_MENU,
+    playerId: "PLAYER_1",
+    unlockedTechs: [],
+    workers: [],
+    quests: [],
+    network: NetworkSystem.initialNetworkState,
+    mapConfig: config,
+    hasBase: false,
+    selectedTool: ToolType.CURSOR,
+    selectedSeed: ItemType.WHEAT_SEED,
+    activeMods: [], 
+    environment: {
+        currentWeather: WeatherType.SUNNY,
+        nextWeather: WeatherType.SUNNY,
+        disasterActive: false
+    },
+    clipboard: null,
+    zones: []
+});
+
+export function useGameInit() {
+    const [state, setState] = useState<GameState>(getInitialState());
+
+    const setGamePhase = (phase: GamePhase) => setState(prev => ({ ...prev, gamePhase: phase }));
+
+    const initializeGame = (config: MapConfig, activeMods: AIModPack[] = []) => {
+        const newState = getInitialState(config);
+        
+        // Register Mods
+        activeMods.forEach(mod => {
+            mod.items.forEach(i => registerItem(i));
+            mod.buildings.forEach(b => registerBuilding(b));
+            mod.techs.forEach(t => registerTech(t));
+        });
+
+        newState.activeMods = activeMods;
+        newState.gamePhase = GamePhase.LOADING;
+        
+        newState.environment.currentWeather = WeatherType.SUNNY;
+        newState.environment.nextWeather = EnvironmentSystem.generateNextWeather(WeatherType.SUNNY);
+
+        setState(newState);
+
+        // Async World Gen Simulation
+        setTimeout(() => {
+            const { grid, suggestedStart } = MapGenerator.generateWorld(config);
+            const startX = suggestedStart.x;
+            const startY = suggestedStart.y;
+            
+            // OWNERSHIP LOGIC: Only center 3x3 is owned
+            // VISIBILITY LOGIC: Only owned area is visible initially (Fog of War)
+            for(let ry = 0; ry < grid.length; ry++) {
+                for(let rx = 0; rx < grid[0].length; rx++) {
+                    if (Math.abs(ry - startY) <= 1 && Math.abs(rx - startX) <= 1) {
+                         grid[ry][rx].ownerId = "PLAYER_1";
+                         grid[ry][rx].visibility = VisibilityState.VISIBLE;
+                    } else {
+                         grid[ry][rx].ownerId = null; 
+                    }
+                }
+            }
+            
+            setState(prev => ({ 
+                ...prev, 
+                grid: grid,
+                gamePhase: GamePhase.PLAYING,
+                selectedCells: [{ x: startX, y: startY }],
+                logs: [{
+                    id: 'init',
+                    timestamp: 'System',
+                    message: activeMods.length > 0 
+                        ? `欢迎来到新表格。已加载 ${activeMods.length} 个自定义模组。请购买更多单元格来扩展业务。`
+                        : '欢迎来到新表格。你目前只拥有9个单元格的权限。请购买更多单元格来扩展业务。',
+                    type: 'system'
+                }]
+            }));
+        }, 1000);
+    };
+
+    return {
+        state,
+        setState,
+        initializeGame,
+        setGamePhase
+    };
+}

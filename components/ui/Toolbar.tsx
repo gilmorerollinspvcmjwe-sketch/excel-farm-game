@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { ToolType, ItemType, ItemCategory } from '../../types';
 import { ITEMS } from '../../data/items';
-import { MousePointer2, Hammer, Droplets, Sprout, Axe, ArrowRight, Hand, Cookie, ZapOff, FlaskConical, Pickaxe } from 'lucide-react';
+import { MousePointer2, Hammer, Droplets, Sprout, Axe, ArrowRight, Hand, Cookie, ZapOff, FlaskConical, Pickaxe, HardHat } from 'lucide-react';
 import { IconBarn } from '../Icons';
 import { DynamicIcon } from '../Icons';
 
@@ -91,6 +91,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({ selectedTool, selectedSeed, on
 
                 {activeCategory === 'TOOLS' && (
                     <>
+                        <SubButton tool={ToolType.BUILD} icon={<HardHat className="text-yellow-600"/>} label="建造" onClick={() => onSelectTool(ToolType.BUILD)} />
                         <SubButton tool={ToolType.GATHER} icon={<Pickaxe className="text-stone-600"/>} label="采集" onClick={() => onSelectTool(ToolType.GATHER)} />
                         <SubButton tool={ToolType.HARVEST} icon={<Axe className="text-orange-600"/>} label="收获" onClick={() => onSelectTool(ToolType.HARVEST)} />
                         <SubButton tool={ToolType.DESTROY} icon={<ZapOff className="text-red-600"/>} label="铲除" onClick={() => onSelectTool(ToolType.DESTROY)} />

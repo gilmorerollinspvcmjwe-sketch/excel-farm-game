@@ -1,81 +1,25 @@
 
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback } from 'react';
 import { 
-    GameState, 
     CellType, 
     ItemType,
     LogEntry,
-    GamePhase,
-    VisibilityState,
-    TerrainType,
-    MapConfig,
-    DiscoveryType,
     ToolType,
     SoilState,
-    AIModPack
 } from '../types';
-import { ITEMS, registerItem } from '../data/items';
 import * as BuildingSystem from '../systems/buildingSystem';
 import * as FarmingSystem from '../systems/farmingSystem';
-import * as TechSystem from '../systems/techSystem';
-import * as NetworkSystem from '../systems/networkSystem';
-import * as MapGenerator from '../systems/mapGenerator';
 import * as WorkerSystem from '../systems/workerSystem';
-import * as GeminiService from '../services/geminiService';
-import { TECHS, registerBuilding, registerTech } from '../data/gameData';
-
-const defaultMapConfig: MapConfig = {
-    width: 20,
-    height: 15,
-    terrainRatios: { water: 20, plains: 60, mountain: 20 },
-    resourceRichness: 5,
-    mysteryFrequency: 2,
-    seed: 'init_seed_' + Date.now()
-};
-
-// Returns a fresh initial state object
-const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
-    grid: [], 
-    resources: {
-      gold: 600, 
-      wood: 250,
-      
-      stamina: 100,
-      maxStamina: 100,
-
-      inventory: {
-          [ItemType.WHEAT_SEED]: 2 
-      },
-      storageUsed: 2,
-      storageCapacity: 50, 
-
-      population: 0,
-      maxPopulation: 5,
-      satisfaction: 80,
-    },
-    selectedCell: null,
-    logs: [],
-    tickCount: 0,
-    day: 1,
-    resourceHistory: [],
-    gamePhase: GamePhase.MAIN_MENU,
-    playerId: "PLAYER_1",
-    unlockedTechs: [],
-    workers: [],
-    quests: [],
-    network: NetworkSystem.initialNetworkState,
-    mapConfig: config,
-    hasBase: false,
-    selectedTool: ToolType.CURSOR,
-    selectedSeed: ItemType.WHEAT_SEED,
-    activeMods: [] // Init empty
-});
+import * as EnvironmentSystem from '../systems/environmentSystem';
+import { TECHS } from '../data/gameData';
+import { useGameInit } from './game/useGameInit';
+import { useClipboard } from './game/useClipboard';
+import { useGridInteraction } from './game/useGridInteraction';
+import { useEconomy } from './game/useEconomy';
 
 export function useGameState() {
-    // Start with default state
-    const [state, setState] = useState<GameState>(getInitialState());
+    const { state, setState, initializeGame, setGamePhase } = useGameInit();
 
-    // --- Logging Helper ---
     const addLog = useCallback((message: string, type: LogEntry['type'] = 'system') => {
         setState(prev => ({
             ...prev,
@@ -87,259 +31,298 @@ export function useGameState() {
                     type
                 },
                 ...prev.logs
-            ].slice(0, 50) // Fix: Keep first 50 logs, do not return empty array
+            ].slice(0, 50)
         }));
-    }, []);
+    }, [setState]);
 
-    // --- Market Handlers ---
-    const handleBuyItem = (item: ItemType, amount: number) => {
-        setState(prev => {
-            const def = ITEMS[item];
-            const cost = def.buyPrice * amount;
-            if (prev.resources.gold < cost) return prev; 
-            if (prev.resources.storageUsed + amount > prev.resources.storageCapacity) return prev;
+    // --- Sub-Hooks ---
+    const { handleCopy, handlePaste } = useClipboard(state, setState, addLog);
+    const { handleCellClick, handleSpawnSelect, handleExplore } = useGridInteraction(state, setState, addLog);
+    const { handleBuyItem, handleSellItem, handleBuyLand, handleUnlockTech } = useEconomy(state, setState, addLog);
 
-            const newInventory = { ...prev.resources.inventory };
-            newInventory[item] = (newInventory[item] || 0) + amount;
+    // --- Remaining Logic (Building, Worker, DayCycle) to be split later ---
 
-            return {
-                ...prev,
-                resources: {
-                    ...prev.resources,
-                    gold: prev.resources.gold - cost,
-                    inventory: newInventory,
-                    storageUsed: prev.resources.storageUsed + amount
-                }
-            };
-        });
-        addLog(`购买了 ${ITEMS[item].name} x${amount}`);
-    };
-
-    const handleSellItem = (item: ItemType, amount: number) => {
-        setState(prev => {
-            const current = prev.resources.inventory[item] || 0;
-            if (current < amount) return prev;
-
-            const def = ITEMS[item];
-            const value = def.sellPrice * amount;
-            const newInventory = { ...prev.resources.inventory };
-            newInventory[item] = current - amount;
-            if (newInventory[item] === 0) delete newInventory[item];
-
-            return {
-                ...prev,
-                resources: {
-                    ...prev.resources,
-                    gold: prev.resources.gold + value,
-                    inventory: newInventory,
-                    storageUsed: prev.resources.storageUsed - amount
-                }
-            };
-        });
-        addLog(`出售了 ${ITEMS[item].name} x${amount}`);
-    };
-
-    // --- Core Game Loop ---
     const handleNextDay = () => {
         setState(prev => {
-            const { newGrid, newResources, income, logs } = FarmingSystem.processDayCycle(prev.grid, prev.resources);
+            const newCurrentWeather = prev.environment.nextWeather;
+            const newNextWeather = EnvironmentSystem.generateNextWeather(newCurrentWeather);
+            
+            const { newGrid: gridWithDisasters, logs: disasterLogs } = EnvironmentSystem.checkDisasters(prev.grid, newCurrentWeather);
+
+            // Pass state.workers so we can manage construction un-assignment inside processDayCycle
+            const { newGrid, newResources, income, logs, updatedWorkers } = FarmingSystem.processDayCycle(
+                gridWithDisasters, 
+                prev.resources, 
+                { ...prev.environment, currentWeather: newCurrentWeather },
+                prev.zones, // Use zones from state
+                prev.workers 
+            );
             
             const historyEntry = {
                 tick: prev.day,
                 gold: newResources.gold,
                 wood: newResources.wood,
-                pop: prev.workers.length
+                pop: updatedWorkers.length
             };
 
-            const newLogs = logs.map(msg => ({
+            const allLogs = [...disasterLogs, ...logs];
+            const newLogs = allLogs.map(msg => ({
                 id: Math.random().toString(),
                 timestamp: `Day ${prev.day}`,
                 message: msg,
                 type: 'system' as const
             }));
 
+            const weatherName = EnvironmentSystem.getWeatherName(newCurrentWeather);
+            const weatherDesc = EnvironmentSystem.getWeatherDescription(newCurrentWeather);
+
             const dayEndLog: LogEntry = {
                 id: Date.now().toString(), 
                 timestamp: `Day ${prev.day + 1}`, 
-                message: `--- 第 ${prev.day} 天结束。 ---`, 
+                message: `=== 第 ${prev.day + 1} 天 (${weatherName}) === ${weatherDesc}`, 
                 type: 'system'
             };
 
             return {
                 ...prev,
                 grid: newGrid,
-                resources: newResources, // Stamina reset happens in FarmingSystem
+                resources: newResources, 
+                workers: updatedWorkers,
                 day: prev.day + 1,
+                environment: {
+                    currentWeather: newCurrentWeather,
+                    nextWeather: newNextWeather,
+                    disasterActive: false
+                },
                 resourceHistory: [...prev.resourceHistory, historyEntry].slice(-50),
-                logs: [
-                    dayEndLog,
-                    ...newLogs,
-                    ...prev.logs
-                ].slice(0, 50) // Fix: Limit log history
+                logs: [dayEndLog, ...newLogs, ...prev.logs].slice(0, 50) 
             };
         });
     };
 
-    // --- Game Initialization ---
-    const initializeGame = (config: MapConfig, activeMods: AIModPack[] = []) => {
-        // RESET STATE COMPLETELY
-        const newState = getInitialState(config);
-        
-        // --- 1. Register Mods ---
-        // Ensure mods are registered in global registries so logic works
-        activeMods.forEach(mod => {
-            mod.items.forEach(i => registerItem(i));
-            mod.buildings.forEach(b => registerBuilding(b));
-            mod.techs.forEach(t => registerTech(t));
-        });
-
-        newState.activeMods = activeMods;
-        newState.gamePhase = GamePhase.LOADING;
-        
-        setState(newState);
-
-        setTimeout(() => {
-            const { grid, suggestedStart } = MapGenerator.generateWorld(config);
-            
-            // Auto-reveal start area
-            const startX = suggestedStart.x;
-            const startY = suggestedStart.y;
-            for(let ry = startY - 1; ry <= startY + 1; ry++) {
-                for(let rx = startX - 1; rx <= startX + 1; rx++) {
-                    if (grid[ry] && grid[ry][rx]) {
-                        grid[ry][rx].visibility = VisibilityState.VISIBLE;
-                        grid[ry][rx].ownerId = "PLAYER_1"; // Own the starting land
-                    }
-                }
-            }
-            
-            setState(prev => ({ 
-                ...prev, 
-                grid: grid,
-                gamePhase: GamePhase.PLAYING,
-                selectedCell: { x: startX, y: startY },
-                logs: [{
-                    id: 'init',
-                    timestamp: 'System',
-                    message: activeMods.length > 0 
-                        ? `欢迎来到新地块。已加载 ${activeMods.length} 个自定义模组。`
-                        : '欢迎来到新地块。请先在【建筑】菜单中选址建造【农场主小屋】作为基地。',
-                    type: 'system'
-                }]
-            }));
-        }, 1000);
-    };
-
-    // --- Interaction Handlers ---
-
-    const handleCellClick = (x: number, y: number) => {
-        const { grid, selectedTool, selectedSeed, resources, gamePhase } = state;
-        
-        setState(prev => ({ ...prev, selectedCell: { x, y } }));
-
-        if (gamePhase === GamePhase.SPAWN_SELECTION) {
-             handleSpawnSelect(x, y);
-             return;
-        }
-
-        const cell = grid[y][x];
-
-        // Handle Tools (Only if cell is visible)
-        if (cell.visibility === VisibilityState.VISIBLE && selectedTool !== ToolType.CURSOR) {
-            const result = FarmingSystem.handleToolAction(cell, selectedTool, selectedSeed, resources);
-            
-            if (result.success) {
-                setState(prev => {
-                    const newGrid = [...prev.grid];
-                    newGrid[y][x] = result.newCell;
-                    return { ...prev, grid: newGrid, resources: result.newResources };
-                });
-                if (result.actionLog) addLog(result.actionLog, 'system');
-            } else {
-                if (result.actionLog) addLog(result.actionLog, 'system'); 
-            }
-        }
-    };
-
-    const handleSpawnSelect = (x: number, y: number) => {
-        setState(prev => ({ ...prev, gamePhase: GamePhase.PLAYING }));
-    };
-
     const handleBuild = async (type: CellType) => {
-        const { selectedCell, resources, grid, unlockedTechs, hasBase } = state;
-        if (!selectedCell) return;
-        const currentCell = grid[selectedCell.y][selectedCell.x];
+        const { selectedCells, resources, grid, unlockedTechs, hasBase, playerId, workers } = state;
+        if (selectedCells.length === 0) return;
         
-        // Stamina Check for Building
-        if (resources.stamina < 5) {
-             addLog("体力不足！需要 5 点体力。", 'system');
-             return;
-        }
+        let currentRes = { ...resources };
+        let builtCount = 0;
+        let failReason = "";
 
-        if (currentCell.type !== CellType.EMPTY) {
-            addLog("错误：地块非空。", 'system');
-            return;
-        }
+        const newGrid = grid.map(row => row.map(c => ({...c})));
+        const newWorkers = [...workers];
+        
+        let newHasBase = hasBase;
 
-        // Enforce Base Building First
-        if (!hasBase && type !== CellType.CAMP) {
-            addLog("必须先建造【农场主小屋】作为基地！", 'system');
-            return;
-        }
+        for (const cellPos of selectedCells) {
+            const currentCell = newGrid[cellPos.y][cellPos.x];
 
-        const buildCheck = BuildingSystem.canBuildOnCell(type, currentCell.terrain, unlockedTechs);
-        if (!buildCheck.allowed) {
-            addLog(`建设失败：${buildCheck.reason}`, 'system');
-            return;
-        }
+            // 1. Ownership check
+            if (currentCell.ownerId !== playerId) {
+                failReason = "权限不足 (未拥有)";
+                continue;
+            }
 
-        if (BuildingSystem.canAffordBuilding(type, resources)) {
-            setState(prev => {
-                const newGrid = [...prev.grid];
-                const def = BuildingSystem.BUILDING_REGISTRY[type];
-                
-                newGrid[selectedCell.y][selectedCell.x] = {
-                    ...newGrid[selectedCell.y][selectedCell.x],
+            // 2. Stamina Check
+            if (currentRes.stamina < 5) {
+                failReason = "体力耗尽";
+                break;
+            }
+
+            // 3. Space Check
+            if (currentCell.type !== CellType.EMPTY) continue;
+
+            // 4. Base Check
+            if (!hasBase && !newHasBase && type !== CellType.CAMP) {
+                failReason = "需先建基地";
+                break;
+            }
+
+            // 5. Tech/Terrain Check
+            const buildCheck = BuildingSystem.canBuildOnCell(type, currentCell.terrain, unlockedTechs);
+            if (!buildCheck.allowed) continue;
+
+            // 6. Resource Check
+            if (!BuildingSystem.canAffordBuilding(type, currentRes)) {
+                failReason = "资源不足";
+                break;
+            }
+
+            // 7. MANPOWER CHECK (OPTIONAL NOW)
+            // We check for idle workers to assign, but don't fail if none exist.
+            const idleWorkerIndex = newWorkers.findIndex(w => w.assignedCellId === null);
+            
+            const def = BuildingSystem.BUILDING_REGISTRY[type];
+            
+            // Execute Build Start (Foundation)
+            currentRes = BuildingSystem.deductResourcesForBuilding(type, currentRes);
+            currentRes.stamina -= 5;
+
+            // Handle Workers
+            let workerId = null;
+            if (type !== CellType.CAMP && idleWorkerIndex !== -1) {
+                const assignedWorker = newWorkers[idleWorkerIndex];
+                newWorkers[idleWorkerIndex] = { ...assignedWorker, assignedCellId: currentCell.id };
+                workerId = assignedWorker.id;
+            } else {
+                newHasBase = true; // Instant logic for base if needed, or delay it
+            }
+
+            // Set Construction Site
+            const totalTime = def.buildTime || 1;
+            
+            if (totalTime > 0) {
+                newGrid[cellPos.y][cellPos.x] = {
+                    ...currentCell,
+                    type: CellType.CONSTRUCTION,
+                    soilState: SoilState.UNTILLED, 
+                    ownerId: state.playerId,
+                    workerId: workerId, // Can be null now
+                    constructionData: {
+                        targetBuildingType: type,
+                        currentProgress: 0,
+                        totalDuration: totalTime
+                    }
+                };
+            } else {
+                // Instant build (legacy or special like Camp/Market)
+                newGrid[cellPos.y][cellPos.x] = {
+                    ...currentCell,
                     type: type,
                     soilState: SoilState.UNTILLED, 
-                    ownerId: prev.playerId
+                    ownerId: state.playerId
                 };
-                
-                let newResources = BuildingSystem.deductResourcesForBuilding(type, prev.resources);
-                
-                // Deduct Stamina
-                newResources.stamina -= 5;
-                
-                // Apply Storage Bonus
-                if (def.storageBonus) {
-                    newResources.storageCapacity += def.storageBonus;
-                }
+                // Instant effects
+                if (def.storageBonus) currentRes.storageCapacity += def.storageBonus;
+                if (def.type === CellType.HOUSE) currentRes.maxPopulation += 2;
+                if (def.type === CellType.CAMP) currentRes.maxPopulation += 1;
+            }
+            
+            builtCount++;
+        }
 
-                // Apply Housing Bonus
-                if (def.type === CellType.HOUSE) {
-                    newResources.maxPopulation += 2;
-                }
-                
-                // Trigger Base Flag
-                let newHasBase = prev.hasBase;
-                if (type === CellType.CAMP) {
-                    newHasBase = true;
-                    // Camp also gives housing
-                    newResources.maxPopulation += 1; 
-                }
-
-                return { ...prev, resources: newResources, grid: newGrid, hasBase: newHasBase };
-            });
-            addLog(`建造了 ${type}。`, 'system');
+        if (builtCount > 0) {
+            setState(prev => ({ ...prev, resources: currentRes, grid: newGrid, hasBase: newHasBase, workers: newWorkers }));
+            const idleCount = workers.filter(w => w.assignedCellId === null).length;
+            const assignedCount = newWorkers.filter(w => w.assignedCellId !== null).length - (workers.length - idleCount);
+            
+            let logMsg = `开始建造 ${builtCount} 个 ${BuildingSystem.getBuildingName(type)} (工期: ${BuildingSystem.BUILDING_REGISTRY[type].buildTime}天)。`;
+            if (assignedCount < builtCount) {
+                logMsg += ` 注意：部分建筑未分配工人，需手动建造。`;
+            }
+            addLog(logMsg, 'system');
         } else {
-            addLog("资金或材料不足。", 'system');
+            addLog(failReason || "建造失败。", 'system');
         }
     };
 
-    const handleUnlockTech = (techId: string) => {
-        const result = TechSystem.unlockTech(techId, state);
-        if (result.success) setState(result.newState);
-        else addLog(result.error || "无法解锁", 'system');
+    const handleDemolish = () => {
+        const { selectedCells, grid } = state;
+        if (selectedCells.length === 0) return;
+
+        let goldRefund = 0;
+        let woodRefund = 0;
+        let count = 0;
+        const newGrid = grid.map(row => row.map(c => ({...c})));
+
+        selectedCells.forEach(c => {
+            const cell = newGrid[c.y][c.x];
+            // Ownership check
+            if (cell.ownerId !== state.playerId) return;
+
+            if (cell.type === CellType.EMPTY || cell.type === CellType.CAMP) return; 
+
+            const def = BuildingSystem.BUILDING_REGISTRY[cell.type];
+            // Handle refund for real buildings or construction sites
+            const targetType = cell.type === CellType.CONSTRUCTION ? cell.constructionData?.targetBuildingType : cell.type;
+            const refundDef = targetType ? BuildingSystem.BUILDING_REGISTRY[targetType] : null;
+
+            if (refundDef) {
+                goldRefund += Math.floor(refundDef.cost.gold * 0.5);
+                woodRefund += Math.floor(refundDef.cost.wood * 0.5);
+                
+                newGrid[c.y][c.x] = {
+                    ...cell,
+                    type: CellType.EMPTY,
+                    item: undefined,
+                    growth: 0,
+                    soilState: SoilState.UNTILLED,
+                    mergeData: undefined, 
+                    workerId: null,
+                    constructionData: undefined
+                };
+                count++;
+            }
+        });
+
+        if (count > 0) {
+            setState(prev => ({
+                ...prev,
+                grid: newGrid,
+                resources: {
+                    ...prev.resources,
+                    gold: prev.resources.gold + goldRefund,
+                    wood: prev.resources.wood + woodRefund
+                }
+            }));
+            addLog(`拆除了 ${count} 个建筑，返还金币${goldRefund}，木材${woodRefund}。`, 'system');
+        };
+    };
+    
+    // Merge Logic (Needs Ownership Check)
+    const handleMergeBuildings = () => {
+        const { selectedCells, grid } = state;
+        if (selectedCells.length < 2) return;
+
+        // Check Ownership
+        const allOwned = selectedCells.every(c => grid[c.y][c.x].ownerId === state.playerId);
+        if (!allOwned) {
+            addLog("合并失败：包含未拥有的土地。", 'system');
+            return;
+        }
+
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        const types = new Set<CellType>();
+        
+        selectedCells.forEach(c => {
+            if (c.x < minX) minX = c.x;
+            if (c.y < minY) minY = c.y;
+            if (c.x > maxX) maxX = c.x;
+            if (c.y > maxY) maxY = c.y;
+            types.add(grid[c.y][c.x].type);
+        });
+
+        const width = maxX - minX + 1;
+        const height = maxY - minY + 1;
+
+        if (width * height !== selectedCells.length) {
+            addLog("合并失败：所选区域必须是矩形。", 'system');
+            return;
+        }
+        if (types.size > 1 || types.has(CellType.EMPTY)) {
+            addLog("合并失败：必须是相同类型的建筑。", 'system');
+            return;
+        }
+
+        const masterId = grid[minY][minX].id;
+        
+        setState(prev => {
+            const newGrid = prev.grid.map(row => row.map(c => ({...c})));
+            
+            for (let y = minY; y <= maxY; y++) {
+                for (let x = minX; x <= maxX; x++) {
+                    const isMaster = x === minX && y === minY;
+                    newGrid[y][x].mergeData = {
+                        masterId,
+                        isMaster,
+                        width,
+                        height,
+                        memberCells: selectedCells.map(sc => grid[sc.y][sc.x].id)
+                    };
+                }
+            }
+            return { ...prev, grid: newGrid };
+        });
+        addLog(`成功合并了 ${width}x${height} 的建筑群。效率提升 ${(width * height * 2)}%。`, 'system');
     };
 
     const handleRecruitWorker = () => {
@@ -370,7 +353,6 @@ export function useGameState() {
         setState(prev => ({ ...prev, selectedSeed: item }));
     };
 
-    // --- Developer Cheats ---
     const handleDevCheat = useCallback(() => {
         setState(prev => ({
             ...prev,
@@ -381,60 +363,18 @@ export function useGameState() {
                 inventory: {
                     ...prev.resources.inventory,
                     [ItemType.WOOD]: 99999,
-                    [ItemType.STONE]: 99999,
-                    [ItemType.PLANK]: 999
+                    [ItemType.STONE]: 99999
                 },
                 storageCapacity: 999999
             },
             unlockedTechs: Object.keys(TECHS)
         }));
-        addLog("开发者模式已启用：资金无限，科技全开。", 'system');
+        addLog("开发者模式已启用。", 'system');
     }, [addLog]);
+    
+    const onCreateZone = (name: string, color: string) => {}; 
+    const handleUpdateZonePolicy = (id: string, policy: any) => {};
 
-    // --- Exploration ---
-    const handleExplore = async (x: number, y: number) => {
-        const { resources, grid } = state;
-        const EXPLORE_COST = 10;
-
-        if (resources.stamina < EXPLORE_COST) {
-            addLog("体力不足！探索需要 10 点体力。", 'system');
-            return;
-        }
-
-        // Logic handled inside component for checks, but here we commit state
-        setState(prev => {
-            const newGrid = [...prev.grid];
-            const cell = { ...newGrid[y][x], visibility: VisibilityState.VISIBLE };
-            
-            // Check for discovery
-            if (cell.discoveryType !== DiscoveryType.NONE && !cell.isDiscoveryRevealed) {
-                cell.isDiscoveryRevealed = true;
-                // Async lore gen
-                GeminiService.generateDiscoveryLore(cell.discoveryType, cell.biome).then(lore => {
-                    addLog(`[探索] 发现了 ${lore.name}: ${lore.desc}`, 'event');
-                    // Add slight resource bonus for discovery
-                    setState(curr => ({
-                         ...curr,
-                         resources: { ...curr.resources, gold: curr.resources.gold + 50 }
-                    }));
-                });
-            } else {
-                addLog(`探索了未知区域 (${x},${y})。`, 'system');
-            }
-
-            newGrid[y][x] = cell;
-            return {
-                ...prev,
-                grid: newGrid,
-                resources: {
-                    ...prev.resources,
-                    stamina: prev.resources.stamina - EXPLORE_COST
-                }
-            };
-        });
-    };
-
-    const setGamePhase = (phase: GamePhase) => setState(prev => ({ ...prev, gamePhase: phase }));
     const handlePlant = (item: ItemType) => {}; 
     const handleHarvest = () => selectTool(ToolType.HARVEST); 
 
@@ -455,7 +395,12 @@ export function useGameState() {
         handleSellItem,
         selectTool,
         selectSeed,
-        handleDevCheat, // Exposed
-        handleExplore   // Exposed
+        handleDevCheat,
+        handleExplore,
+        handleDemolish,
+        handleCreateZone: onCreateZone,
+        handleUpdateZonePolicy,
+        handleMergeBuildings,
+        handleBuyLand
     };
 }

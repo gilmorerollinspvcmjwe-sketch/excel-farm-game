@@ -2,7 +2,7 @@
 import { GameState, WorkerData, ResourceState, CellData, CellType, ItemType, SoilState } from '../types';
 import { ITEMS } from '../data/items';
 import { BUILDINGS } from '../data/gameData';
-import { handleToolAction, getPotentialDrops } from './farmingSystem'; // Reuse farming logic
+import { handleToolAction, getPotentialDrops } from './farmingSystem'; 
 import { ToolType } from '../types';
 
 export const RECRUIT_COST = 100;
@@ -45,7 +45,6 @@ export const recruitWorker = (state: GameState): { success: boolean; newState: G
  * Assigns or Unassigns a worker to a cell.
  */
 export const toggleWorkerAssignment = (state: GameState, cellId: string): { success: boolean; newState: GameState; message: string } => {
-  // Find cell
   let cell: CellData | null = null;
   let cellX = -1, cellY = -1;
   
@@ -86,14 +85,13 @@ export const toggleWorkerAssignment = (state: GameState, cellId: string): { succ
       return { success: false, newState: state, message: "没有空闲员工。" };
   }
 
-  // Check if cell is valid for work (Farm, Barn, Resource, or Processing Building)
-  const bDef = BUILDINGS[cell.type];
+  // Check if cell is valid for work (Farm, Barn, Resource, or Well)
   const isFarm = cell.type === CellType.FARM;
   const isBarn = cell.type === CellType.BARN;
   const isResource = cell.type === CellType.EMPTY && cell.resourceAmount > 0;
-  const isProcessing = bDef && !!bDef.processingRecipe;
+  const isWell = cell.type === CellType.WELL;
   
-  if (!isFarm && !isBarn && !isResource && !isProcessing) {
+  if (!isFarm && !isBarn && !isResource && !isWell) {
        return { success: false, newState: state, message: "该地块没有可执行的工作。" };
   }
 
@@ -119,78 +117,21 @@ export const runWorkerAutomation = (grid: CellData[][], resources: ResourceState
     let newResources = { ...resources, inventory: {...resources.inventory} };
     const logs: string[] = [];
 
-    // Helper to check inventory
-    const hasEnough = (item: ItemType, count: number): boolean => {
-        const invCount = newResources.inventory[item] || 0;
-        // Special case: Wood is tracked in top level too, but synced in FarmingSystem.addToInventory.
-        // Wait, for read, rely on inventory object as the truth source for simplicity if synced correctly.
-        // Or if Wood is strictly resources.wood? Let's check resources.inventory for consistency.
-        return invCount >= count;
-    };
-
-    const consume = (item: ItemType, count: number) => {
-        newResources.inventory[item] = (newResources.inventory[item] || 0) - count;
-        if (newResources.inventory[item] <= 0) delete newResources.inventory[item];
-        newResources.storageUsed -= count;
-        
-        // Sync legacy wood
-        if (item === ItemType.WOOD) {
-            newResources.wood -= count;
-        }
-    };
-
-    const produce = (item: ItemType, count: number) => {
-        if (newResources.storageUsed + count > newResources.storageCapacity) return false;
-        
-        newResources.inventory[item] = (newResources.inventory[item] || 0) + count;
-        newResources.storageUsed += count;
-
-        // Sync legacy wood
-        if (item === ItemType.WOOD) {
-            newResources.wood += count;
-        }
-        return true;
-    };
-
-
-    // Iterate over grid to find workers
     for(let r=0; r<newGrid.length; r++) {
         for(let c=0; c<newGrid[0].length; c++) {
             const cell = newGrid[r][c];
             if (!cell.workerId) continue;
 
-            const bDef = BUILDINGS[cell.type];
-
-            // 1. Generic Processing Recipe (Sawmill, Workshop, etc.)
-            if (bDef && bDef.processingRecipe) {
-                const recipe = bDef.processingRecipe;
-                
-                // Check Inputs
-                const canAfford = recipe.inputs.every(input => hasEnough(input.item, input.count));
-
-                if (canAfford) {
-                    // Check Output Space
-                    const totalOutput = recipe.outputs.reduce((sum, out) => sum + out.count, 0);
-                    const totalInput = recipe.inputs.reduce((sum, inp) => sum + inp.count, 0);
-                    // Net storage change could be negative (freeing space), so check capacity only if net is positive
-                    const netChange = totalOutput - totalInput;
-
-                    if (newResources.storageUsed + netChange <= newResources.storageCapacity) {
-                        // Execute
-                        recipe.inputs.forEach(inp => consume(inp.item, inp.count));
-                        recipe.outputs.forEach(out => produce(out.item, out.count));
-                        
-                        const outName = ITEMS[recipe.outputs[0].item].name;
-                        logs.push(`[自动化] ${recipe.actionLogPrefix}: 获得了 ${outName} x${recipe.outputs[0].count}`);
-                    } else {
-                        // logs.push(`[自动化] 仓库已满，${cell.id} 暂停生产。`);
-                    }
+            // 1. Well: Auto Gather Water
+            if (cell.type === CellType.WELL) {
+                if (newResources.storageUsed + 2 <= newResources.storageCapacity) {
+                    newResources.inventory[ItemType.WATER] = (newResources.inventory[ItemType.WATER] || 0) + 2;
+                    newResources.storageUsed += 2;
                 }
             }
 
             // 2. Farm: Auto Water
             else if (cell.type === CellType.FARM && cell.soilState === SoilState.TILLED && !cell.isWatered && !cell.readyToHarvest) {
-                // Simulate Water Tool
                 const res = handleToolAction(cell, ToolType.WATER, null, newResources);
                 if (res.success) {
                     newGrid[r][c] = res.newCell;
@@ -200,7 +141,6 @@ export const runWorkerAutomation = (grid: CellData[][], resources: ResourceState
 
             // 3. Barn: Auto Feed
             else if (cell.type === CellType.BARN && cell.item && ITEMS[cell.item].isAnimal && !cell.fedToday) {
-                 // Check if we have feed
                  const feedCount = newResources.inventory[ItemType.FEED] || 0;
                  if (feedCount > 0) {
                      const res = handleToolAction(cell, ToolType.FEED, null, newResources);
@@ -213,7 +153,6 @@ export const runWorkerAutomation = (grid: CellData[][], resources: ResourceState
 
             // 4. Resource: Auto Gather (Resource Outpost)
             else if (cell.type === CellType.EMPTY && cell.resourceAmount > 0) {
-                // Gathers 1 item per day automatically
                 const res = handleToolAction(cell, ToolType.GATHER, null, newResources);
                 if (res.success) {
                      newGrid[r][c] = res.newCell;
@@ -235,13 +174,11 @@ export const processWorkerConsumption = (resources: ResourceState, workerCount: 
     let satisfiedWorkers = 0;
     const logs: string[] = [];
 
-    // Identify food items
     const foodItems = Object.keys(newResources.inventory).filter(key => {
         const item = ITEMS[key as ItemType];
         return item.category === 'FOOD' || item.category === 'CROP' || item.category === 'PRODUCT';
     }) as ItemType[];
 
-    // Sort food by value (eat cheap stuff first?) or just first found. Let's eat Berry -> Crops -> Products
     foodItems.sort((a, b) => ITEMS[a].sellPrice - ITEMS[b].sellPrice);
 
     for (let i = 0; i < workerCount; i++) {
@@ -251,7 +188,6 @@ export const processWorkerConsumption = (resources: ResourceState, workerCount: 
                 newResources.inventory[food] = (newResources.inventory[food] || 0) - 1;
                 if (newResources.inventory[food] === 0) delete newResources.inventory[food];
                 
-                // Update storage count
                 newResources.storageUsed -= 1;
                 fed = true;
                 satisfiedWorkers++;
@@ -267,10 +203,9 @@ export const processWorkerConsumption = (resources: ResourceState, workerCount: 
         logs.push(`警告: 食物不足！${starvingWorkers} 名员工正在挨饿。满意度大幅下降。`);
         satisfactionImpact = -10 * starvingWorkers;
     } else if (workerCount > 0) {
-        satisfactionImpact = 2; // Small bonus for being fed
+        satisfactionImpact = 2; 
     }
 
-    // Clamp Satisfaction
     let newSatisfaction = Math.max(0, Math.min(100, newResources.satisfaction + satisfactionImpact));
     newResources.satisfaction = newSatisfaction;
 

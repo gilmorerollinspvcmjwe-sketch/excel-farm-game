@@ -11,6 +11,7 @@ import { Ribbon } from './components/ui/Ribbon';
 import { GridMap } from './components/ui/GridMap';
 import { Sidebar } from './components/ui/Sidebar';
 import { Toolbar } from './components/ui/Toolbar';
+import { ChatBox } from './components/ui/ChatBox';
 
 export default function App() {
   const {
@@ -31,7 +32,12 @@ export default function App() {
     selectTool,
     selectSeed,
     handleDevCheat,
-    handleExplore
+    handleExplore,
+    handleDemolish,
+    handleCreateZone,
+    handleUpdateZonePolicy,
+    handleMergeBuildings,
+    handleBuyLand
   } = useGameState();
 
   // Screen Routing
@@ -40,7 +46,7 @@ export default function App() {
   }
 
   if (state.gamePhase === GamePhase.MAIN_MENU) {
-    return <MainMenu onNewGame={() => setGamePhase(GamePhase.GAME_SETUP)} version="v0.3.0" />;
+    return <MainMenu onNewGame={() => setGamePhase(GamePhase.GAME_SETUP)} version="v0.6.0 (Excel Style)" />;
   }
 
   if (state.gamePhase === GamePhase.GAME_SETUP) {
@@ -55,10 +61,13 @@ export default function App() {
 
   // Main Game Layout
   return (
-    <div className="flex flex-col h-screen w-screen bg-gray-100 overflow-hidden text-gray-800 select-none font-sans">
+    <div className="flex flex-col h-screen w-screen bg-white overflow-hidden text-gray-800 select-none font-sans">
       <TopBar 
         onMenuClick={() => setGamePhase(GamePhase.MAIN_MENU)}
-        title={`我的农场.xlsx - 第 ${state.day} 天 - 金币: ${state.resources.gold}`}
+        title="我的农场"
+        weather={state.environment.currentWeather}
+        nextWeather={state.environment.nextWeather}
+        resources={state.resources}
       />
       
       <Ribbon
@@ -76,31 +85,49 @@ export default function App() {
         hasBase={state.hasBase}
       />
 
-      <div className="flex flex-1 overflow-hidden relative">
+      <div className="flex flex-1 overflow-hidden relative bg-[#f3f2f1]">
+        
+        {/* Main Game Area */}
         <GridMap
           grid={state.grid}
-          selectedCell={state.selectedCell}
+          selectedCell={state.selectedCells.length > 0 ? state.selectedCells[state.selectedCells.length - 1] : null}
+          selectedCells={state.selectedCells}
           gamePhase={state.gamePhase}
           onCellClick={handleCellClick}
           onSpawnSelect={handleSpawnSelect}
+          weather={state.environment.currentWeather}
+          zones={state.zones}
+          playerId={state.playerId}
         />
         
+        {/* Chat Box (Status Bar) */}
+        {state.gamePhase === GamePhase.PLAYING && (
+            <ChatBox logs={state.logs} />
+        )}
+
+        {/* Right Sidebar Inspector */}
         <Sidebar
-          selectedCell={state.selectedCell}
+          selectedCell={state.selectedCells.length > 0 ? state.selectedCells[state.selectedCells.length - 1] : null} 
+          selectedCells={state.selectedCells}
           grid={state.grid}
+          zones={state.zones}
           gamePhase={state.gamePhase}
           resources={state.resources}
           workers={state.workers}
-          logs={state.logs}
-          tickCount={state.tickCount}
           onAssignWorker={handleAssignWorker}
           onRecruitWorker={handleRecruitWorker}
           onBuyItem={handleBuyItem}
           onSellItem={handleSellItem}
           onExplore={handleExplore}
+          onDemolish={handleDemolish}
+          onCreateZone={handleCreateZone}
+          onUpdateZonePolicy={handleUpdateZonePolicy}
+          onMergeBuildings={handleMergeBuildings}
+          onBuyLand={handleBuyLand}
+          playerId={state.playerId}
         />
         
-        {/* NEW TOOLBAR */}
+        {/* Bottom Toolbar */}
         {state.gamePhase === GamePhase.PLAYING && state.hasBase && (
             <Toolbar 
               selectedTool={state.selectedTool}
