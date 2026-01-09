@@ -7,7 +7,8 @@ import {
   IconFarm, IconBarn, IconHouse, IconWarehouse, IconCompost, IconMarket, IconWell,
   IconBuild
 } from '../Icons';
-import { Flag, CheckCircle2, Zap, Battery, Users, Heart, Coins, Trees } from 'lucide-react';
+import { Flag, CheckCircle2, Zap, Battery, Users, Heart, Coins, Trees, Package } from 'lucide-react';
+import { DynamicIcon } from '../Icons';
 
 interface RibbonProps {
   gamePhase: GamePhase;
@@ -22,11 +23,14 @@ interface RibbonProps {
   onUnlockTech: (id: string) => void;
   onDevCheat: () => void; 
   hasBase?: boolean;
+  onViewChange: (view: 'MAP' | 'STAFF') => void; // New Prop
+  activeView: 'MAP' | 'STAFF'; // New Prop
 }
 
 export const Ribbon: React.FC<RibbonProps> = ({ 
     gamePhase, resources, unlockedTechs, resourceHistory, workers, maxPopulation,
-    onPlant, onHarvest, onBuild, onUnlockTech, onDevCheat, hasBase = true
+    onPlant, onHarvest, onBuild, onUnlockTech, onDevCheat, hasBase = true,
+    onViewChange, activeView
 }) => {
   const [activeTab, setActiveTab] = useState<'home' | 'build' | 'stats' | 'tech'>('home');
   const [cheatClickCount, setCheatClickCount] = useState(0);
@@ -36,6 +40,7 @@ export const Ribbon: React.FC<RibbonProps> = ({
   }, [hasBase]);
 
   const handleTabClick = (tabId: 'home' | 'build' | 'stats' | 'tech') => {
+      onViewChange('MAP'); // Switch back to map if clicking these
       setActiveTab(tabId);
       
       if (tabId === 'build') {
@@ -64,7 +69,32 @@ export const Ribbon: React.FC<RibbonProps> = ({
     }
   };
 
+  const getCategoryNameCN = (cat: string) => {
+      const map: Record<string, string> = {
+          [ItemCategory.CROP]: '农作物', // Priority
+          [ItemCategory.PRODUCT]: '副产品',
+          [ItemCategory.FOOD]: '食物',
+          [ItemCategory.MATERIAL]: '材料',
+          [ItemCategory.SEED]: '种子',
+          [ItemCategory.ANIMAL]: '动物',
+          [ItemCategory.CONSUMABLE]: '消耗品',
+      };
+      return map[cat] || cat;
+  };
+
   const renderContent = () => {
+    // If in Staff Mode, show a banner or just keep the last tab? 
+    // Let's just keep the last tab content visible but dimmed? 
+    // Or maybe hide it. Let's act like standard Excel tabs.
+    // If activeView is STAFF, we don't render the sub-ribbon content related to Map.
+    if (activeView === 'STAFF') {
+        return (
+            <div className="flex items-center px-6 h-full text-gray-500 italic text-sm">
+                正在管理员工档案...
+            </div>
+        );
+    }
+
     if (gamePhase === GamePhase.SPAWN_SELECTION) {
         return (
              <div className="flex items-center text-blue-800 bg-blue-50 px-4 py-2 rounded w-full justify-center h-full border border-blue-200 mx-4 my-2">
@@ -81,18 +111,34 @@ export const Ribbon: React.FC<RibbonProps> = ({
             Object.keys(resources.inventory).forEach(key => {
                 const itemType = key as ItemType;
                 const count = resources.inventory[itemType] || 0;
-                if (count > 0) {
+                if (count > 0 && ITEMS[itemType]) {
                     const def = ITEMS[itemType];
                     if (!groupedInventory[def.category]) groupedInventory[def.category] = [];
                     groupedInventory[def.category].push({ item: itemType, count });
                 }
             });
 
-            // Basic Resources
+            const categoryOrder: string[] = [
+                ItemCategory.CROP,
+                ItemCategory.PRODUCT,
+                ItemCategory.FOOD,
+                ItemCategory.MATERIAL,
+                ItemCategory.CONSUMABLE,
+                ItemCategory.SEED,
+                ItemCategory.ANIMAL
+            ];
+
+            const sortedCategories = Object.keys(groupedInventory).sort((a, b) => {
+                let idxA = categoryOrder.indexOf(a);
+                let idxB = categoryOrder.indexOf(b);
+                if (idxA === -1) idxA = 99;
+                if (idxB === -1) idxB = 99;
+                return idxA - idxB;
+            });
+
             return (
-                 <div className="flex space-x-6 px-4 h-full items-center overflow-x-auto">
-                     {/* Global Resources Group */}
-                     <div className="flex flex-col h-full justify-center border-r border-gray-300 pr-4">
+                 <div className="flex space-x-6 px-4 h-full items-center overflow-x-auto custom-scrollbar">
+                     <div className="flex flex-col h-full justify-center border-r border-gray-300 pr-4 flex-shrink-0">
                          <div className="flex gap-4">
                              <div className="flex flex-col items-center min-w-[50px]">
                                 <span className="font-bold text-lg text-yellow-600 flex items-center gap-1"><Coins size={16}/>{resources.gold}</span>
@@ -106,18 +152,30 @@ export const Ribbon: React.FC<RibbonProps> = ({
                          <span className="text-[9px] text-gray-400 text-center mt-1">基础资源</span>
                      </div>
 
-                     {/* Categories */}
-                     {Object.entries(groupedInventory).map(([cat, items]) => (
-                         <div key={cat} className="flex flex-col h-full justify-center border-r border-gray-300 pr-4 last:border-0">
+                     {sortedCategories.map((cat) => (
+                         <div key={cat} className="flex flex-col h-full justify-center border-r border-gray-300 pr-4 last:border-0 flex-shrink-0">
                              <div className="flex space-x-2">
-                                 {items.map(entry => (
-                                     <div key={entry.item} className="flex flex-col items-center justify-center p-1 rounded w-[50px] bg-white border border-gray-200 shadow-sm">
-                                         <span className="font-bold text-md text-gray-800">{entry.count}</span>
-                                         <span className="text-[9px] text-gray-500 truncate w-full text-center">{ITEMS[entry.item].name}</span>
-                                     </div>
-                                 ))}
+                                 {groupedInventory[cat].map(entry => {
+                                     const itemDef = ITEMS[entry.item];
+                                     return (
+                                        <div key={entry.item} className="flex flex-col items-center justify-center p-1 rounded w-[50px] h-[50px] bg-white border border-gray-200 shadow-sm relative group hover:border-blue-400 transition-colors" title={itemDef.name}>
+                                            {itemDef.iconName ? (
+                                                <div className="absolute top-1 right-1 opacity-20 group-hover:opacity-100 transition-all">
+                                                    <DynamicIcon name={itemDef.iconName} size={16} className="text-gray-600"/>
+                                                </div>
+                                            ) : (
+                                                <div className="absolute top-1 right-1 opacity-10">
+                                                    <Package size={14} />
+                                                </div>
+                                            )}
+                                            
+                                            <span className="font-bold text-lg text-gray-800 leading-none z-10">{entry.count}</span>
+                                            <span className="text-[9px] text-gray-500 truncate w-full text-center scale-90 z-10">{itemDef.name}</span>
+                                        </div>
+                                     );
+                                 })}
                              </div>
-                             <span className="text-[9px] text-gray-400 text-center mt-1">{cat}</span>
+                             <span className="text-[9px] text-gray-500 text-center mt-1 font-bold bg-gray-100 rounded px-1">{getCategoryNameCN(cat)}</span>
                          </div>
                      ))}
                      {Object.keys(groupedInventory).length === 0 && (
@@ -126,7 +184,7 @@ export const Ribbon: React.FC<RibbonProps> = ({
                  </div>
             );
             
-        case 'build': // Buildings
+        case 'build': 
             const categories = {
                 [BuildingCategory.FOOD]: "生产",
                 [BuildingCategory.RESOURCE]: "资源",
@@ -153,9 +211,9 @@ export const Ribbon: React.FC<RibbonProps> = ({
             }
 
             return (
-                 <div className="flex space-x-6 px-4 h-full items-center overflow-x-auto">
+                 <div className="flex space-x-6 px-4 h-full items-center overflow-x-auto custom-scrollbar">
                     {Object.keys(categories).map(cat => (
-                        <div key={cat} className="flex flex-col h-full justify-center border-r border-gray-300 pr-4">
+                        <div key={cat} className="flex flex-col h-full justify-center border-r border-gray-300 pr-4 flex-shrink-0">
                             <div className="flex space-x-1">
                               {Object.values(BUILDINGS).filter(d => d.type !== CellType.CAMP && d.category === cat).map((def) => {
                                   const isLocked = def.requiredTech && !unlockedTechs.includes(def.requiredTech);
@@ -181,7 +239,7 @@ export const Ribbon: React.FC<RibbonProps> = ({
                  </div>
             );
 
-        case 'stats': // Stats
+        case 'stats':
             const stats = [
                 { label: '体力', val: resources.stamina, max: resources.maxStamina, icon: <Battery size={16} className="text-green-600"/>, color: 'bg-green-500' },
                 { label: '人口', val: resources.population, max: resources.maxPopulation, icon: <Users size={16} className="text-blue-600"/>, color: 'bg-blue-500' },
@@ -204,10 +262,10 @@ export const Ribbon: React.FC<RibbonProps> = ({
                 </div>
             );
 
-        case 'tech': // Tech Tree
+        case 'tech': 
             if (!hasBase) return <div className="flex items-center justify-center w-full h-full text-gray-400 italic">请先建立基地以解锁科技树。</div>;
             return (
-                <div className="flex space-x-3 px-2 h-full items-center overflow-x-auto">
+                <div className="flex space-x-3 px-2 h-full items-center overflow-x-auto custom-scrollbar">
                     {Object.values(TECHS).map(tech => {
                         const isUnlocked = unlockedTechs.includes(tech.id);
                         const canUnlock = !isUnlocked && tech.prerequisites.every(p => unlockedTechs.includes(p)) && resources.gold >= tech.cost.gold && resources.wood >= tech.cost.wood;
@@ -250,7 +308,7 @@ export const Ribbon: React.FC<RibbonProps> = ({
             key={tab.id}
             onClick={() => handleTabClick(tab.id as any)}
             className={`px-4 py-1 text-xs rounded-t transition-colors
-                ${activeTab === tab.id
+                ${activeTab === tab.id && activeView === 'MAP'
                     ? 'bg-[#f3f2f1] text-[#217346] font-bold'
                     : 'text-white/90 hover:bg-[#1e6b41]'
                 }
@@ -259,8 +317,22 @@ export const Ribbon: React.FC<RibbonProps> = ({
             {tab.label}
           </button>
         ))}
+        
+        {/* New Staff Tab */}
+        <button
+            onClick={() => onViewChange('STAFF')}
+            className={`px-4 py-1 text-xs rounded-t transition-colors ml-4
+                ${activeView === 'STAFF'
+                    ? 'bg-[#f3f2f1] text-[#217346] font-bold'
+                    : 'text-white/90 hover:bg-[#1e6b41]'
+                }
+            `}
+        >
+            员工 (Staff)
+        </button>
       </div>
-      <div className="h-24 bg-[#f3f2f1] flex items-center overflow-x-auto whitespace-nowrap shadow-inner border-b border-gray-300">
+      
+      <div className="h-24 bg-[#f3f2f1] flex items-center overflow-x-auto whitespace-nowrap shadow-inner border-b border-gray-300 custom-scrollbar">
         {renderContent()}
       </div>
     </div>

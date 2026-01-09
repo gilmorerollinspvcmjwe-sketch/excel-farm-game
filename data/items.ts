@@ -9,7 +9,8 @@ export const ITEMS: Record<string, ItemDef> = {
       category: ItemCategory.MATERIAL,
       description: "森林的基础产出，建筑材料。",
       buyPrice: 5,
-      sellPrice: 2
+      sellPrice: 2,
+      iconName: 'Trees'
   },
   [ItemType.STONE]: {
       type: ItemType.STONE,
@@ -17,15 +18,18 @@ export const ITEMS: Record<string, ItemDef> = {
       category: ItemCategory.MATERIAL,
       description: "开采自山脉，坚固的基础。",
       buyPrice: 5,
-      sellPrice: 2
+      sellPrice: 2,
+      iconName: 'Box'
   },
   [ItemType.BERRY]: {
       type: ItemType.BERRY,
       name: "野生浆果",
       category: ItemCategory.FOOD,
-      description: "由于是野生的，味道一般。",
+      description: "味道酸甜，适合当零食 (营养: 2)。",
       buyPrice: 3,
-      sellPrice: 1
+      sellPrice: 1,
+      nutrition: 2,
+      iconName: 'Cherry'
   },
   [ItemType.WATER]: {
       type: ItemType.WATER,
@@ -33,7 +37,8 @@ export const ITEMS: Record<string, ItemDef> = {
       category: ItemCategory.MATERIAL,
       description: "生命之源。",
       buyPrice: 2,
-      sellPrice: 0
+      sellPrice: 0,
+      iconName: 'Droplets'
   },
   [ItemType.COAL]: {
       type: ItemType.COAL,
@@ -41,7 +46,8 @@ export const ITEMS: Record<string, ItemDef> = {
       category: ItemCategory.MATERIAL,
       description: "重要的燃料资源。",
       buyPrice: 8,
-      sellPrice: 4
+      sellPrice: 4,
+      iconName: 'Diamond'
   },
   [ItemType.IRON_ORE]: {
       type: ItemType.IRON_ORE,
@@ -49,7 +55,8 @@ export const ITEMS: Record<string, ItemDef> = {
       category: ItemCategory.MATERIAL,
       description: "工业的基础。",
       buyPrice: 10,
-      sellPrice: 5
+      sellPrice: 5,
+      iconName: 'Hexagon'
   },
   [ItemType.HERB]: {
       type: ItemType.HERB,
@@ -57,7 +64,8 @@ export const ITEMS: Record<string, ItemDef> = {
       category: ItemCategory.MATERIAL,
       description: "具有药用价值。",
       buyPrice: 15,
-      sellPrice: 8
+      sellPrice: 8,
+      iconName: 'Flower2'
   },
   [ItemType.FIBER]: {
       type: ItemType.FIBER,
@@ -65,7 +73,16 @@ export const ITEMS: Record<string, ItemDef> = {
       category: ItemCategory.MATERIAL,
       description: "基础纺织原料。",
       buyPrice: 4,
-      sellPrice: 2
+      sellPrice: 2,
+      iconName: 'Scroll'
+  },
+  [ItemType.MANURE]: {
+      type: ItemType.MANURE,
+      name: "粪便",
+      category: ItemCategory.MATERIAL,
+      description: "天然的有机物，气味难闻但可以堆肥。",
+      buyPrice: 2,
+      sellPrice: 0 // No sell value, must process
   },
 
   // --- Consumables ---
@@ -75,7 +92,8 @@ export const ITEMS: Record<string, ItemDef> = {
     category: ItemCategory.CONSUMABLE,
     description: "喂养动物的必需品。",
     buyPrice: 5,
-    sellPrice: 2
+    sellPrice: 2,
+    iconName: 'Cookie'
   },
   [ItemType.FERTILIZER]: {
     type: ItemType.FERTILIZER,
@@ -83,7 +101,8 @@ export const ITEMS: Record<string, ItemDef> = {
     category: ItemCategory.CONSUMABLE,
     description: "加速作物生长，持续3天。",
     buyPrice: 25,
-    sellPrice: 5
+    sellPrice: 5,
+    iconName: 'FlaskConical'
   },
 
   // --- Seeds ---
@@ -94,6 +113,7 @@ export const ITEMS: Record<string, ItemDef> = {
     description: "春天播种。",
     buyPrice: 10,
     sellPrice: 5,
+    iconName: 'Sprout'
   },
   [ItemType.CORN_SEED]: {
     type: ItemType.CORN_SEED,
@@ -101,7 +121,8 @@ export const ITEMS: Record<string, ItemDef> = {
     category: ItemCategory.SEED,
     description: "产量稳定。",
     buyPrice: 20,
-    sellPrice: 10
+    sellPrice: 10,
+    iconName: 'Sprout'
   },
   [ItemType.CARROT_SEED]: {
     type: ItemType.CARROT_SEED,
@@ -109,7 +130,8 @@ export const ITEMS: Record<string, ItemDef> = {
     category: ItemCategory.SEED,
     description: "生长快速。",
     buyPrice: 15,
-    sellPrice: 8
+    sellPrice: 8,
+    iconName: 'Sprout'
   },
 
   // --- Crops ---
@@ -119,12 +141,15 @@ export const ITEMS: Record<string, ItemDef> = {
     category: ItemCategory.CROP,
     buyPrice: 999,
     sellPrice: 30,
+    nutrition: 4, 
+    description: "基础主食 (营养: 4)。",
     maxStages: 4, 
     daysToGrow: 3, 
     regrows: false,
     harvestItem: ItemType.WHEAT,
     harvestMin: 2,
-    harvestMax: 4
+    harvestMax: 4,
+    iconName: 'Wheat'
   },
   [ItemType.CORN]: {
     type: ItemType.CORN,
@@ -132,13 +157,16 @@ export const ITEMS: Record<string, ItemDef> = {
     category: ItemCategory.CROP,
     buyPrice: 999,
     sellPrice: 50,
+    nutrition: 8, 
+    description: "高热量作物，抗饿神器 (营养: 8)。",
     maxStages: 5,
     daysToGrow: 5,
     regrows: true,
     regrowDays: 3,
     harvestItem: ItemType.CORN,
     harvestMin: 2,
-    harvestMax: 3
+    harvestMax: 3,
+    iconName: 'CloudSun' 
   },
   [ItemType.CARROT]: {
     type: ItemType.CARROT,
@@ -146,12 +174,15 @@ export const ITEMS: Record<string, ItemDef> = {
     category: ItemCategory.CROP,
     buyPrice: 999,
     sellPrice: 60,
+    nutrition: 5, 
+    description: "营养均衡 (营养: 5)。",
     maxStages: 3, 
     daysToGrow: 3,
     regrows: false,
     harvestItem: ItemType.CARROT,
     harvestMin: 2,
-    harvestMax: 3
+    harvestMax: 3,
+    iconName: 'Carrot'
   },
 
   // --- Animals ---
@@ -167,7 +198,8 @@ export const ITEMS: Record<string, ItemDef> = {
     feedConsumption: 1,
     productItem: ItemType.EGG,
     productMin: 1,
-    productMax: 2
+    productMax: 2,
+    iconName: 'Bird'
   },
   [ItemType.DUCK]: {
     type: ItemType.DUCK,
@@ -181,7 +213,8 @@ export const ITEMS: Record<string, ItemDef> = {
     feedConsumption: 2,
     productItem: ItemType.DUCK_FEATHER,
     productMin: 1,
-    productMax: 2
+    productMax: 2,
+    iconName: 'Bird'
   },
   [ItemType.SHEEP]: {
     type: ItemType.SHEEP,
@@ -195,7 +228,8 @@ export const ITEMS: Record<string, ItemDef> = {
     feedConsumption: 3,
     productItem: ItemType.WOOL,
     productMin: 1,
-    productMax: 3
+    productMax: 3,
+    iconName: 'Smile'
   },
   [ItemType.PIG]: {
     type: ItemType.PIG,
@@ -209,7 +243,8 @@ export const ITEMS: Record<string, ItemDef> = {
     feedConsumption: 5,
     productItem: ItemType.TRUFFLE,
     productMin: 1,
-    productMax: 1
+    productMax: 1,
+    iconName: 'Smile'
   },
   [ItemType.COW]: {
     type: ItemType.COW,
@@ -222,8 +257,9 @@ export const ITEMS: Record<string, ItemDef> = {
     isAnimal: true,
     feedConsumption: 4,
     productItem: ItemType.MILK,
-    productMin: 1,
-    productMax: 2
+    productMin: 2,
+    productMax: 3,
+    iconName: 'Smile'
   },
 
   // --- Products ---
@@ -232,35 +268,107 @@ export const ITEMS: Record<string, ItemDef> = {
     name: "鸡蛋",
     category: ItemCategory.PRODUCT,
     buyPrice: 999,
-    sellPrice: 40
+    sellPrice: 40,
+    nutrition: 5,
+    description: "优质蛋白 (营养: 5)。",
+    iconName: 'Egg'
   },
   [ItemType.DUCK_FEATHER]: {
     type: ItemType.DUCK_FEATHER,
     name: "鸭羽",
     category: ItemCategory.PRODUCT,
     buyPrice: 999,
-    sellPrice: 65
+    sellPrice: 65,
+    iconName: 'Feather'
   },
   [ItemType.WOOL]: {
     type: ItemType.WOOL,
     name: "羊毛",
     category: ItemCategory.PRODUCT,
     buyPrice: 999,
-    sellPrice: 120
+    sellPrice: 120,
+    iconName: 'Cloud'
   },
   [ItemType.MILK]: {
     type: ItemType.MILK,
     name: "牛奶",
     category: ItemCategory.PRODUCT,
     buyPrice: 999,
-    sellPrice: 200
+    sellPrice: 200,
+    nutrition: 10, 
+    description: "液体黄金 (营养: 10)。",
+    iconName: 'Milk'
   },
   [ItemType.TRUFFLE]: {
     type: ItemType.TRUFFLE,
     name: "松露",
     category: ItemCategory.PRODUCT,
     buyPrice: 999,
-    sellPrice: 450
+    sellPrice: 450,
+    nutrition: 15, 
+    description: "极其昂贵的食材 (营养: 15)。",
+    iconName: 'Cookie'
+  },
+
+  // --- BAITS ---
+  [ItemType.DOUGH_BAIT]: {
+    type: ItemType.DOUGH_BAIT,
+    name: "面团饵",
+    category: ItemCategory.BAIT,
+    description: "普通的面团，草鱼的最爱。",
+    buyPrice: 10,
+    sellPrice: 2,
+    iconName: 'Cookie'
+  },
+  [ItemType.WORM_BAIT]: {
+    type: ItemType.WORM_BAIT,
+    name: "红虫饵",
+    category: ItemCategory.BAIT,
+    description: "鲜活的虫饵，容易钓到鲈鱼。",
+    buyPrice: 25,
+    sellPrice: 5,
+    iconName: 'Bug'
+  },
+  [ItemType.STINKY_BAIT]: {
+    type: ItemType.STINKY_BAIT,
+    name: "腥味饵",
+    category: ItemCategory.BAIT,
+    description: "气味刺鼻，但螃蟹无法抗拒。",
+    buyPrice: 40,
+    sellPrice: 8,
+    iconName: 'Biohazard'
+  },
+
+  // --- FISH ---
+  [ItemType.GRASS_CARP]: {
+    type: ItemType.GRASS_CARP,
+    name: "草鱼",
+    category: ItemCategory.FOOD,
+    description: "肉质鲜嫩的淡水鱼 (营养: 6)。",
+    buyPrice: 999,
+    sellPrice: 40,
+    nutrition: 6,
+    iconName: 'Fish'
+  },
+  [ItemType.BASS]: {
+    type: ItemType.BASS,
+    name: "鲈鱼",
+    category: ItemCategory.FOOD,
+    description: "凶猛的掠食性鱼类 (营养: 8)。",
+    buyPrice: 999,
+    sellPrice: 80,
+    nutrition: 8,
+    iconName: 'Fish'
+  },
+  [ItemType.CRAB]: {
+    type: ItemType.CRAB,
+    name: "螃蟹",
+    category: ItemCategory.FOOD,
+    description: "横行霸道的美味 (营养: 5)。",
+    buyPrice: 999,
+    sellPrice: 120,
+    nutrition: 5,
+    iconName: 'Bug' // Fallback icon
   }
 };
 

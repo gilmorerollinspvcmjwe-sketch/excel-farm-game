@@ -118,6 +118,29 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     workerCapacity: 1,
     buildTime: 2
   },
+  [CellType.TAVERN]: {
+    type: CellType.TAVERN,
+    name: "酒馆",
+    category: BuildingCategory.COMMERCIAL,
+    cost: { gold: 500, wood: 200 },
+    description: "人才招募中心。",
+    effectDescription: "每7天刷新3名可雇佣员工。",
+    workerCapacity: 0,
+    buildTime: 3
+  },
+  [CellType.FISHING_HUT]: {
+    type: CellType.FISHING_HUT,
+    name: "捕鱼屋",
+    category: BuildingCategory.FOOD,
+    cost: { gold: 150, wood: 50 },
+    description: "建在水上的设施。",
+    effectDescription: "投放诱饵，等待收获。",
+    allowedTerrains: [TerrainType.WATER],
+    requiredTech: "AGRICULTURE_1", // Reusing aggro tech for now
+    workerCapacity: 1,
+    buildTime: 2,
+    iconName: 'Anchor'
+  }
 };
 
 // --- Tech Tree Registry ---
@@ -125,7 +148,7 @@ export const TECHS: Record<string, TechNode> = {
   'AGRICULTURE_1': {
     id: 'AGRICULTURE_1',
     name: '畜牧业',
-    description: '掌握饲养动物的技术，解锁畜棚。',
+    description: '掌握饲养动物和水产养殖的技术。',
     cost: { gold: 100, wood: 0 },
     prerequisites: []
   },

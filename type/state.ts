@@ -2,7 +2,7 @@
 import { GamePhase, CellType, ToolType, ItemType } from './enums';
 import { CellData, ZoneData } from './buildings';
 import { ResourceState } from './items';
-import { LogEntry, WorkerData, QuestData, NetworkState, AIModPack, EnvironmentState } from './systems';
+import { LogEntry, WorkerData, QuestData, NetworkState, AIModPack, EnvironmentState, EffectEvent } from './systems';
 import { MapConfig } from './map';
 
 export interface ClipboardContent {
@@ -31,10 +31,13 @@ export interface GameState {
   mapConfig: MapConfig;
   hasBase: boolean; 
   workers: WorkerData[];
+  candidates: WorkerData[]; // New: Tavern candidates
+  lastTavernRefreshDay: number; // New
   quests: QuestData[];
   network: NetworkState;
   activeMods: AIModPack[];
   environment: EnvironmentState;
   clipboard: ClipboardContent | null;
   zones: ZoneData[];
+  activeEffects: EffectEvent[]; // Visual effects bubbling on map
 }

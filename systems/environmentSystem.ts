@@ -1,19 +1,22 @@
 
-import { WeatherType, DisasterType, GameState, CellData, CellType, ItemType, TerrainType, BiomeType } from '../types';
+import { WeatherType, DisasterType, GameState, CellData, CellType, ItemType, TerrainType, BiomeType, SeasonType, EnvironmentState } from '../types';
 
-// Probability Matrix for Weather Transitions
-// Current -> [Sunny, Cloudy, Rain, Drought] weights
-const WEATHER_TRANSITIONS: Record<WeatherType, number[]> = {
-    [WeatherType.SUNNY]:   [0.50, 0.30, 0.15, 0.05],
-    [WeatherType.CLOUDY]:  [0.30, 0.30, 0.40, 0.00],
-    [WeatherType.RAIN]:    [0.20, 0.50, 0.30, 0.00],
-    [WeatherType.DROUGHT]: [0.20, 0.20, 0.00, 0.60] // Drought tends to persist
+export const SEASON_DURATION = 10;
+
+// Probability Matrix for Weather Transitions based on Season
+const SEASON_WEATHER_WEIGHTS: Record<SeasonType, number[]> = {
+    // [SUNNY, CLOUDY, RAIN, DROUGHT, SNOW]
+    [SeasonType.SPRING]: [0.45, 0.25, 0.30, 0.00, 0.00], // Rainy
+    [SeasonType.SUMMER]: [0.60, 0.10, 0.05, 0.25, 0.00], // Hot, Droughts
+    [SeasonType.AUTUMN]: [0.40, 0.40, 0.20, 0.00, 0.00], // Balanced
+    [SeasonType.WINTER]: [0.20, 0.50, 0.05, 0.00, 0.25]  // Cold, Snow
 };
 
-const WEATHER_KEYS = [WeatherType.SUNNY, WeatherType.CLOUDY, WeatherType.RAIN, WeatherType.DROUGHT];
+const WEATHER_KEYS = [WeatherType.SUNNY, WeatherType.CLOUDY, WeatherType.RAIN, WeatherType.DROUGHT, WeatherType.SNOW];
 
-export const generateNextWeather = (current: WeatherType): WeatherType => {
-    const weights = WEATHER_TRANSITIONS[current] || WEATHER_TRANSITIONS[WeatherType.SUNNY];
+export const generateNextWeather = (current: WeatherType, season: SeasonType = SeasonType.SPRING): WeatherType => {
+    // Default to simple transition if season not provided (fallback)
+    const weights = SEASON_WEATHER_WEIGHTS[season];
     const roll = Math.random();
     let cumulative = 0;
     
@@ -26,12 +29,72 @@ export const generateNextWeather = (current: WeatherType): WeatherType => {
     return WeatherType.SUNNY;
 };
 
+export const updateEnvironment = (state: EnvironmentState): { newState: EnvironmentState, logs: string[] } => {
+    let { currentSeason, seasonDay, nextWeather } = state;
+    const logs: string[] = [];
+
+    // Advance Day
+    seasonDay += 1;
+    let seasonChanged = false;
+
+    // Advance Season
+    if (seasonDay > SEASON_DURATION) {
+        seasonDay = 1;
+        seasonChanged = true;
+        switch (currentSeason) {
+            case SeasonType.SPRING: currentSeason = SeasonType.SUMMER; break;
+            case SeasonType.SUMMER: currentSeason = SeasonType.AUTUMN; break;
+            case SeasonType.AUTUMN: currentSeason = SeasonType.WINTER; break;
+            case SeasonType.WINTER: currentSeason = SeasonType.SPRING; break;
+        }
+        logs.push(`季节更替: ${getSeasonName(currentSeason)} 已至。`);
+    }
+
+    // Set Current Weather to what was "Next"
+    const currentWeather = nextWeather;
+    
+    // Generate new "Next" weather based on the (possibly new) season
+    const newNextWeather = generateNextWeather(currentWeather, currentSeason);
+
+    return {
+        newState: {
+            currentWeather,
+            nextWeather: newNextWeather,
+            currentSeason,
+            seasonDay,
+            disasterActive: false
+        },
+        logs
+    };
+};
+
+export const getSeasonName = (s: SeasonType): string => {
+    const map = {
+        [SeasonType.SPRING]: "春季",
+        [SeasonType.SUMMER]: "夏季",
+        [SeasonType.AUTUMN]: "秋季",
+        [SeasonType.WINTER]: "冬季"
+    };
+    return map[s];
+};
+
+export const getSeasonDescription = (s: SeasonType): string => {
+    const map = {
+        [SeasonType.SPRING]: "万物复苏，作物生长速度 +10%。",
+        [SeasonType.SUMMER]: "烈日炎炎，小心干旱。玉米生长加速。",
+        [SeasonType.AUTUMN]: "收获的季节。小麦生长加速。",
+        [SeasonType.WINTER]: "严寒。露天作物停止生长，动物消耗更多饲料。"
+    };
+    return map[s];
+};
+
 export const getWeatherName = (w: WeatherType): string => {
     switch(w) {
         case WeatherType.SUNNY: return "晴朗";
         case WeatherType.CLOUDY: return "多云";
         case WeatherType.RAIN: return "小雨";
         case WeatherType.DROUGHT: return "干旱";
+        case WeatherType.SNOW: return "降雪";
         default: return "未知";
     }
 };
@@ -42,6 +105,7 @@ export const getWeatherDescription = (w: WeatherType): string => {
         case WeatherType.CLOUDY: return "光照减少，生长略微放缓。";
         case WeatherType.RAIN: return "自动浇水，生长加速。";
         case WeatherType.DROUGHT: return "土壤干涸，需水量增加，谨防火灾。";
+        case WeatherType.SNOW: return "低温冻结，作物暂停生长。";
         default: return "";
     }
 };
@@ -60,6 +124,7 @@ export const checkDisasters = (grid: CellData[][], weather: WeatherType): { newG
     if (weather === WeatherType.DROUGHT) fireChance = 0.02; // 2% chance per flammable cell in drought
     if (weather === WeatherType.RAIN) pestChance = 0.03; // Pests like humidity
     if (weather === WeatherType.SUNNY) fireChance = 0.001; 
+    if (weather === WeatherType.SNOW) fireChance = 0;
 
     // Simulation
     for (let r = 0; r < newGrid.length; r++) {
@@ -106,14 +171,7 @@ export const applyDisasterEffects = (grid: CellData[][]): { newGrid: CellData[][
             const cell = newGrid[r][c];
             
             if (cell.disasterType === DisasterType.FIRE) {
-                // Fire logic: Destroys crop/item, damages building, spreads
-                if (Math.random() < 0.3) {
-                     // Spread to neighbor
-                     // (Simulated simple spread for now, random neighbor)
-                     // Implementation simplified: Fire just stays burning until handled or consumes item
-                }
-                
-                // If it has item/crop, destroy it
+                // Fire logic: Destroys crop/item, damages building
                 if (cell.item) {
                     logs.push(`火灾损毁了 ${cell.id} 的资产。`);
                     newGrid[r][c].item = undefined;
@@ -122,7 +180,7 @@ export const applyDisasterEffects = (grid: CellData[][]): { newGrid: CellData[][
             }
             
             if (cell.disasterType === DisasterType.PEST) {
-                // Pest logic: Resets growth or eats crop
+                // Pest logic: Resets growth
                 if (cell.item && cell.growth > 0) {
                     newGrid[r][c].growth = Math.max(0, cell.growth - 20);
                 }

@@ -1,8 +1,9 @@
 
 import React, { useState } from 'react';
-import { CellData, VisibilityState, GamePhase, CellType, ItemType, ResourceState, ItemCategory, ZoneData } from '../../types';
+import { CellData, VisibilityState, GamePhase, CellType, ItemType, ResourceState, ItemCategory, ZoneData, WorkerData } from '../../types';
 import { BUILDINGS, ITEMS, TERRAINS } from '../../data/gameData';
-import { Coins, Maximize, Map, Trash2, Info, Users, UserPlus, MinusCircle, Sprout, Pickaxe, Eye, ChevronRight, ChevronLeft, Lock, PlusCircle } from 'lucide-react';
+import { TRAITS } from '../../data/traits';
+import { Coins, Maximize, Map, Trash2, Info, Users, UserPlus, MinusCircle, Sprout, Pickaxe, Eye, ChevronRight, ChevronLeft, Lock, PlusCircle, Settings, Recycle, Beer, User, Anchor, Clock, Fish } from 'lucide-react';
 
 interface SidebarProps {
   selectedCell: { x: number; y: number } | null;
@@ -12,8 +13,10 @@ interface SidebarProps {
   gamePhase: GamePhase;
   resources: ResourceState;
   workers: any[];
+  candidates?: WorkerData[]; 
   onAssignWorker: (cellId: string) => void;
   onRecruitWorker?: () => void;
+  onHireWorker?: (id: string) => void;
   onBuyItem: (item: ItemType, amount: number) => void;
   onSellItem: (item: ItemType, amount: number) => void;
   onExplore?: (x: number, y: number) => void;
@@ -22,13 +25,14 @@ interface SidebarProps {
   onUpdateZonePolicy: (id: string, policy: any) => void;
   onMergeBuildings: () => void;
   onBuyLand: (x: number, y: number) => void;
+  onSetPreferredSeed: (cellId: string, seed: ItemType | undefined) => void;
   playerId: string;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ 
-    selectedCell, selectedCells, grid, gamePhase, resources, workers, playerId,
-    onAssignWorker, onRecruitWorker, onBuyItem, onSellItem, onExplore, onDemolish,
-    onMergeBuildings, onBuyLand
+    selectedCell, selectedCells, grid, gamePhase, resources, workers, candidates = [], playerId,
+    onAssignWorker, onRecruitWorker, onHireWorker, onBuyItem, onSellItem, onExplore, onDemolish,
+    onMergeBuildings, onBuyLand, onSetPreferredSeed
 }) => {
   const [marketTab, setMarketTab] = useState<'BUY' | 'SELL'>('BUY');
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -43,8 +47,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
       );
   }
 
+  const handleSetPreferredSeed = (cellId: string, seed: ItemType | undefined) => {
+      onSetPreferredSeed(cellId, seed);
+  };
+
   const renderCellDetails = (c: CellData) => {
-    // 1. Explore Logic (Priority: Hidden cells must be explored first)
+    // 1. Explore Logic 
     if (c.visibility === VisibilityState.HIDDEN) {
          const neighbors = [{dx:0, dy:1}, {dx:0, dy:-1}, {dx:1, dy:0}, {dx:-1, dy:0}];
          let adjacentToVisible = false;
@@ -77,9 +85,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
         );
     }
 
-    // 2. Unowned Land Logic (Visible but not owned)
+    // 2. Unowned Land Logic
     if (c.ownerId !== playerId && c.type === CellType.EMPTY) {
-         // Check if adjacent to owned land
          let adjacentToOwned = false;
          const neighbors = [{dx:0, dy:1}, {dx:0, dy:-1}, {dx:1, dy:0}, {dx:-1, dy:0}];
          for (const n of neighbors) {
@@ -118,6 +125,65 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }
 
     if (c.type === CellType.MARKET) return <div className="p-4 h-full">{renderMarket()}</div>;
+    
+    // TAVERN
+    if (c.type === CellType.TAVERN) {
+        // ... (Existing Tavern Code)
+        return (
+            <div className="p-4 h-full flex flex-col bg-amber-50">
+                <div className="flex items-center gap-2 mb-4 text-amber-900 font-bold border-b border-amber-200 pb-2">
+                    <Beer size={18}/> 猎头酒馆
+                </div>
+                <div className="text-xs text-amber-700 mb-4 bg-amber-100 p-2 rounded">
+                    每7天刷新一批求职者。
+                </div>
+                
+                <div className="space-y-3 overflow-y-auto custom-scrollbar flex-1">
+                    {candidates.length > 0 ? (
+                        candidates.map(candidate => (
+                            <div key={candidate.id} className="bg-white p-3 rounded shadow-sm border border-amber-200">
+                                <div className="flex justify-between items-start mb-2">
+                                    <div className="flex items-center gap-2">
+                                        <div className={`w-8 h-8 rounded-full flex items-center justify-center text-white font-bold ${candidate.gender === '男' ? 'bg-blue-400' : 'bg-pink-400'}`}>
+                                            <User size={14}/>
+                                        </div>
+                                        <div>
+                                            <div className="font-bold text-sm text-gray-800">{candidate.name}</div>
+                                            <div className="text-[10px] text-gray-500">{candidate.age}岁 · {candidate.personality}</div>
+                                        </div>
+                                    </div>
+                                    <div className="text-right">
+                                        <div className="font-bold text-amber-600 text-sm">${candidate.recruitCost}</div>
+                                    </div>
+                                </div>
+                                
+                                {candidate.traits && candidate.traits.length > 0 && (
+                                    <div className="flex gap-1 flex-wrap mb-3">
+                                        {candidate.traits.map(tid => {
+                                            const t = TRAITS[tid];
+                                            return t ? <span key={tid} className={`text-[9px] px-1.5 py-0.5 rounded border ${t.color}`}>{t.name}</span> : null;
+                                        })}
+                                    </div>
+                                )}
+
+                                <button
+                                    onClick={() => onHireWorker && onHireWorker(candidate.id)}
+                                    disabled={resources.gold < candidate.recruitCost || resources.population >= resources.maxPopulation}
+                                    className="w-full py-1.5 bg-amber-600 text-white rounded text-xs font-bold hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1"
+                                >
+                                    <UserPlus size={12}/> 雇佣
+                                </button>
+                            </div>
+                        ))
+                    ) : (
+                        <div className="text-center text-gray-400 py-10 italic">
+                            暂无求职者。<br/>请等待下周刷新。
+                        </div>
+                    )}
+                </div>
+            </div>
+        );
+    }
 
     const bDef = BUILDINGS[c.type];
     const terrainName = TERRAINS[c.terrain] ? TERRAINS[c.terrain].name : c.terrain;
@@ -159,35 +225,116 @@ export const Sidebar: React.FC<SidebarProps> = ({
             )}
 
             {/* Worker Panel */}
-            <div className="bg-gray-50 p-3 rounded-lg border border-gray-200 shadow-sm">
-                <div className="flex justify-between items-center mb-3">
-                    <span className="font-bold text-gray-700 flex items-center gap-1"><Users size={14}/> 人员分配</span>
-                    {onRecruitWorker && !workerAssigned && (
-                       <button onClick={onRecruitWorker} disabled={resources.gold < 100 || resources.population >= resources.maxPopulation} className="text-[10px] text-blue-600 hover:underline disabled:text-gray-400">
-                           招聘员工
-                       </button>
+            {c.type !== CellType.TAVERN && c.type !== CellType.MARKET && (
+                <div className="bg-gray-50 p-3 rounded-lg border border-gray-200 shadow-sm">
+                    <div className="flex justify-between items-center mb-3">
+                        <span className="font-bold text-gray-700 flex items-center gap-1"><Users size={14}/> 人员分配</span>
+                    </div>
+                    {workerAssigned ? (
+                        <div className="flex justify-between items-center bg-white p-2 rounded border border-gray-200 shadow-sm">
+                            <div className="flex flex-col">
+                                <span className="font-bold text-blue-700 flex items-center gap-1"><UserPlus size={12}/> {workerAssigned.name}</span>
+                                <span className="text-[9px] text-gray-400">正在工作</span>
+                            </div>
+                            <button onClick={() => onAssignWorker(c.id)} className="text-red-500 hover:bg-red-50 p-1 rounded transition-colors" title="解雇/移除"><MinusCircle size={16}/></button>
+                        </div>
+                    ) : (
+                        <button 
+                            onClick={() => onAssignWorker(c.id)}
+                            disabled={workers.filter(w => !w.assignedCellId).length === 0}
+                            className={`w-full py-2 rounded text-[11px] border flex justify-center items-center gap-2 font-bold transition-all
+                                ${workers.filter(w => !w.assignedCellId).length > 0 ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-md' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}
+                            `}
+                        >
+                            <PlusCircle size={14}/> 分配空闲员工 ({workers.filter(w => !w.assignedCellId).length})
+                        </button>
                     )}
                 </div>
-                {workerAssigned ? (
-                     <div className="flex justify-between items-center bg-white p-2 rounded border border-gray-200 shadow-sm">
-                         <div className="flex flex-col">
-                             <span className="font-bold text-blue-700 flex items-center gap-1"><UserPlus size={12}/> {workerAssigned.name}</span>
-                             <span className="text-[9px] text-gray-400">正在工作</span>
-                         </div>
-                         <button onClick={() => onAssignWorker(c.id)} className="text-red-500 hover:bg-red-50 p-1 rounded transition-colors" title="解雇/移除"><MinusCircle size={16}/></button>
+            )}
+
+            {/* FISHING HUT PREFERENCES */}
+            {workerAssigned && c.type === CellType.FISHING_HUT && (
+                 <div className="bg-white p-3 rounded-lg border border-gray-200 shadow-sm mt-2">
+                     <div className="font-bold text-gray-700 flex items-center gap-2 mb-2">
+                         <Settings size={14} /> 诱饵策略
                      </div>
-                ) : (
-                    <button 
-                        onClick={() => onAssignWorker(c.id)}
-                        disabled={workers.filter(w => !w.assignedCellId).length === 0}
-                        className={`w-full py-2 rounded text-[11px] border flex justify-center items-center gap-2 font-bold transition-all
-                            ${workers.filter(w => !w.assignedCellId).length > 0 ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-md' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}
-                        `}
-                    >
-                        <PlusCircle size={14}/> 分配空闲员工 ({workers.filter(w => !w.assignedCellId).length})
-                    </button>
-                )}
-            </div>
+                     <div className="text-[10px] text-gray-500 mb-2">工人将优先使用选定诱饵。</div>
+                     <div className="grid grid-cols-2 gap-1">
+                         {[ItemType.DOUGH_BAIT, ItemType.WORM_BAIT, ItemType.STINKY_BAIT].map(bait => (
+                             <button
+                                key={bait}
+                                onClick={() => handleSetPreferredSeed(c.id, bait)}
+                                className={`p-1.5 text-xs border rounded transition-colors ${c.preferredSeed === bait ? 'bg-blue-100 border-blue-500 text-blue-800 font-bold' : 'hover:bg-gray-50 text-gray-600'}`}
+                             >
+                                 {ITEMS[bait].name}
+                             </button>
+                         ))}
+                         <button
+                            onClick={() => handleSetPreferredSeed(c.id, undefined)}
+                            className={`p-1.5 text-xs border rounded transition-colors ${!c.preferredSeed ? 'bg-gray-200 border-gray-400 text-gray-800 font-bold' : 'hover:bg-gray-50 text-gray-600'}`}
+                         >
+                             自动选择
+                         </button>
+                     </div>
+                 </div>
+            )}
+
+            {/* ... (Existing Farm/Barn Preferences) ... */}
+            {workerAssigned && c.type === CellType.FARM && (
+                 <div className="bg-white p-3 rounded-lg border border-gray-200 shadow-sm mt-2">
+                     <div className="font-bold text-gray-700 flex items-center gap-2 mb-2">
+                         <Settings size={14} /> 生产计划
+                     </div>
+                     <div className="text-[10px] text-gray-500 mb-2">工人将优先种植选定作物。</div>
+                     <div className="grid grid-cols-2 gap-1">
+                         {[ItemType.WHEAT_SEED, ItemType.CORN_SEED, ItemType.CARROT_SEED].map(seed => (
+                             <button
+                                key={seed}
+                                onClick={() => handleSetPreferredSeed(c.id, seed)}
+                                className={`p-1.5 text-xs border rounded transition-colors ${c.preferredSeed === seed ? 'bg-green-100 border-green-500 text-green-800 font-bold' : 'hover:bg-gray-50 text-gray-600'}`}
+                             >
+                                 {ITEMS[seed].name}
+                             </button>
+                         ))}
+                         <button
+                            onClick={() => handleSetPreferredSeed(c.id, undefined)}
+                            className={`p-1.5 text-xs border rounded transition-colors ${!c.preferredSeed ? 'bg-gray-200 border-gray-400 text-gray-800 font-bold' : 'hover:bg-gray-50 text-gray-600'}`}
+                         >
+                             自动选择
+                         </button>
+                     </div>
+                 </div>
+            )}
+            
+            {/* FISHING HUT INFO */}
+            {c.type === CellType.FISHING_HUT && (
+                <div className="bg-blue-50 border border-blue-200 p-3 rounded-lg space-y-2 text-blue-900">
+                    <div className="font-bold flex items-center gap-1"><Anchor size={14}/> 捕鱼状态</div>
+                    {c.fishingData?.isFishing ? (
+                        <>
+                            <div className="flex justify-between text-[11px]">
+                                <span>使用诱饵:</span>
+                                <span className="font-bold">{c.fishingData.activeBait ? ITEMS[c.fishingData.activeBait].name : "未知"}</span>
+                            </div>
+                            <div className="flex justify-between text-[11px]">
+                                <span>预计耗时:</span>
+                                <span className="font-mono">{Math.ceil(c.fishingData.catchTimer)} 天</span>
+                            </div>
+                            <div className="mt-2 w-full bg-blue-200 h-1.5 rounded-full overflow-hidden">
+                                <div className="bg-blue-600 h-full animate-pulse w-full"></div>
+                            </div>
+                        </>
+                    ) : (
+                         c.fishingData?.caughtItem ? (
+                             <div className="flex items-center gap-2 font-bold text-green-600 animate-pulse">
+                                 <Fish size={16}/> 收获就绪: {ITEMS[c.fishingData.caughtItem].name}
+                             </div>
+                         ) : (
+                             <div className="text-[10px] text-blue-400 italic">空闲 - 请投放诱饵</div>
+                         )
+                    )}
+                </div>
+            )}
 
             {/* Farm/Stats Details */}
              {c.type === CellType.FARM && (
@@ -228,7 +375,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
   
   const renderMarket = () => {
-      const buyableItems = Object.values(ITEMS).filter(i => (i.category === ItemCategory.SEED || i.category === ItemCategory.ANIMAL || i.category === ItemCategory.CONSUMABLE || i.category === ItemCategory.MATERIAL) && i.buyPrice < 999);
+      // ... existing renderMarket code ...
+      // Need to include existing renderMarket logic for minimal friction
+      const buyableItems = Object.values(ITEMS).filter(i => (i.category === ItemCategory.SEED || i.category === ItemCategory.ANIMAL || i.category === ItemCategory.CONSUMABLE || i.category === ItemCategory.MATERIAL || i.category === ItemCategory.BAIT) && i.buyPrice < 999);
       const sellableInventory = Object.entries(resources.inventory).filter(([k, v]) => (v as number) > 0);
 
       return (
@@ -287,13 +436,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   const renderMultiSelectActions = () => {
+      // ... (Existing logic) ...
       return (
           <div className="p-4 space-y-4">
               <div className="bg-blue-50 border border-blue-200 p-3 rounded-lg shadow-sm">
                   <div className="font-bold text-blue-800 text-sm mb-2 flex items-center gap-2"><Maximize size={16}/> 批量操作</div>
                   <div className="text-xs text-blue-600 mb-3 font-semibold">已选中 {selectedCells.length} 个地块</div>
                   
-                  {/* Demolish All */}
                   <button 
                     onClick={onDemolish}
                     className="w-full py-2 bg-red-100 text-red-600 border border-red-200 rounded text-xs hover:bg-red-200 flex items-center justify-center gap-2 mb-2 font-bold transition-colors"
@@ -301,7 +450,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       <Trash2 size={14}/> 批量拆除 (返还50%)
                   </button>
 
-                  {/* Merge */}
                   {selectedCells.length > 1 && (
                       <button
                         onClick={onMergeBuildings}

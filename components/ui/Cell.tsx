@@ -1,8 +1,9 @@
 
 import React from 'react';
-import { CellData, CellType, VisibilityState, TerrainType, BiomeType, DiscoveryType, DisasterType, MapOverlay } from '../../types';
+import { CellData, CellType, VisibilityState, TerrainType, BiomeType, DiscoveryType, DisasterType, MapOverlay, EffectEvent } from '../../types';
 import { BUILDINGS, ITEMS } from '../../data/gameData';
-import { Flag, Mountain, Trees, Waves, Sparkles, PackageCheck, Utensils, Zap, Flame, Bug, Lock, Hammer } from 'lucide-react';
+import { Flag, Mountain, Trees, Waves, Sparkles, PackageCheck, Utensils, Zap, Flame, Bug, Lock, Hammer, User, Anchor, Clock } from 'lucide-react';
+import { FloatingBubble } from './FloatingBubble';
 
 interface CellProps {
   cell: CellData;
@@ -13,6 +14,7 @@ interface CellProps {
   zoneColor?: string;
   overlayMode?: MapOverlay;
   playerId?: string;
+  activeEffects?: EffectEvent[]; // New prop
 }
 
 const getLabelCN = (key: string): string => {
@@ -23,7 +25,7 @@ const getLabelCN = (key: string): string => {
   return key;
 };
 
-export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canInteract = true, minimal = false, zoneColor, overlayMode = MapOverlay.NONE, playerId }) => {
+export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canInteract = true, minimal = false, zoneColor, overlayMode = MapOverlay.NONE, playerId, activeEffects = [] }) => {
   
   // MERGE LOGIC
   const isMerged = !!cell.mergeData;
@@ -132,24 +134,53 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
     let label = getLabelCN(cell.type);
     let subLabel = "";
     
+    // --- FARM / BARN DISPLAY ---
     if (cell.type === CellType.FARM || cell.type === CellType.BARN) {
       if (cell.item) {
           label = getLabelCN(cell.item);
-          subLabel = `${Math.floor(cell.growth)}%`;
+          // Show Stage for detailed view if possible, else %
+          if (ITEMS[cell.item].maxStages) {
+              const maxS = ITEMS[cell.item].maxStages || 1;
+              const curS = cell.currentStage || 0;
+              if (curS >= maxS) subLabel = "成熟";
+              else subLabel = `${Math.floor(cell.growth)}% (S${curS})`;
+          } else {
+              subLabel = `${Math.floor(cell.growth)}%`;
+          }
       } else {
           label = cell.type === CellType.FARM ? '空闲' : '空棚';
           subLabel = "";
       }
     }
 
+    // --- FISHING HUT DISPLAY ---
+    if (cell.type === CellType.FISHING_HUT) {
+        if (cell.fishingData) {
+            if (cell.fishingData.caughtItem) {
+                label = "有鱼上钩!";
+                subLabel = "等待收获";
+            } else if (cell.fishingData.isFishing) {
+                label = "捕鱼中";
+                subLabel = `${Math.ceil(cell.fishingData.catchTimer)}天`;
+            } else {
+                label = "空闲";
+                subLabel = "需诱饵";
+            }
+        }
+    }
+
     const isReady = cell.readyToHarvest || cell.productReady;
     const isAnimal = cell.item && ITEMS[cell.item].isAnimal;
     const isHungry = isAnimal && !cell.fedToday;
     const hasFertilizer = (cell.fertilizerTurns || 0) > 0;
+    const hasManure = (cell.manureCount || 0) > 0;
+
+    // Sort active effects to ensure consistent order for animation delay
+    const sortedEffects = [...activeEffects].sort((a, b) => a.createdAt - b.createdAt);
 
     return (
       <div 
-        className={`flex flex-col items-center justify-center w-full h-full p-1 relative overflow-hidden transition-all duration-300`}
+        className={`flex flex-col items-center justify-center w-full h-full p-1 relative transition-all duration-300`}
         // Merged Master Logic: Explicit sizing & Inherit Zone
         style={isMerged && isMaster ? { 
             width: `calc(${cell.mergeData!.width * 6}rem)`, 
@@ -174,19 +205,41 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
         
         {subLabel && (
              <div className="w-full text-center">
-                 <div className="w-10 h-1 bg-gray-200 rounded-full mx-auto mt-1 overflow-hidden">
-                     <div className="h-full bg-green-500" style={{width: subLabel}}></div>
+                 <div className={`w-10 h-1 rounded-full mx-auto mt-1 overflow-hidden relative ${cell.type === CellType.FISHING_HUT ? 'bg-blue-200' : 'bg-gray-200'}`}>
+                     <div 
+                        className={`h-full ${cell.type === CellType.FISHING_HUT ? 'bg-blue-600' : 'bg-green-500'}`} 
+                        style={{width: cell.type === CellType.FISHING_HUT && cell.fishingData?.isFishing ? '100%' : (cell.item ? `${cell.growth}%` : '0%')}}
+                     ></div>
                  </div>
+                 <div className="text-[7px] text-gray-400 mt-0.5 scale-90">{subLabel}</div>
              </div>
+        )}
+
+        {/* Worker Indicator */}
+        {cell.workerId && (
+            <div className="absolute top-1 left-1 z-10 bg-blue-100 rounded-full p-0.5 border border-blue-200 shadow-sm" title="工人已分配">
+                <User size={8} className="text-blue-600" />
+            </div>
         )}
 
         {/* Status Indicators */}
         <div className="absolute top-1 right-1 flex flex-col items-end space-y-0.5 z-10">
             {cell.readyToHarvest && !isAnimal && <div className="p-0.5 bg-green-100 rounded-full"><PackageCheck size={12} className="text-green-600" /></div>}
-            {cell.productReady && <PackageCheck size={12} className="text-purple-600" />}
+            {(cell.productReady || (cell.fishingData?.caughtItem)) && <PackageCheck size={12} className="text-purple-600 animate-bounce" />}
             {isHungry && <Utensils size={12} className="text-red-500 animate-pulse" />}
             {cell.type === CellType.CAMP && <Flag size={12} className="text-blue-600 fill-blue-600" />}
+            {cell.type === CellType.FISHING_HUT && !cell.fishingData?.isFishing && !cell.fishingData?.caughtItem && <Anchor size={12} className="text-gray-400" />}
+            {cell.type === CellType.FISHING_HUT && cell.fishingData?.isFishing && <Clock size={12} className="text-blue-400 animate-pulse" />}
         </div>
+
+        {/* Manure Indicators */}
+        {hasManure && (
+            <div className="absolute bottom-1 left-1 flex gap-0.5 z-10">
+                {Array.from({length: Math.min(3, cell.manureCount || 0)}).map((_, i) => (
+                    <div key={i} className="w-1.5 h-1.5 bg-amber-800 rounded-full opacity-80" title="粪便 (需清理)"></div>
+                ))}
+            </div>
+        )}
 
         {cell.landmarkDescription && <div className="absolute bottom-1 right-1 p-0.5 z-10"><Sparkles size={10} className="text-purple-400" /></div>}
 
@@ -201,25 +254,28 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
                 <Bug size={24} className="text-green-800" />
             </div>
         )}
+
+        {/* Visual Effects (Bubbles) */}
+        {sortedEffects.map((eff, index) => (
+            <FloatingBubble key={eff.id} effect={eff} index={index} />
+        ))}
       </div>
     );
   };
 
   return (
-    <div
-      onClick={canInteract ? onClick : undefined}
-      className={`w-full h-full relative outline-none select-none transition-colors duration-200 ${getCellBg()} ${getCellBorder()} ${canInteract ? 'cursor-pointer hover:brightness-95' : ''}`}
+    <div 
+        onClick={onClick}
+        className={`w-full h-full relative box-border
+            ${getCellBg()} 
+            ${getCellBorder()}
+            ${isSelected ? 'ring-2 ring-blue-600 z-50' : (canInteract ? 'hover:brightness-95' : '')}
+            ${!canInteract ? 'cursor-default' : 'cursor-pointer'}
+        `}
     >
-      {renderZoneOverlay()}
-      {renderOverlay()}
-      {renderContent()}
-      
-      {!minimal && isSelected && (
-          <div className="absolute inset-0 z-50 pointer-events-none ring-2 ring-[#217346] shadow-inner">
-             {/* Excel selection handle bottom right */}
-             <div className="absolute bottom-[-4px] right-[-4px] w-2 h-2 bg-[#217346] border border-white"></div>
-          </div>
-      )}
+        {renderZoneOverlay()}
+        {renderOverlay()}
+        {renderContent()}
     </div>
   );
 };

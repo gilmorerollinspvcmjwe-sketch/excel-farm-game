@@ -7,6 +7,7 @@ export interface ResourceState {
   stamina: number;
   maxStamina: number;
   inventory: Partial<Record<ItemType, number>>;
+  foodAllowList: Partial<Record<ItemType, boolean>>; // Controls what can be eaten
   storageUsed: number;
   storageCapacity: number;
   population: number;
@@ -21,6 +22,7 @@ export interface ItemDef {
   description?: string;
   buyPrice: number;
   sellPrice: number;
+  nutrition?: number; // How much satiety this item restores
   harvestItem?: ItemType; 
   harvestMin?: number;
   harvestMax?: number;

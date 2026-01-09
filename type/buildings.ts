@@ -34,6 +34,14 @@ export interface ConstructionData {
     totalDuration: number;   
 }
 
+// New Interface for Fishing State
+export interface FishingData {
+    activeBait: ItemType | null;
+    catchTimer: number; // Days remaining
+    caughtItem: ItemType | null;
+    isFishing: boolean;
+}
+
 export interface CellData {
   id: string;
   x: number;
@@ -52,6 +60,7 @@ export interface CellData {
   happiness?: number; 
   fedToday?: boolean;
   interactedToday?: boolean; 
+  manureCount?: number; 
   workerId?: string | null; 
   terrain: TerrainType;
   biome: BiomeType;
@@ -68,6 +77,8 @@ export interface CellData {
   mergeData?: MergeData;
   constructionData?: ConstructionData;
   zoneId?: string;
+  preferredSeed?: ItemType;
+  fishingData?: FishingData; // New
 }
 
 export interface BuildingCost {

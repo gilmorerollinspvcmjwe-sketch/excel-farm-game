@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
-import { CellData, GamePhase, VisibilityState, WeatherType, ZoneData, MapOverlay } from '../../types';
+import { CellData, GamePhase, VisibilityState, WeatherType, ZoneData, MapOverlay, EffectEvent } from '../../types';
 import { Cell } from './Cell';
 import { Layers, Sprout, Pickaxe, Map as MapIcon, Shield } from 'lucide-react';
 
@@ -14,10 +14,11 @@ interface GridMapProps {
   weather?: WeatherType;
   zones?: ZoneData[];
   playerId?: string;
+  activeEffects: EffectEvent[]; // Received from parent
 }
 
 export const GridMap: React.FC<GridMapProps> = ({ 
-    grid, selectedCell, selectedCells = [], gamePhase, onCellClick, onSpawnSelect, weather, zones = [], playerId = "PLAYER_1"
+    grid, selectedCell, selectedCells = [], gamePhase, onCellClick, onSpawnSelect, weather, zones = [], playerId = "PLAYER_1", activeEffects = []
 }) => {
   const [isCtrlPressed, setIsCtrlPressed] = useState(false);
   const [overlayMode, setOverlayMode] = useState<MapOverlay>(MapOverlay.NONE);
@@ -47,6 +48,8 @@ export const GridMap: React.FC<GridMapProps> = ({
             return "bg-orange-500/10 pointer-events-none mix-blend-multiply sepia-[.2]"; 
           case WeatherType.CLOUDY:
             return "bg-gray-800/5 pointer-events-none"; 
+          case WeatherType.SNOW:
+            return "bg-white/30 pointer-events-none mix-blend-screen contrast-125";
           default: 
             return "";
       }
@@ -60,7 +63,7 @@ export const GridMap: React.FC<GridMapProps> = ({
       {weather && <div className={`absolute inset-0 z-40 w-full h-full min-w-max min-h-max ${getWeatherOverlay()} pointer-events-none`}></div>}
 
       <div className="p-10 min-w-max min-h-max">
-          <div className="relative shadow-xl rounded-sm overflow-hidden border border-gray-400 bg-white">
+          <div className="relative shadow-xl rounded-sm overflow-visible border border-gray-400 bg-white">
             {grid.map((row, r) => (
               <div key={r} className="flex h-16">
                 {row.map((cell, c) => {
@@ -77,6 +80,9 @@ export const GridMap: React.FC<GridMapProps> = ({
                   };
                   
                   const cellZone = cell.zoneId ? zones.find(z => z.id === cell.zoneId) : null;
+                  
+                  // Filter active effects for this cell
+                  const effects = activeEffects.filter(e => e.cellId === cell.id);
 
                   return (
                     <div key={cell.id} className="w-24 flex-shrink-0 relative">
@@ -88,6 +94,7 @@ export const GridMap: React.FC<GridMapProps> = ({
                         zoneColor={cellZone?.color}
                         overlayMode={overlayMode}
                         playerId={playerId}
+                        activeEffects={effects}
                       />
                     </div>
                   );
@@ -97,7 +104,7 @@ export const GridMap: React.FC<GridMapProps> = ({
           </div>
       </div>
 
-      {/* Map Controls (Bottom Right) */}
+      {/* Map Controls */}
       <div className="fixed bottom-4 right-4 flex gap-2 z-50 bg-white/90 p-1 rounded-full shadow-lg border border-gray-200 backdrop-blur">
            <button 
                 onClick={() => setOverlayMode(overlayMode === MapOverlay.NONE ? MapOverlay.NONE : MapOverlay.NONE)} 

@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { ToolType, ItemType, ItemCategory } from '../../types';
 import { ITEMS } from '../../data/items';
-import { MousePointer2, Hammer, Droplets, Sprout, Axe, ArrowRight, Hand, Cookie, ZapOff, FlaskConical, Pickaxe, HardHat } from 'lucide-react';
+import { MousePointer2, Hammer, Droplets, Sprout, Axe, ArrowRight, Hand, Cookie, ZapOff, FlaskConical, Pickaxe, HardHat, Anchor } from 'lucide-react';
 import { IconBarn } from '../Icons';
 import { DynamicIcon } from '../Icons';
 
@@ -40,6 +40,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({ selectedTool, selectedSeed, on
   // Dynamic Item Lists
   const seedItems = Object.values(ITEMS).filter(i => i.category === ItemCategory.SEED && !i.isAnimal);
   const animalItems = Object.values(ITEMS).filter(i => i.category === ItemCategory.ANIMAL || (i.category === ItemCategory.SEED && i.isAnimal));
+  const baitItems = Object.values(ITEMS).filter(i => i.category === ItemCategory.BAIT);
 
   return (
     <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 flex flex-col items-center z-50">
@@ -86,6 +87,18 @@ export const Toolbar: React.FC<ToolbarProps> = ({ selectedTool, selectedSeed, on
                                 onClick={() => {onSelectSeed(item.type); onSelectTool(ToolType.SEED);}} 
                              />
                         ))}
+                         <div className="w-[1px] bg-gray-300 mx-1"></div>
+                         {/* Bait */}
+                        {baitItems.map(item => (
+                             <SubButton 
+                                key={item.type} 
+                                tool={ToolType.SEED} 
+                                item={item.type} 
+                                icon={<Anchor className="text-blue-600"/>} 
+                                label={item.name} 
+                                onClick={() => {onSelectSeed(item.type); onSelectTool(ToolType.SEED);}} 
+                             />
+                        ))}
                     </>
                 )}
 
@@ -123,7 +136,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({ selectedTool, selectedSeed, on
                 className={`flex flex-col items-center justify-center w-14 h-14 rounded border transition-all ${activeCategory === 'RANCH' ? 'bg-orange-100 border-orange-500' : 'bg-white hover:bg-gray-50'}`}
             >
                 <IconBarn />
-                <span className="text-[10px] font-bold">畜牧</span>
+                <span className="text-[10px] font-bold">畜牧/渔</span>
             </button>
 
             <button 

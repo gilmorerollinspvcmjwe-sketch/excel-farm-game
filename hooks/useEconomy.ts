@@ -1,7 +1,8 @@
 
-import { GameState, ItemType, LogEntry } from '../../types';
-import { ITEMS } from '../../data/items';
-import * as TechSystem from '../../systems/techSystem';
+import React from 'react';
+import { GameState, ItemType, LogEntry } from '../types';
+import { ITEMS } from '../data/items';
+import * as TechSystem from '../systems/techSystem';
 
 export function useEconomy(
     state: GameState,
@@ -80,10 +81,25 @@ export function useEconomy(
         else addLog(result.error || "无法解锁", 'system');
     };
 
+    const handleToggleFoodPolicy = (item: ItemType) => {
+        setState(prev => {
+            const currentAllowed = prev.resources.foodAllowList[item] !== false; // Default is true
+            const newList = { ...prev.resources.foodAllowList, [item]: !currentAllowed };
+            return {
+                ...prev,
+                resources: {
+                    ...prev.resources,
+                    foodAllowList: newList
+                }
+            };
+        });
+    };
+
     return {
         handleBuyItem,
         handleSellItem,
         handleBuyLand,
-        handleUnlockTech
+        handleUnlockTech,
+        handleToggleFoodPolicy
     };
 }

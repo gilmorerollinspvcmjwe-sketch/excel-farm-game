@@ -1,21 +1,23 @@
 
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { 
     CellType, 
     ItemType,
     LogEntry,
     ToolType,
     SoilState,
+    EffectEvent
 } from '../types';
 import * as BuildingSystem from '../systems/buildingSystem';
 import * as FarmingSystem from '../systems/farmingSystem';
 import * as WorkerSystem from '../systems/workerSystem';
 import * as EnvironmentSystem from '../systems/environmentSystem';
+import * as GeminiService from '../services/geminiService';
 import { TECHS } from '../data/gameData';
-import { useGameInit } from './game/useGameInit';
-import { useClipboard } from './game/useClipboard';
-import { useGridInteraction } from './game/useGridInteraction';
-import { useEconomy } from './game/useEconomy';
+import { useGameInit } from './useGameInit';
+import { useClipboard } from './useClipboard';
+import { useGridInteraction } from './useGridInteraction';
+import { useEconomy } from './useEconomy';
 
 export function useGameState() {
     const { state, setState, initializeGame, setGamePhase } = useGameInit();
@@ -35,26 +37,38 @@ export function useGameState() {
         }));
     }, [setState]);
 
+    // Effect Cleanup Loop
+    useEffect(() => {
+        const interval = setInterval(() => {
+            setState(prev => {
+                if (prev.activeEffects.length === 0) return prev;
+                const now = Date.now();
+                // Keep effects younger than 5000ms (Increased from 2000ms to allow sequencing)
+                const filtered = prev.activeEffects.filter(e => now - e.createdAt < 5000);
+                if (filtered.length === prev.activeEffects.length) return prev;
+                return { ...prev, activeEffects: filtered };
+            });
+        }, 500);
+        return () => clearInterval(interval);
+    }, [setState]);
+
     // --- Sub-Hooks ---
     const { handleCopy, handlePaste } = useClipboard(state, setState, addLog);
     const { handleCellClick, handleSpawnSelect, handleExplore } = useGridInteraction(state, setState, addLog);
-    const { handleBuyItem, handleSellItem, handleBuyLand, handleUnlockTech } = useEconomy(state, setState, addLog);
-
-    // --- Remaining Logic (Building, Worker, DayCycle) to be split later ---
+    const { handleBuyItem, handleSellItem, handleBuyLand, handleUnlockTech, handleToggleFoodPolicy } = useEconomy(state, setState, addLog);
 
     const handleNextDay = () => {
         setState(prev => {
-            const newCurrentWeather = prev.environment.nextWeather;
-            const newNextWeather = EnvironmentSystem.generateNextWeather(newCurrentWeather);
+            // Update Environment (Season, Weather, Day)
+            const { newState: newEnvState, logs: envLogs } = EnvironmentSystem.updateEnvironment(prev.environment);
             
-            const { newGrid: gridWithDisasters, logs: disasterLogs } = EnvironmentSystem.checkDisasters(prev.grid, newCurrentWeather);
+            const { newGrid: gridWithDisasters, logs: disasterLogs } = EnvironmentSystem.checkDisasters(prev.grid, newEnvState.currentWeather);
 
-            // Pass state.workers so we can manage construction un-assignment inside processDayCycle
-            const { newGrid, newResources, income, logs, updatedWorkers } = FarmingSystem.processDayCycle(
+            const { newGrid, newResources, income, logs, updatedWorkers, effects } = FarmingSystem.processDayCycle(
                 gridWithDisasters, 
                 prev.resources, 
-                { ...prev.environment, currentWeather: newCurrentWeather },
-                prev.zones, // Use zones from state
+                newEnvState,
+                prev.zones, 
                 prev.workers 
             );
             
@@ -65,16 +79,16 @@ export function useGameState() {
                 pop: updatedWorkers.length
             };
 
-            const allLogs = [...disasterLogs, ...logs];
-            const newLogs = allLogs.map(msg => ({
+            const allLogs = [...envLogs, ...disasterLogs, ...logs];
+            const newLogs: LogEntry[] = allLogs.map(msg => ({
                 id: Math.random().toString(),
                 timestamp: `Day ${prev.day}`,
                 message: msg,
-                type: 'system' as const
+                type: 'system'
             }));
 
-            const weatherName = EnvironmentSystem.getWeatherName(newCurrentWeather);
-            const weatherDesc = EnvironmentSystem.getWeatherDescription(newCurrentWeather);
+            const weatherName = EnvironmentSystem.getWeatherName(newEnvState.currentWeather);
+            const weatherDesc = EnvironmentSystem.getWeatherDescription(newEnvState.currentWeather);
 
             const dayEndLog: LogEntry = {
                 id: Date.now().toString(), 
@@ -83,21 +97,85 @@ export function useGameState() {
                 type: 'system'
             };
 
+            // --- AI Worker Banter Logic ---
+            // 30% Chance to pick a worker to say something
+            if (updatedWorkers.length > 0 && Math.random() < 0.3) {
+                const workingWorkers = updatedWorkers.filter(w => w.assignedCellId);
+                const candidates = workingWorkers.length > 0 ? workingWorkers : updatedWorkers;
+                const speaker = candidates[Math.floor(Math.random() * candidates.length)];
+                
+                // We perform the async fetch after the main state update logic
+                setTimeout(async () => {
+                    const text = await GeminiService.generateWorkerDialogue(
+                        speaker.name, 
+                        speaker.personality, 
+                        speaker.assignedCellId ? "正在干活" : "正在休息"
+                    );
+                    
+                    if (speaker.assignedCellId) {
+                        const newEffect: EffectEvent = {
+                            id: `chat-${Date.now()}`,
+                            cellId: speaker.assignedCellId,
+                            type: 'CHAT',
+                            content: text,
+                            createdAt: Date.now()
+                        };
+                        
+                        setState(curr => ({
+                            ...curr,
+                            activeEffects: [...curr.activeEffects, newEffect]
+                        }));
+                    }
+                }, 100);
+            }
+
             return {
                 ...prev,
                 grid: newGrid,
                 resources: newResources, 
                 workers: updatedWorkers,
                 day: prev.day + 1,
-                environment: {
-                    currentWeather: newCurrentWeather,
-                    nextWeather: newNextWeather,
-                    disasterActive: false
-                },
+                environment: newEnvState,
                 resourceHistory: [...prev.resourceHistory, historyEntry].slice(-50),
-                logs: [dayEndLog, ...newLogs, ...prev.logs].slice(0, 50) 
+                logs: [dayEndLog, ...newLogs, ...prev.logs].slice(0, 50),
+                activeEffects: [...prev.activeEffects, ...effects] 
             };
         });
+    };
+
+    const handleRenameWorker = (workerId: string, newName: string) => {
+        const res = WorkerSystem.renameWorker(state, workerId, newName);
+        if (res.success) setState(res.newState);
+    };
+
+    const handleFireWorker = (workerId: string) => {
+        const res = WorkerSystem.dismissWorker(state, workerId);
+        if (res.success) {
+            setState(res.newState);
+            addLog(res.message);
+        } else {
+            addLog(res.message);
+        }
+    };
+
+    const handleManualFeed = (workerId: string, foodType: ItemType) => {
+        const res = WorkerSystem.manualFeedWorker(state, workerId, foodType);
+        if (res.success) {
+            setState(res.newState);
+            addLog(res.message);
+        } else {
+            addLog(res.message);
+        }
+    };
+
+    const handleHireWorker = (candidateId: string) => {
+        const res = WorkerSystem.hireWorker(state, candidateId);
+        if (res.success) {
+            setState(res.newState);
+            addLog(res.message, 'event');
+        } else {
+            addLog(res.message);
+        }
     };
 
     const handleBuild = async (type: CellType) => {
@@ -326,6 +404,8 @@ export function useGameState() {
     };
 
     const handleRecruitWorker = () => {
+        // Deprecated simple recruit, handled via Tavern now for new mechanics
+        // But keeping fall back for testing if needed
         const res = WorkerSystem.recruitWorker(state);
         if (res.success) {
             setState(res.newState);
@@ -378,6 +458,16 @@ export function useGameState() {
     const handlePlant = (item: ItemType) => {}; 
     const handleHarvest = () => selectTool(ToolType.HARVEST); 
 
+    const handleSetPreferredSeed = useCallback((cellId: string, seed: ItemType | undefined) => {
+        setState(prev => {
+            const newGrid = prev.grid.map(row => row.map(c => {
+                if (c.id === cellId) return { ...c, preferredSeed: seed };
+                return c;
+            }));
+            return { ...prev, grid: newGrid };
+        });
+    }, [setState]);
+
     return {
         state,
         initializeGame,
@@ -401,6 +491,12 @@ export function useGameState() {
         handleCreateZone: onCreateZone,
         handleUpdateZonePolicy,
         handleMergeBuildings,
-        handleBuyLand
+        handleBuyLand,
+        handleSetPreferredSeed,
+        handleToggleFoodPolicy,
+        handleRenameWorker, 
+        handleFireWorker, 
+        handleManualFeed,
+        handleHireWorker // New
     };
 }

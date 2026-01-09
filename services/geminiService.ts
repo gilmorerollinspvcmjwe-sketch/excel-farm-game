@@ -231,3 +231,31 @@ export const generateModPack = async (userPrompt: string): Promise<AIModPack | n
         return null;
     }
 };
+
+// --- NEW: Worker Banter ---
+export const generateWorkerDialogue = async (name: string, personality: string = "普通", context: string = ""): Promise<string> => {
+    if (!ai) return "今天天气不错。";
+
+    try {
+        const prompt = `
+            你是一个RPG游戏中的NPC工人。
+            名字：${name}
+            性格：${personality}
+            当前情况：${context || "正在工作"}
+            
+            请用中文写一句简短的（15字以内）、符合你性格的吐槽或自言自语。
+            例如如果是“摸鱼大师”，可能会说“老板不在，休息一下。”
+            如果是“卷王”，可能会说“今天我要种满这片地！”
+            直接返回内容，不要引号。
+        `;
+
+        const response = await ai.models.generateContent({
+            model: MODEL_NAME,
+            contents: prompt,
+        });
+
+        return response.text?.trim() || "干活干活...";
+    } catch (e) {
+        return "干活干活...";
+    }
+};

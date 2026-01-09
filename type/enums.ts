@@ -11,6 +11,8 @@ export const CellType = {
   WELL: 'WELL',
   CAMP: 'CAMP',
   SAWMILL: 'SAWMILL',
+  TAVERN: 'TAVERN',
+  FISHING_HUT: 'FISHING_HUT', // New
 } as const;
 export type CellType = typeof CellType[keyof typeof CellType] | string;
 
@@ -33,6 +35,7 @@ export const ItemType = {
   IRON_ORE: 'IRON_ORE',
   HERB: 'HERB',
   FIBER: 'FIBER',
+  MANURE: 'MANURE', 
 
   // --- Crops ---
   WHEAT: 'WHEAT',
@@ -60,7 +63,17 @@ export const ItemType = {
   
   // --- Consumables ---
   FEED: 'FEED',
-  FERTILIZER: 'FERTILIZER'
+  FERTILIZER: 'FERTILIZER',
+
+  // --- Fishing (New) ---
+  GRASS_CARP: 'GRASS_CARP',
+  BASS: 'BASS',
+  CRAB: 'CRAB',
+  
+  // --- Baits (New) ---
+  DOUGH_BAIT: 'DOUGH_BAIT',
+  WORM_BAIT: 'WORM_BAIT',
+  STINKY_BAIT: 'STINKY_BAIT'
 } as const;
 export type ItemType = typeof ItemType[keyof typeof ItemType] | string;
 
@@ -71,7 +84,8 @@ export const ItemCategory = {
   PRODUCT: 'PRODUCT',
   CONSUMABLE: 'CONSUMABLE',
   MATERIAL: 'MATERIAL',
-  FOOD: 'FOOD'          
+  FOOD: 'FOOD',
+  BAIT: 'BAIT' // New
 } as const;
 export type ItemCategory = typeof ItemCategory[keyof typeof ItemCategory] | string;
 
@@ -131,7 +145,15 @@ export enum WeatherType {
   SUNNY = 'SUNNY',
   RAIN = 'RAIN',
   CLOUDY = 'CLOUDY',
-  DROUGHT = 'DROUGHT'
+  DROUGHT = 'DROUGHT',
+  SNOW = 'SNOW' 
+}
+
+export enum SeasonType {
+    SPRING = 'SPRING',
+    SUMMER = 'SUMMER',
+    AUTUMN = 'AUTUMN',
+    WINTER = 'WINTER'
 }
 
 export enum DisasterType {

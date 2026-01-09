@@ -8,13 +8,14 @@ import {
     ToolType, 
     WeatherType, 
     AIModPack, 
-    VisibilityState
-} from '../../types';
-import * as NetworkSystem from '../../systems/networkSystem';
-import * as MapGenerator from '../../systems/mapGenerator';
-import * as EnvironmentSystem from '../../systems/environmentSystem';
-import { registerItem } from '../../data/items';
-import { registerBuilding, registerTech } from '../../data/gameData';
+    VisibilityState,
+    SeasonType
+} from '../types';
+import * as NetworkSystem from '../systems/networkSystem';
+import * as MapGenerator from '../systems/mapGenerator';
+import * as EnvironmentSystem from '../systems/environmentSystem';
+import { registerItem } from '../data/items';
+import { registerBuilding, registerTech } from '../data/gameData';
 
 const defaultMapConfig: MapConfig = {
     width: 20,
@@ -33,6 +34,7 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
       stamina: 100,
       maxStamina: 100,
       inventory: { [ItemType.WHEAT_SEED]: 2 },
+      foodAllowList: {}, // Initialize empty, logic handles default as allowed
       storageUsed: 2,
       storageCapacity: 50, 
       population: 0,
@@ -48,6 +50,8 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
     playerId: "PLAYER_1",
     unlockedTechs: [],
     workers: [],
+    candidates: [], // New
+    lastTavernRefreshDay: 0, // New
     quests: [],
     network: NetworkSystem.initialNetworkState,
     mapConfig: config,
@@ -58,10 +62,13 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
     environment: {
         currentWeather: WeatherType.SUNNY,
         nextWeather: WeatherType.SUNNY,
-        disasterActive: false
+        disasterActive: false,
+        currentSeason: SeasonType.SPRING,
+        seasonDay: 1
     },
     clipboard: null,
-    zones: []
+    zones: [],
+    activeEffects: []
 });
 
 export function useGameInit() {
@@ -83,7 +90,7 @@ export function useGameInit() {
         newState.gamePhase = GamePhase.LOADING;
         
         newState.environment.currentWeather = WeatherType.SUNNY;
-        newState.environment.nextWeather = EnvironmentSystem.generateNextWeather(WeatherType.SUNNY);
+        newState.environment.nextWeather = EnvironmentSystem.generateNextWeather(WeatherType.SUNNY, SeasonType.SPRING);
 
         setState(newState);
 

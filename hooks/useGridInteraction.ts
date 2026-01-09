@@ -1,7 +1,9 @@
 
-import { GameState, GamePhase, ToolType, VisibilityState, CellType, DiscoveryType, LogEntry } from '../../types';
-import * as FarmingSystem from '../../systems/farmingSystem';
-import * as GeminiService from '../../services/geminiService';
+import React from 'react';
+import { GameState, GamePhase, ToolType, VisibilityState, CellType, DiscoveryType, LogEntry } from '../types';
+import * as FarmingSystem from '../systems/farmingSystem';
+import * as GeminiService from '../services/geminiService';
+import * as WorkerSystem from '../systems/workerSystem';
 
 export function useGridInteraction(
     state: GameState,
@@ -23,60 +25,90 @@ export function useGridInteraction(
         }
         
         // Update selection immediately
-        // Note: We use functional update in setState inside main hook, but here we construct the partial update
-        // We need to be careful not to overwrite state if we do async operations, but here it's sync usually.
-        // However, handleCellClick also modifies grid/resources below.
-        
         if (gamePhase === GamePhase.SPAWN_SELECTION) {
              handleSpawnSelect(x, y);
-             // Also update selection visual
              setState(prev => ({ ...prev, selectedCells: newSelection }));
              return;
         }
 
         const cell = grid[y][x];
 
-        // Ownership Check for Tool usage
+        // Ownership Check for Tool usage (except Cursor)
         if (cell.ownerId !== playerId && selectedTool !== ToolType.CURSOR) {
             addLog("你没有该地块的访问权限，无法操作。", 'system');
-            // Still update selection
             setState(prev => ({ ...prev, selectedCells: newSelection }));
             return;
         }
 
+        // --- SPECIAL INTERACTION: TAVERN REFRESH ---
+        // Logic: Trigger if clicking a Tavern, owned by player, and tool is NOT destroy.
+        // This ensures inspection works even if Build/Hoe tool is active.
+        if (cell.type === CellType.TAVERN && cell.ownerId === playerId && selectedTool !== ToolType.DESTROY) {
+             const lastRefresh = state.lastTavernRefreshDay;
+             const currentDay = state.day;
+             
+             // Check Refresh Condition:
+             // 1. Never refreshed (0) -> Immediate (Built just now or first visit)
+             // 2. 7 Days passed since last refresh
+             if (lastRefresh === 0 || currentDay >= lastRefresh + 7) {
+                 const newCandidates = WorkerSystem.generateCandidates(3, currentDay);
+                 
+                 // ATOMIC UPDATE: Merge state and log to prevent batching issues
+                 setState(prev => ({
+                     ...prev,
+                     candidates: newCandidates,
+                     lastTavernRefreshDay: currentDay,
+                     selectedCells: newSelection, // Force selection update here
+                     logs: [
+                         {
+                             id: Date.now().toString(),
+                             timestamp: `Day ${currentDay}`,
+                             message: `酒馆发布了 ${newCandidates.length} 条新的招聘信息！`,
+                             type: 'event'
+                         },
+                         ...prev.logs
+                     ]
+                 }));
+                 return; // Stop here, we handled the interaction
+             }
+        }
+
+        // --- STANDARD TOOL ACTION ---
         if (cell.visibility === VisibilityState.VISIBLE && selectedTool !== ToolType.CURSOR) {
-            // Special handling for BUILD tool on construction sites handled in farmingSystem, 
-            // but we need to ensure the click happens.
             const result = FarmingSystem.handleToolAction(cell, selectedTool, selectedSeed, resources);
             if (result.success) {
                 setState(prev => {
                     const newGrid = [...prev.grid];
                     newGrid[y][x] = result.newCell;
                     
-                    // If manually completed, update worker state locally in case one was assigned
+                    // Cleanup worker if cell changed significantly (handled in handleToolAction mostly, but safe check here)
                     let newWorkers = [...prev.workers];
-                    if (cell.workerId && result.newCell.type !== CellType.CONSTRUCTION) {
+                    if (cell.workerId && result.newCell.type !== CellType.CONSTRUCTION && result.newCell.type === CellType.EMPTY) {
                         const wIndex = newWorkers.findIndex(w => w.id === cell.workerId);
                         if (wIndex !== -1) {
                             newWorkers[wIndex] = { ...newWorkers[wIndex], assignedCellId: null };
                         }
                     }
 
+                    const newEffects = result.effects || [];
+
                     return { 
                         ...prev, 
                         grid: newGrid, 
                         resources: result.newResources, 
                         workers: newWorkers,
-                        selectedCells: newSelection 
+                        selectedCells: newSelection,
+                        activeEffects: [...prev.activeEffects, ...newEffects] 
                     };
                 });
                 if (result.actionLog) addLog(result.actionLog, 'system');
             } else {
+                // Action failed (e.g. invalid target), but still select the cell
                 if (result.actionLog) addLog(result.actionLog, 'system');
                 setState(prev => ({ ...prev, selectedCells: newSelection }));
             }
         } else {
-            // Just selection update if no tool used
+            // Just selection update (Inspection)
             setState(prev => ({ ...prev, selectedCells: newSelection }));
         }
     };
@@ -97,14 +129,6 @@ export function useGridInteraction(
             const newGrid = [...prev.grid];
             const cell = { ...newGrid[y][x], visibility: VisibilityState.VISIBLE };
             
-            // Async lore generation inside the setState callback is tricky for logs, 
-            // but we can trigger the async part after state update or separate it.
-            // Here we do the state update first.
-            
-            // To handle async AI log, we define it outside or use a promise chain that calls addLog later.
-            // But we need to update state inside the promise for the reward.
-            
-            // Let's keep it simple: Update grid first, then AI.
             newGrid[y][x] = cell;
 
             return {
@@ -115,10 +139,8 @@ export function useGridInteraction(
         });
 
         // Post-state update logic for AI
-        const cell = grid[y][x]; // Use original cell data for biome info
+        const cell = grid[y][x]; 
         if (cell.discoveryType !== DiscoveryType.NONE && !cell.isDiscoveryRevealed) {
-             // We need to mark it revealed in a second pass or handle it in the first pass above.
-             // Let's do a second pass to update 'isDiscoveryRevealed' and add rewards.
              GeminiService.generateDiscoveryLore(cell.discoveryType, cell.biome).then(lore => {
                 addLog(`[探索] 发现了 ${lore.name}: ${lore.desc}`, 'event');
                 setState(curr => {

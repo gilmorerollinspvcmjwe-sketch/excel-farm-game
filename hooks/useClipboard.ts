@@ -1,7 +1,7 @@
 
-import { useEffect } from 'react';
-import { GameState, GamePhase, CellType, SoilState, LogEntry } from '../../types';
-import * as BuildingSystem from '../../systems/buildingSystem';
+import React, { useEffect } from 'react';
+import { GameState, GamePhase, CellType, SoilState, LogEntry } from '../types';
+import * as BuildingSystem from '../systems/buildingSystem';
 
 export function useClipboard(
     state: GameState,

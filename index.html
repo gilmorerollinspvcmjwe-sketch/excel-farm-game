@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="zh-CN">
   <head>
@@ -6,6 +7,7 @@
     <title>表格农场 Tycoon</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
     <style>
       /* Custom scrollbar */
       ::-webkit-scrollbar {
@@ -28,6 +30,30 @@
         font-family: 'Nunito', 'Microsoft YaHei', sans-serif;
         font-size: 14px;
         background-color: #f0fdf4; /* Light green tint */
+      }
+      .font-pixel {
+        font-family: 'Press Start 2P', cursive;
+      }
+
+      /* Animations for Bubbles */
+      @keyframes float-up {
+        0% { transform: translateY(0); opacity: 1; }
+        20% { transform: translateY(-10px); opacity: 1; }
+        100% { transform: translateY(-50px); opacity: 0; }
+      }
+      .animate-float-up {
+        opacity: 0; /* Hidden initially to support animation-delay */
+        animation: float-up 2s ease-out forwards;
+      }
+      
+      @keyframes pop-in-out {
+        0% { transform: translate(-50%, 0) scale(0); opacity: 0; }
+        10% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+        90% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+        100% { transform: translate(-50%, -10px) scale(0.8); opacity: 0; }
+      }
+      .animate-pop-in-out {
+        animation: pop-in-out 3s ease-in-out forwards;
       }
     </style>
   <script type="importmap">
