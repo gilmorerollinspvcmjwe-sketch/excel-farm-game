@@ -5,7 +5,7 @@ import {
 import { ITEMS } from '../data/items';
 
 // Configuration for Fishing
-const BAIT_STATS: Record<string, { duration: number; catchRates: Record<string, number> }> = {
+export const BAIT_STATS: Record<string, { duration: number; catchRates: Record<string, number> }> = {
     [ItemType.DOUGH_BAIT]: {
         duration: 1, // Fast
         catchRates: {

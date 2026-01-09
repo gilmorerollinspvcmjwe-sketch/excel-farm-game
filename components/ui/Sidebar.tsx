@@ -1,9 +1,10 @@
 
 import React, { useState } from 'react';
-import { CellData, VisibilityState, GamePhase, CellType, ItemType, ResourceState, ItemCategory, ZoneData, WorkerData } from '../../types';
+import { CellData, VisibilityState, GamePhase, CellType, ItemType, ResourceState, ItemCategory, ZoneData, WorkerData, EnvironmentState, WeatherType, SeasonType } from '../../types';
 import { BUILDINGS, ITEMS, TERRAINS } from '../../data/gameData';
 import { TRAITS } from '../../data/traits';
-import { Coins, Maximize, Map, Trash2, Info, Users, UserPlus, MinusCircle, Sprout, Pickaxe, Eye, ChevronRight, ChevronLeft, Lock, PlusCircle, Settings, Recycle, Beer, User, Anchor, Clock, Fish } from 'lucide-react';
+import { BAIT_STATS } from '../../systems/fishingSystem';
+import { Coins, Maximize, Map, Trash2, Info, Users, UserPlus, MinusCircle, Sprout, Pickaxe, Eye, ChevronRight, ChevronLeft, Lock, PlusCircle, Settings, Recycle, Beer, User, Anchor, Clock, Fish, HelpCircle, AlertTriangle, TrendingUp, Flame, CheckCircle } from 'lucide-react';
 
 interface SidebarProps {
   selectedCell: { x: number; y: number } | null;
@@ -27,10 +28,11 @@ interface SidebarProps {
   onBuyLand: (x: number, y: number) => void;
   onSetPreferredSeed: (cellId: string, seed: ItemType | undefined) => void;
   playerId: string;
+  environment?: EnvironmentState; // New prop for detailed calculation
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ 
-    selectedCell, selectedCells, grid, gamePhase, resources, workers, candidates = [], playerId,
+    selectedCell, selectedCells, grid, gamePhase, resources, workers, candidates = [], playerId, environment,
     onAssignWorker, onRecruitWorker, onHireWorker, onBuyItem, onSellItem, onExplore, onDemolish,
     onMergeBuildings, onBuyLand, onSetPreferredSeed
 }) => {
@@ -49,6 +51,77 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const handleSetPreferredSeed = (cellId: string, seed: ItemType | undefined) => {
       onSetPreferredSeed(cellId, seed);
+  };
+
+  const calculateGrowthModifiers = (cell: CellData) => {
+      if (!environment || !cell.item) return null;
+      
+      const itemDef = ITEMS[cell.item];
+      const weather = environment.currentWeather;
+      const season = environment.currentSeason;
+      
+      const mods: { label: string, val: string, color: string }[] = [];
+      let totalMult = 1.0;
+
+      // Base: Fertility
+      mods.push({ label: '基础肥力', val: `${(cell.fertility * 100).toFixed(0)}%`, color: 'text-gray-700' });
+      totalMult *= cell.fertility;
+
+      // Fertilizer
+      if ((cell.fertilizerTurns || 0) > 0) {
+          mods.push({ label: '化肥加成', val: '+80%', color: 'text-purple-600' });
+          totalMult += 0.8;
+      }
+
+      // Weather
+      let wMod = 0;
+      if (weather === WeatherType.RAIN) wMod = 0.2;
+      if (weather === WeatherType.SUNNY) wMod = 0.1;
+      if (weather === WeatherType.CLOUDY) wMod = -0.1;
+      if (weather === WeatherType.DROUGHT) wMod = -0.3;
+      if (weather === WeatherType.SNOW) wMod = -1.0;
+      
+      if (wMod !== 0) {
+          mods.push({ 
+              label: `天气修正 (${weather})`, 
+              val: wMod > 0 ? `+${wMod*100}%` : `${wMod*100}%`, 
+              color: wMod > 0 ? 'text-green-600' : 'text-red-600' 
+          });
+          totalMult += wMod;
+      }
+
+      // Season
+      let sMod = 0;
+      if (season === SeasonType.SPRING) sMod = 0.1;
+      if (season === SeasonType.SUMMER && itemDef.type === ItemType.CORN) sMod = 0.2;
+      if (season === SeasonType.AUTUMN && itemDef.type === ItemType.WHEAT) sMod = 0.2;
+      if (season === SeasonType.WINTER) sMod = -0.8;
+
+      if (sMod !== 0) {
+          mods.push({
+              label: `季节修正 (${season})`,
+              val: sMod > 0 ? `+${sMod*100}%` : `${sMod*100}%`, 
+              color: sMod > 0 ? 'text-green-600' : 'text-amber-600'
+          });
+          totalMult += sMod;
+      }
+
+      return { mods, total: Math.max(0, totalMult) };
+  };
+
+  const getFishingCrowding = (x: number, y: number) => {
+      let count = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+              if (dx === 0 && dy === 0) continue;
+              const ny = y + dy;
+              const nx = x + dx;
+              if (grid[ny] && grid[ny][nx] && grid[ny][nx].type === CellType.FISHING_HUT) {
+                  count++;
+              }
+          }
+      }
+      return count;
   };
 
   const renderCellDetails = (c: CellData) => {
@@ -128,14 +201,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
     
     // TAVERN
     if (c.type === CellType.TAVERN) {
-        // ... (Existing Tavern Code)
         return (
             <div className="p-4 h-full flex flex-col bg-amber-50">
                 <div className="flex items-center gap-2 mb-4 text-amber-900 font-bold border-b border-amber-200 pb-2">
                     <Beer size={18}/> 猎头酒馆
                 </div>
                 <div className="text-xs text-amber-700 mb-4 bg-amber-100 p-2 rounded">
-                    每7天刷新一批求职者。
+                    每7天刷新3名可雇佣员工。
                 </div>
                 
                 <div className="space-y-3 overflow-y-auto custom-scrollbar flex-1">
@@ -202,6 +274,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
                      <Map size={12}/> {terrainName} ({c.biome})
                 </div>
                 {bDef && <div className="text-gray-600 italic border-l-2 border-blue-400 pl-2 my-2 text-[11px]">{bDef.description}</div>}
+                
+                {c.disasterType && (
+                    <div className="bg-red-50 border border-red-200 p-2 rounded text-red-600 mb-2">
+                        <div className="font-bold flex items-center gap-1"><Flame size={12} className="animate-bounce"/> 灾害警报: {c.disasterType}</div>
+                        <div className="text-[10px]">强度: {c.disasterDurability || 1} (需连续处理)</div>
+                    </div>
+                )}
             </div>
 
             {/* Actions */}
@@ -252,62 +331,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </div>
             )}
 
-            {/* FISHING HUT PREFERENCES */}
-            {workerAssigned && c.type === CellType.FISHING_HUT && (
-                 <div className="bg-white p-3 rounded-lg border border-gray-200 shadow-sm mt-2">
-                     <div className="font-bold text-gray-700 flex items-center gap-2 mb-2">
-                         <Settings size={14} /> 诱饵策略
-                     </div>
-                     <div className="text-[10px] text-gray-500 mb-2">工人将优先使用选定诱饵。</div>
-                     <div className="grid grid-cols-2 gap-1">
-                         {[ItemType.DOUGH_BAIT, ItemType.WORM_BAIT, ItemType.STINKY_BAIT].map(bait => (
-                             <button
-                                key={bait}
-                                onClick={() => handleSetPreferredSeed(c.id, bait)}
-                                className={`p-1.5 text-xs border rounded transition-colors ${c.preferredSeed === bait ? 'bg-blue-100 border-blue-500 text-blue-800 font-bold' : 'hover:bg-gray-50 text-gray-600'}`}
-                             >
-                                 {ITEMS[bait].name}
-                             </button>
-                         ))}
-                         <button
-                            onClick={() => handleSetPreferredSeed(c.id, undefined)}
-                            className={`p-1.5 text-xs border rounded transition-colors ${!c.preferredSeed ? 'bg-gray-200 border-gray-400 text-gray-800 font-bold' : 'hover:bg-gray-50 text-gray-600'}`}
-                         >
-                             自动选择
-                         </button>
-                     </div>
-                 </div>
-            )}
-
-            {/* ... (Existing Farm/Barn Preferences) ... */}
-            {workerAssigned && c.type === CellType.FARM && (
-                 <div className="bg-white p-3 rounded-lg border border-gray-200 shadow-sm mt-2">
-                     <div className="font-bold text-gray-700 flex items-center gap-2 mb-2">
-                         <Settings size={14} /> 生产计划
-                     </div>
-                     <div className="text-[10px] text-gray-500 mb-2">工人将优先种植选定作物。</div>
-                     <div className="grid grid-cols-2 gap-1">
-                         {[ItemType.WHEAT_SEED, ItemType.CORN_SEED, ItemType.CARROT_SEED].map(seed => (
-                             <button
-                                key={seed}
-                                onClick={() => handleSetPreferredSeed(c.id, seed)}
-                                className={`p-1.5 text-xs border rounded transition-colors ${c.preferredSeed === seed ? 'bg-green-100 border-green-500 text-green-800 font-bold' : 'hover:bg-gray-50 text-gray-600'}`}
-                             >
-                                 {ITEMS[seed].name}
-                             </button>
-                         ))}
-                         <button
-                            onClick={() => handleSetPreferredSeed(c.id, undefined)}
-                            className={`p-1.5 text-xs border rounded transition-colors ${!c.preferredSeed ? 'bg-gray-200 border-gray-400 text-gray-800 font-bold' : 'hover:bg-gray-50 text-gray-600'}`}
-                         >
-                             自动选择
-                         </button>
-                     </div>
-                 </div>
-            )}
-            
             {/* FISHING HUT INFO */}
             {c.type === CellType.FISHING_HUT && (
+                <>
+                {/* 1. Status */}
                 <div className="bg-blue-50 border border-blue-200 p-3 rounded-lg space-y-2 text-blue-900">
                     <div className="font-bold flex items-center gap-1"><Anchor size={14}/> 捕鱼状态</div>
                     {c.fishingData?.isFishing ? (
@@ -334,21 +361,116 @@ export const Sidebar: React.FC<SidebarProps> = ({
                          )
                     )}
                 </div>
+                
+                {/* 2. Hidden Efficiency Data */}
+                <div className="bg-white p-3 rounded-lg border border-gray-200 shadow-sm mt-2">
+                    <div className="font-bold text-gray-700 flex items-center gap-2 mb-2">
+                        <TrendingUp size={14} /> 效率分析 (隐性数据)
+                    </div>
+                    {(() => {
+                        const neighbors = getFishingCrowding(c.x, c.y);
+                        return neighbors > 0 ? (
+                            <div className="text-[10px] text-red-500 flex gap-1 items-start bg-red-50 p-2 rounded">
+                                <AlertTriangle size={12} className="flex-shrink-0 mt-0.5"/>
+                                <div>
+                                    <span className="font-bold">警告: 水域拥挤</span>
+                                    <div>检测到 {neighbors} 个相邻捕鱼屋。效率降低50% (随机停滞)。</div>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="text-[10px] text-green-600 flex gap-1 items-center">
+                                <CheckCircle size={12}/> 水域开阔，效率正常。
+                            </div>
+                        )
+                    })()}
+                    
+                    <div className="mt-2 pt-2 border-t border-gray-100">
+                        <div className="text-[10px] text-gray-500 mb-1 font-bold">诱饵手册:</div>
+                        <div className="grid grid-cols-3 gap-1 text-[9px] text-center">
+                            {Object.entries(BAIT_STATS).map(([bid, stat]) => (
+                                <div key={bid} className="bg-gray-50 p-1 rounded border border-gray-100">
+                                    <div className="font-bold text-gray-700">{ITEMS[bid].name}</div>
+                                    <div className="text-gray-400">{stat.duration}天</div>
+                                    {/* Show highest prob catch */}
+                                    <div className="text-blue-500 truncate">
+                                        {ITEMS[Object.entries(stat.catchRates).sort((a,b)=>b[1]-a[1])[0][0]]?.name || '垃圾'}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+
+                {/* 3. Preferences */}
+                {workerAssigned && (
+                     <div className="bg-white p-3 rounded-lg border border-gray-200 shadow-sm mt-2">
+                         <div className="font-bold text-gray-700 flex items-center gap-2 mb-2">
+                             <Settings size={14} /> 诱饵策略
+                         </div>
+                         <div className="grid grid-cols-2 gap-1">
+                             {[ItemType.DOUGH_BAIT, ItemType.WORM_BAIT, ItemType.STINKY_BAIT].map(bait => (
+                                 <button
+                                    key={bait}
+                                    onClick={() => handleSetPreferredSeed(c.id, bait)}
+                                    className={`p-1.5 text-xs border rounded transition-colors ${c.preferredSeed === bait ? 'bg-blue-100 border-blue-500 text-blue-800 font-bold' : 'hover:bg-gray-50 text-gray-600'}`}
+                                 >
+                                     {ITEMS[bait].name}
+                                 </button>
+                             ))}
+                             <button
+                                onClick={() => handleSetPreferredSeed(c.id, undefined)}
+                                className={`p-1.5 text-xs border rounded transition-colors ${!c.preferredSeed ? 'bg-gray-200 border-gray-400 text-gray-800 font-bold' : 'hover:bg-gray-50 text-gray-600'}`}
+                             >
+                                 自动选择
+                             </button>
+                         </div>
+                     </div>
+                )}
+                </>
             )}
 
-            {/* Farm/Stats Details */}
+
+            {/* Farm/Stats Details with breakdown */}
              {c.type === CellType.FARM && (
                 <div className="bg-emerald-50 border border-emerald-200 p-3 rounded-lg space-y-2 text-emerald-900">
                     <div className="font-bold flex items-center gap-1"><Sprout size={14}/> 耕作状态</div>
-                    <div className="flex justify-between text-[11px]">
-                         <span>肥力:</span>
-                         <span className="font-mono">{c.fertility * 100}%</span>
-                    </div>
+                    
+                    {/* Simplified View */}
                     <div className="flex justify-between text-[11px]">
                          <span>水分:</span>
                          <span className={c.isWatered ? "text-blue-600 font-bold" : "text-gray-500"}>{c.isWatered ? "湿润" : "干燥"}</span>
                     </div>
-                    {c.item && (
+
+                    {/* Detailed Growth Breakdown */}
+                    {c.item && environment && (
+                        <div className="bg-white/50 p-2 rounded mt-2 text-[10px]">
+                            <div className="font-bold text-gray-600 mb-1 border-b border-gray-200 pb-1">生长效率分析:</div>
+                            {(() => {
+                                const details = calculateGrowthModifiers(c);
+                                if (!details) return null;
+                                return (
+                                    <>
+                                        {details.mods.map((mod, idx) => (
+                                            <div key={idx} className="flex justify-between">
+                                                <span className="text-gray-500">{mod.label}</span>
+                                                <span className={`font-mono font-bold ${mod.color}`}>{mod.val}</span>
+                                            </div>
+                                        ))}
+                                        <div className="flex justify-between border-t border-gray-200 mt-1 pt-1">
+                                            <span className="font-bold text-gray-700">总速率</span>
+                                            <span className="font-mono font-bold text-emerald-700">{(details.total * 100).toFixed(0)}%</span>
+                                        </div>
+                                        {/* Estimate */}
+                                        <div className="text-[9px] text-gray-400 mt-1 text-right">
+                                            预计还需 {Math.ceil((100 - c.growth) / ((100 / (ITEMS[c.item].daysToGrow || 1)) * details.total))} 天成熟
+                                        </div>
+                                    </>
+                                );
+                            })()}
+                        </div>
+                    )}
+
+                    {c.item && !environment && (
                          <div className="mt-2 pt-2 border-t border-emerald-200">
                               <div className="font-bold text-emerald-800 mb-1">{ITEMS[c.item].name}</div>
                               <div className="w-full bg-emerald-200 h-2 rounded-full overflow-hidden">
@@ -360,6 +482,32 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </div>
             )}
             
+            {/* Preferences for Farm (Existing) */}
+            {workerAssigned && c.type === CellType.FARM && (
+                 <div className="bg-white p-3 rounded-lg border border-gray-200 shadow-sm mt-2">
+                     <div className="font-bold text-gray-700 flex items-center gap-2 mb-2">
+                         <Settings size={14} /> 生产计划
+                     </div>
+                     <div className="grid grid-cols-2 gap-1">
+                         {[ItemType.WHEAT_SEED, ItemType.CORN_SEED, ItemType.CARROT_SEED].map(seed => (
+                             <button
+                                key={seed}
+                                onClick={() => handleSetPreferredSeed(c.id, seed)}
+                                className={`p-1.5 text-xs border rounded transition-colors ${c.preferredSeed === seed ? 'bg-green-100 border-green-500 text-green-800 font-bold' : 'hover:bg-gray-50 text-gray-600'}`}
+                             >
+                                 {ITEMS[seed].name}
+                             </button>
+                         ))}
+                         <button
+                            onClick={() => handleSetPreferredSeed(c.id, undefined)}
+                            className={`p-1.5 text-xs border rounded transition-colors ${!c.preferredSeed ? 'bg-gray-200 border-gray-400 text-gray-800 font-bold' : 'hover:bg-gray-50 text-gray-600'}`}
+                         >
+                             自动选择
+                         </button>
+                     </div>
+                 </div>
+            )}
+
              {/* Resource Node */}
              {c.type === CellType.EMPTY && c.resourceAmount > 0 && (
                 <div className="bg-amber-50 border border-amber-200 p-3 rounded-lg space-y-2">

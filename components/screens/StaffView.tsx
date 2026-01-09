@@ -4,8 +4,9 @@ import { WorkerData, ResourceState, ItemType, ItemCategory, GameState } from '..
 import { ITEMS } from '../../data/items';
 import { TRAITS } from '../../data/traits';
 import { BUILDINGS } from '../../data/gameData';
-import { User, Heart, Battery, BookOpen, Ban, CheckCircle, Utensils, Smile, Briefcase, Ruler, Weight, UserX, Edit3, ArrowRight, ToggleLeft, ToggleRight } from 'lucide-react';
+import { User, Heart, Battery, BookOpen, Ban, CheckCircle, Utensils, Smile, Briefcase, Ruler, Weight, UserX, Edit3, ArrowRight, ToggleLeft, ToggleRight, HelpCircle } from 'lucide-react';
 import { DynamicIcon } from '../Icons';
+import { HUNGER_THRESHOLD } from '../../systems/workerSystem';
 
 export const StaffView: React.FC<any> = ({ workers, resources, grid, onToggleFoodPolicy, onClose, onRenameWorker, onFireWorker, onManualFeed }) => {
   const [selectedWorkerId, setSelectedWorkerId] = useState<string | null>(workers.length > 0 ? workers[0].id : null);
@@ -99,7 +100,7 @@ export const StaffView: React.FC<any> = ({ workers, resources, grid, onToggleFoo
                             <div className="flex flex-col items-end gap-1">
                                 <div className="flex items-center gap-1" title={`饱食度: ${worker.satiety.toFixed(1)}/${worker.maxSatiety}`}>
                                     {worker.satiety <= 3 ? <Utensils size={12} className="text-red-500 animate-pulse"/> : <Utensils size={12} className="text-gray-400"/>}
-                                    <div className="w-12 h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                                    <div className="w-12 h-1.5 bg-gray-200 rounded-full overflow-hidden relative">
                                         <div className={`h-full ${getSatietyColor(worker.satiety, worker.maxSatiety)}`} style={{width: `${(worker.satiety/worker.maxSatiety)*100}%`}}></div>
                                     </div>
                                 </div>
@@ -161,11 +162,27 @@ export const StaffView: React.FC<any> = ({ workers, resources, grid, onToggleFoo
                                     <div className="mt-3 flex gap-2">
                                         {selectedWorker.traits.map(tid => {
                                             const t = TRAITS[tid];
-                                            return t ? (
-                                                <div key={tid} className={`text-[10px] px-2 py-0.5 rounded border ${t.color}`} title={t.description}>
-                                                    {t.name}
+                                            if (!t) return null;
+                                            
+                                            // Construct Detailed Description based on Effects
+                                            const effectDetails = [];
+                                            if (t.effects.maxSatietyMod) effectDetails.push(`饱食上限 ${t.effects.maxSatietyMod > 0 ? '+' : ''}${t.effects.maxSatietyMod}`);
+                                            if (t.effects.consumptionMod) effectDetails.push(`消耗 x${t.effects.consumptionMod}`);
+                                            if (t.effects.workSpeedMod) effectDetails.push(`效率 x${t.effects.workSpeedMod}`);
+                                            
+                                            const detailStr = effectDetails.join(', ');
+
+                                            return (
+                                                <div key={tid} className={`text-[10px] px-2 py-0.5 rounded border ${t.color} flex flex-col group relative cursor-help`}>
+                                                    <span>{t.name}</span>
+                                                    {/* Tooltip */}
+                                                    <div className="absolute top-full left-0 mt-1 hidden group-hover:block bg-gray-800 text-white p-2 rounded z-50 whitespace-nowrap shadow-xl">
+                                                        <div className="font-bold">{t.name}</div>
+                                                        <div className="text-gray-300">{t.description}</div>
+                                                        <div className="text-blue-300 mt-1 text-[9px] font-mono">{detailStr}</div>
+                                                    </div>
                                                 </div>
-                                            ) : null;
+                                            );
                                         })}
                                     </div>
                                 )}
@@ -179,8 +196,19 @@ export const StaffView: React.FC<any> = ({ workers, resources, grid, onToggleFoo
                                     <span>饱食度 (Satiety)</span>
                                     <span className={selectedWorker.satiety < 5 ? "text-red-500 font-bold" : "text-green-600"}>{selectedWorker.satiety.toFixed(1)} / {selectedWorker.maxSatiety}</span>
                                 </div>
-                                <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
+                                <div className="relative w-full h-3 bg-gray-100 rounded-full overflow-hidden border border-gray-200">
+                                    {/* Hunger Threshold Marker */}
+                                    <div 
+                                        className="absolute top-0 bottom-0 w-px bg-red-400 z-10" 
+                                        style={{left: `${(HUNGER_THRESHOLD / selectedWorker.maxSatiety) * 100}%`}} 
+                                        title="饥饿阈值 (会自动进食)" 
+                                    />
                                     <div className={`h-full transition-all duration-500 ${getSatietyColor(selectedWorker.satiety, selectedWorker.maxSatiety)}`} style={{width: `${(selectedWorker.satiety/selectedWorker.maxSatiety)*100}%`}}></div>
+                                </div>
+                                <div className="flex justify-between mt-1 text-[9px] text-gray-400">
+                                    <span>0</span>
+                                    <span>{HUNGER_THRESHOLD} (饿)</span>
+                                    <span>{selectedWorker.maxSatiety}</span>
                                 </div>
                                 {selectedWorker.starvationDays > 0 && (
                                     <div className="text-[10px] text-red-500 mt-1 flex items-center gap-1"><Ban size={10}/> 已挨饿 {selectedWorker.starvationDays} 天!</div>

@@ -3,7 +3,7 @@ import React from 'react';
 import { IconSheet } from '../Icons';
 import { WeatherType, ResourceState, SeasonType } from '../../types';
 import { Minus, Square, X, Save, Calendar, Sun, Cloud, CloudRain, CloudSnow, Flame } from 'lucide-react';
-import { getWeatherName, getSeasonName } from '../../systems/environmentSystem';
+import { getWeatherName, getSeasonName, SEASON_DURATION } from '../../systems/environmentSystem';
 
 interface TopBarProps {
   onMenuClick: () => void;
@@ -55,7 +55,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title, weather, sea
            
            {season && (
                <div className="flex items-center gap-3 text-xs font-bold text-white/90 bg-black/20 px-3 py-0.5 rounded-full">
-                   <span className="flex items-center gap-1"><Calendar size={12}/> 第 {day} 天</span>
+                   <span className="flex items-center gap-1"><Calendar size={12}/> 第 {day}/{SEASON_DURATION} 天</span>
                    <span className="opacity-50">|</span>
                    <span>{getSeasonName(season)}</span>
                    <span className="opacity-50">|</span>

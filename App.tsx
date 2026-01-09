@@ -145,6 +145,7 @@ export default function App() {
                   onBuyLand={handleBuyLand}
                   onSetPreferredSeed={handleSetPreferredSeed}
                   playerId={state.playerId}
+                  environment={state.environment} // New Prop
                 />
                 
                 {/* Bottom Toolbar */}
