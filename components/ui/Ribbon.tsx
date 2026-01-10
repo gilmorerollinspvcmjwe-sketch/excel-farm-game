@@ -7,7 +7,7 @@ import {
   IconFarm, IconBarn, IconHouse, IconWarehouse, IconCompost, IconMarket, IconWell,
   IconBuild
 } from '../Icons';
-import { Flag, CheckCircle2, Zap, Battery, Users, Heart, Coins, Trees, Package } from 'lucide-react';
+import { Flag, CheckCircle2, Zap, Battery, Users, Heart, Coins, Trees, Package, Landmark } from 'lucide-react';
 import { DynamicIcon } from '../Icons';
 
 interface RibbonProps {
@@ -65,6 +65,7 @@ export const Ribbon: React.FC<RibbonProps> = ({
         case CellType.MARKET: return <IconMarket />;
         case CellType.WELL: return <IconWell />;
         case CellType.CAMP: return <Flag size={14} className="text-blue-600" />;
+        case CellType.MUSEUM: return <Landmark size={14} className="text-amber-600" />;
         default: return <IconBuild />;
     }
   };
@@ -78,15 +79,21 @@ export const Ribbon: React.FC<RibbonProps> = ({
           [ItemCategory.SEED]: '种子',
           [ItemCategory.ANIMAL]: '动物',
           [ItemCategory.CONSUMABLE]: '消耗品',
+          [ItemCategory.ARTIFACT]: '奇珍',
       };
       return map[cat] || cat;
   };
 
+  const getRarityStyle = (rarity?: string) => {
+      switch(rarity) {
+          case 'LEGENDARY': return 'border-amber-400 bg-amber-50 shadow-[0_0_10px_rgba(251,191,36,0.5)]';
+          case 'RARE': return 'border-blue-400 bg-blue-50 shadow-[0_0_8px_rgba(96,165,250,0.4)]';
+          case 'UNCOMMON': return 'border-emerald-400 bg-emerald-50';
+          default: return 'border-gray-200 bg-white';
+      }
+  };
+
   const renderContent = () => {
-    // If in Staff Mode, show a banner or just keep the last tab? 
-    // Let's just keep the last tab content visible but dimmed? 
-    // Or maybe hide it. Let's act like standard Excel tabs.
-    // If activeView is STAFF, we don't render the sub-ribbon content related to Map.
     if (activeView === 'STAFF') {
         return (
             <div className="flex items-center px-6 h-full text-gray-500 italic text-sm">
@@ -119,6 +126,7 @@ export const Ribbon: React.FC<RibbonProps> = ({
             });
 
             const categoryOrder: string[] = [
+                ItemCategory.ARTIFACT, // Priority
                 ItemCategory.CROP,
                 ItemCategory.PRODUCT,
                 ItemCategory.FOOD,
@@ -157,8 +165,10 @@ export const Ribbon: React.FC<RibbonProps> = ({
                              <div className="flex space-x-2">
                                  {groupedInventory[cat].map(entry => {
                                      const itemDef = ITEMS[entry.item];
+                                     const rarityStyle = getRarityStyle(itemDef.rarity);
+                                     
                                      return (
-                                        <div key={entry.item} className="flex flex-col items-center justify-center p-1 rounded w-[50px] h-[50px] bg-white border border-gray-200 shadow-sm relative group hover:border-blue-400 transition-colors" title={itemDef.name}>
+                                        <div key={entry.item} className={`flex flex-col items-center justify-center p-1 rounded w-[50px] h-[50px] border shadow-sm relative group hover:scale-105 transition-all ${rarityStyle}`} title={`${itemDef.name}\n${itemDef.description || ''}`}>
                                             {itemDef.iconName ? (
                                                 <div className="absolute top-1 right-1 opacity-20 group-hover:opacity-100 transition-all">
                                                     <DynamicIcon name={itemDef.iconName} size={16} className="text-gray-600"/>
@@ -189,7 +199,8 @@ export const Ribbon: React.FC<RibbonProps> = ({
                 [BuildingCategory.FOOD]: "生产",
                 [BuildingCategory.RESOURCE]: "资源",
                 [BuildingCategory.INFRA]: "设施",
-                [BuildingCategory.COMMERCIAL]: "商业"
+                [BuildingCategory.COMMERCIAL]: "商业",
+                [BuildingCategory.CIVIC]: "文化" // Added CIVIC
             };
             
             if (!hasBase) {

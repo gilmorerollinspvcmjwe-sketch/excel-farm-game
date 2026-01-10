@@ -1,16 +1,5 @@
 
-export interface TraitDef {
-    id: string;
-    name: string;
-    description: string;
-    effects: {
-        maxSatietyMod?: number; // Additive
-        consumptionMod?: number; // Multiplier
-        workSpeedMod?: number; // Multiplier (Future use)
-        happinessMod?: number; // Additive base
-    };
-    color: string;
-}
+import { TraitDef } from '../types';
 
 export const PERSONALITIES = [
     '乐天派', '卷王', '摸鱼大师', '悲观主义', '吃货', '哲学家', '社恐', '数据狂', '完美主义', '暴躁老哥'
@@ -67,4 +56,8 @@ export const BIO_DATA = {
 export const getRandomTrait = (): string => {
     const keys = Object.keys(TRAITS);
     return keys[Math.floor(Math.random() * keys.length)];
+};
+
+export const overrideTraits = (newTraits: Record<string, TraitDef>) => {
+    Object.assign(TRAITS, newTraits);
 };

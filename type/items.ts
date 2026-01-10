@@ -36,4 +36,6 @@ export interface ItemDef {
   productMin?: number;
   productMax?: number;
   iconName?: string; 
+  rarity?: 'COMMON' | 'UNCOMMON' | 'RARE' | 'LEGENDARY'; // New
+  tier?: number; // New: 1=Basic, 2=Premium, 3=Artifact
 }

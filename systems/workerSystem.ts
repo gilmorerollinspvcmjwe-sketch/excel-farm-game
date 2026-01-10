@@ -1,5 +1,5 @@
 
-import { GameState, WorkerData, ResourceState, CellData, CellType, ItemType, SoilState, EffectEvent } from '../types';
+import { GameState, WorkerData, ResourceState, CellData, CellType, ItemType, SoilState, EffectEvent, WeatherType, BuildingCategory, ItemCategory } from '../types';
 import { ITEMS } from '../data/items';
 import { BUILDINGS } from '../data/gameData';
 import { handleToolAction, getPotentialDrops } from './farmingSystem'; 
@@ -78,6 +78,11 @@ export const generateCandidates = (count: number, day: number): WorkerData[] => 
             satiety: maxSatiety,
             maxSatiety: maxSatiety,
             starvationDays: 0,
+            health: 100, // New
+            maxHealth: 100, // New
+            mood: 80, // New
+            consecutiveWorkDays: 0, // New
+            status: 'ACTIVE', // New
             favoriteFood: getRandomFood(),
             diaryHistory: [{ day: day, content: "在酒馆等待工作机会。" }]
         });
@@ -166,25 +171,85 @@ export const manualFeedWorker = (state: GameState, workerId: string, foodType: I
     const workerIndex = state.workers.findIndex(w => w.id === workerId);
     if (workerIndex === -1) return { success: false, newState: state, message: "员工不存在" };
     
-    if ((state.resources.inventory[foodType] || 0) <= 0) return { success: false, newState: state, message: "食物库存不足" };
+    if ((state.resources.inventory[foodType] || 0) <= 0) return { success: false, newState: state, message: "物品库存不足" };
     
     const w = state.workers[workerIndex];
+    const itemDef = ITEMS[foodType];
+    const isMedicine = itemDef.category === ItemCategory.MEDICINE;
+
+    let newInventory = { ...state.resources.inventory };
+    newInventory[foodType] = (newInventory[foodType] || 0) - 1;
+    if (newInventory[foodType] === 0) delete newInventory[foodType];
+    
+    // HEALING LOGIC
+    if (isMedicine) {
+        let healAmount = itemDef.nutrition || 10;
+        
+        // Check if in clinic for bonus
+        let inClinic = false;
+        if (w.assignedCellId) {
+            // Find cell
+            for(const row of state.grid) {
+                for(const c of row) {
+                    if (c.id === w.assignedCellId && c.type === CellType.CLINIC) {
+                        inClinic = true;
+                        break;
+                    }
+                }
+            }
+        }
+        
+        if (inClinic) {
+            healAmount = Math.ceil(healAmount * 1.2);
+        }
+
+        const newHealth = Math.min(w.maxHealth, w.health + healAmount);
+        
+        // If recovered enough, change status back to ACTIVE
+        let newStatus = w.status;
+        if (newHealth > 30 && w.status === 'HOSPITALIZED') {
+            newStatus = 'ACTIVE'; // They can work again, but player needs to assign them (or they stay in clinic healing more)
+        }
+
+        const newWorkers = [...state.workers];
+        newWorkers[workerIndex] = { 
+            ...w, 
+            health: newHealth,
+            status: newStatus,
+            diaryHistory: [{ day: state.day, content: `接受了治疗 (${ITEMS[foodType].name})，感觉好多了。` }, ...w.diaryHistory].slice(0, 10)
+        };
+
+        return {
+            success: true,
+            newState: {
+                ...state,
+                workers: newWorkers,
+                resources: { ...state.resources, inventory: newInventory, storageUsed: state.resources.storageUsed - 1 }
+            },
+            message: `治疗成功，恢复了 ${healAmount} 点健康。`
+        };
+    }
+
+    // FEEDING LOGIC
     if (w.satiety >= w.maxSatiety) return { success: false, newState: state, message: "员工已经吃饱了" };
 
-    const nutrition = ITEMS[foodType].nutrition || 1;
+    const nutrition = itemDef.nutrition || 1;
     const bonus = w.favoriteFood === foodType ? 2 : 0; 
     const newSatiety = Math.min(w.maxSatiety, w.satiety + nutrition + bonus);
     
-    const newInventory = { ...state.resources.inventory };
-    newInventory[foodType] = (newInventory[foodType] || 0) - 1;
-    if (newInventory[foodType] === 0) delete newInventory[foodType];
+    // Mood Boost for Premium/Favorite
+    let moodBoost = 0;
+    if (w.favoriteFood === foodType) moodBoost += 10;
+    if (itemDef.rarity && itemDef.rarity !== 'COMMON') moodBoost += 5;
+    const newMood = Math.min(100, (w.mood || 50) + moodBoost);
 
     const newWorkers = [...state.workers];
     newWorkers[workerIndex] = { 
         ...w, 
         satiety: newSatiety, 
+        mood: newMood,
         starvationDays: 0,
-        diaryHistory: [{ day: state.day, content: `老板亲自喂了我 ${ITEMS[foodType].name}，太感动了。` }, ...w.diaryHistory].slice(0, 10)
+        diaryHistory: [{ day: state.day, content: `老板亲自喂了我 ${ITEMS[foodType].name}。` }, ...w.diaryHistory].slice(0, 10)
     };
 
     return {
@@ -195,6 +260,34 @@ export const manualFeedWorker = (state: GameState, workerId: string, foodType: I
             resources: { ...state.resources, inventory: newInventory, storageUsed: state.resources.storageUsed - 1 }
         },
         message: `喂食成功，${w.name} 恢复了饱食度。`
+    };
+};
+
+export const praiseWorker = (state: GameState, workerId: string): { success: boolean, newState: GameState, message: string } => {
+    const workerIndex = state.workers.findIndex(w => w.id === workerId);
+    if (workerIndex === -1) return { success: false, newState: state, message: "员工不存在" };
+    
+    if (state.resources.stamina < 5) return { success: false, newState: state, message: "体力不足 (需要5点)" };
+
+    const w = state.workers[workerIndex];
+    if (w.mood >= 100) return { success: false, newState: state, message: "员工心情已经很好了" };
+
+    const newMood = Math.min(100, w.mood + 5);
+    const newWorkers = [...state.workers];
+    newWorkers[workerIndex] = {
+        ...w,
+        mood: newMood,
+        diaryHistory: [{ day: state.day, content: "老板今天夸奖了我！" }, ...w.diaryHistory].slice(0, 10)
+    };
+
+    return {
+        success: true,
+        newState: {
+            ...state,
+            resources: { ...state.resources, stamina: state.resources.stamina - 5 },
+            workers: newWorkers
+        },
+        message: "夸奖成功，心情 +5。"
     };
 };
 
@@ -220,7 +313,7 @@ export const toggleWorkerAssignment = (state: GameState, cellId: string): { succ
     if (workerIndex === -1) return { success: false, newState: state, message: "数据同步错误：找不到该员工。" };
 
     const newWorkers = [...state.workers];
-    newWorkers[workerIndex] = { ...newWorkers[workerIndex], assignedCellId: null };
+    newWorkers[workerIndex] = { ...newWorkers[workerIndex], assignedCellId: null, consecutiveWorkDays: 0 }; // Reset streak on unassign
     
     const newGrid = [...state.grid];
     newGrid[cellY][cellX] = { ...cell, workerId: null };
@@ -237,12 +330,20 @@ export const toggleWorkerAssignment = (state: GameState, cellId: string): { succ
       return { success: false, newState: state, message: "没有空闲员工。" };
   }
   
-  if (state.workers[idleWorkerIndex].satiety <= 0) {
+  const worker = state.workers[idleWorkerIndex];
+
+  // Sickness Check
+  if (cell.type !== CellType.CLINIC && (worker.health <= 30 || worker.status === 'HOSPITALIZED')) {
+      return { success: false, newState: state, message: "该员工病重，无法从事该工作！请送往医疗站。" };
+  }
+
+  // Hunger Check
+  if (worker.satiety <= 0) {
       return { success: false, newState: state, message: "该员工因极度饥饿无法工作！请先喂食。" };
   }
 
-  // Update valid types to include FISHING_HUT
-  const validTypes: string[] = [CellType.FARM, CellType.BARN, CellType.WELL, CellType.COMPOST, CellType.SAWMILL, CellType.FISHING_HUT];
+  // Update valid types
+  const validTypes: string[] = [CellType.FARM, CellType.BARN, CellType.WELL, CellType.COMPOST, CellType.SAWMILL, CellType.FISHING_HUT, CellType.CLINIC, CellType.MUSEUM];
   const isValidType = validTypes.includes(cell.type);
   const isResource = cell.type === CellType.EMPTY && cell.resourceAmount > 0;
   
@@ -250,7 +351,6 @@ export const toggleWorkerAssignment = (state: GameState, cellId: string): { succ
        return { success: false, newState: state, message: "该地块没有可执行的工作。" };
   }
 
-  const worker = state.workers[idleWorkerIndex];
   const newWorkers = [...state.workers];
   newWorkers[idleWorkerIndex] = { ...worker, assignedCellId: cellId };
 
@@ -285,6 +385,9 @@ export const runWorkerAutomation = (grid: CellData[][], resources: ResourceState
         for(let c=0; c<newGrid[0].length; c++) {
             const cell = newGrid[r][c];
             if (!cell.workerId) continue;
+
+            // Workers in Clinic do not "work", they just heal (handled in consumption phase)
+            if (cell.type === CellType.CLINIC) continue;
 
             // --- FISHING HUT AUTOMATION ---
             if (cell.type === CellType.FISHING_HUT) {
@@ -403,7 +506,7 @@ export const runWorkerAutomation = (grid: CellData[][], resources: ResourceState
     return { newGrid, newResources, logs, effects };
 };
 
-export const processWorkerConsumption = (resources: ResourceState, workers: WorkerData[], day: number): { updatedWorkers: WorkerData[], newResources: ResourceState, logs: string[] } => {
+export const processWorkerConsumption = (resources: ResourceState, workers: WorkerData[], day: number, environment?: any, grid?: CellData[][]): { updatedWorkers: WorkerData[], newResources: ResourceState, logs: string[] } => {
     let newResources = { ...resources, inventory: {...resources.inventory} };
     const logs: string[] = [];
     let updatedWorkers = [...workers];
@@ -415,11 +518,74 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
     const cheapFoodList = [...allFood].sort((a, b) => ITEMS[a].sellPrice - ITEMS[b].sellPrice);
 
     let starvationCount = 0;
+    const isBadWeather = environment?.currentWeather === WeatherType.RAIN || environment?.currentWeather === WeatherType.SNOW;
 
     updatedWorkers = updatedWorkers.map(worker => {
         let w = { ...worker };
         let diary = "";
         
+        // --- 1. HEALTH DECAY ---
+        let healthChange = -0.5; // Natural aging
+        
+        // Determine if working outdoors
+        let isOutdoors = false;
+        if (w.assignedCellId && grid) {
+            for(const row of grid) {
+                for(const c of row) {
+                    if (c.id === w.assignedCellId) {
+                        const type = c.type;
+                        if (type === CellType.FARM || type === CellType.CONSTRUCTION || type === CellType.EMPTY || type === CellType.CAMP || type === CellType.FISHING_HUT) {
+                            isOutdoors = true;
+                        }
+                        // CLINIC CHECK: If assigned to Clinic, boost passive healing? Or stop working?
+                        // Assumption: Assigning to Clinic means they are a PATIENT. They rest.
+                        if (type === CellType.CLINIC) {
+                            // Passive healing in clinic
+                            healthChange += 2;
+                            w.consecutiveWorkDays = 0; // Resting resets streak
+                        } else {
+                            w.consecutiveWorkDays = (w.consecutiveWorkDays || 0) + 1;
+                        }
+                    }
+                }
+            }
+        } else {
+            w.consecutiveWorkDays = 0; // Resting
+        }
+
+        if (isOutdoors && isBadWeather) {
+            healthChange -= 5;
+            diary += "这种天气在外面干活真要命。";
+        }
+
+        if (w.satiety <= 0) {
+            healthChange -= 10;
+        }
+
+        w.health = Math.min(w.maxHealth || 100, Math.max(0, (w.health || 100) + healthChange));
+
+        // Health Consequences
+        if (w.health <= 0 && w.status !== 'HOSPITALIZED') {
+            w.status = 'HOSPITALIZED';
+            // Auto unassign logic happens in UI or needs to be handled.
+            // We just mark status here. Logic in toggleAssignment prevents them from being assigned elsewhere.
+            diary += "身体彻底垮了，被送进了急救室。";
+            logs.push(`警告: ${w.name} 病倒了 (Health 0)！`);
+        } else if (w.health < 50 && w.status === 'ACTIVE') {
+            w.status = 'SICK';
+            diary += "感觉很不舒服，干活没力气。";
+        }
+
+        // --- 2. MOOD DECAY ---
+        let moodChange = 0;
+        if ((w.consecutiveWorkDays || 0) > 7) {
+            moodChange -= 20;
+            diary += "连轴转了这么久，我想我会疯掉。";
+        } else if (!w.assignedCellId) {
+            moodChange += 2; // Resting boosts mood slightly
+        }
+
+        // --- 3. CONSUMPTION ---
         const consumption = calculateConsumption(w.traits || []);
         w.satiety -= consumption;
         
@@ -459,10 +625,13 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
                 w.starvationDays = 0;
 
                 if (chosenFood === w.favoriteFood) {
-                    diary = `吃到了最爱的 ${ITEMS[chosenFood].name}，感觉人生充满了希望。`;
-                    newResources.satisfaction = Math.min(100, newResources.satisfaction + 2);
+                    diary = `吃到了最爱的 ${ITEMS[chosenFood].name}，心情大好！`;
+                    moodChange += 10;
                 } else {
                     diary = `吃了 ${ITEMS[chosenFood].name}。`;
+                    if (ITEMS[chosenFood].rarity && ITEMS[chosenFood].rarity !== 'COMMON') {
+                        moodChange += 5;
+                    }
                 }
             } else {
                 diary = "找不到吃的，肚子好饿...";
@@ -475,6 +644,29 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
             newResources.satisfaction = Math.max(0, newResources.satisfaction - 10);
             diary = `已经饿了 ${w.starvationDays} 天了，头晕眼花。`;
             starvationCount++;
+        }
+
+        w.mood = Math.min(100, Math.max(0, (w.mood || 50) + moodChange));
+
+        // Mood Consequences (Stealing / Quitting)
+        if (w.mood < 30) {
+            if (Math.random() < 0.1) {
+                // Steal something
+                const items = Object.keys(newResources.inventory) as ItemType[];
+                if (items.length > 0) {
+                    const stolen = items[Math.floor(Math.random() * items.length)];
+                    newResources.inventory[stolen] = Math.max(0, (newResources.inventory[stolen] || 0) - 1);
+                    logs.push(`警告: ${w.name} 心情极差，偷走了 1 ${ITEMS[stolen].name}！`);
+                    diary += "这个破地方...拿点东西怎么了。";
+                }
+            }
+            if (w.mood < 10 && Math.random() < 0.05) {
+                // 5% chance to quit if mood < 10
+                // Logic needs to be handled by caller usually, but we can't delete here easily without index shift issues
+                // Just log for now, or set a flag 'hasQuit'
+                diary += "我受够了！我要辞职！";
+                logs.push(`严重: ${w.name} 因心情极差提出了辞职抗议。`);
+            }
         }
 
         if (!diary) {

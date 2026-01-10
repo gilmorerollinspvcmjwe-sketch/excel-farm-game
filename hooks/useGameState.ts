@@ -43,7 +43,7 @@ export function useGameState() {
             setState(prev => {
                 if (prev.activeEffects.length === 0) return prev;
                 const now = Date.now();
-                // Keep effects younger than 5000ms (Increased from 2000ms to allow sequencing)
+                // Keep effects younger than 5000ms
                 const filtered = prev.activeEffects.filter(e => now - e.createdAt < 5000);
                 if (filtered.length === prev.activeEffects.length) return prev;
                 return { ...prev, activeEffects: filtered };
@@ -98,13 +98,11 @@ export function useGameState() {
             };
 
             // --- AI Worker Banter Logic ---
-            // 30% Chance to pick a worker to say something
             if (updatedWorkers.length > 0 && Math.random() < 0.3) {
                 const workingWorkers = updatedWorkers.filter(w => w.assignedCellId);
                 const candidates = workingWorkers.length > 0 ? workingWorkers : updatedWorkers;
                 const speaker = candidates[Math.floor(Math.random() * candidates.length)];
                 
-                // We perform the async fetch after the main state update logic
                 setTimeout(async () => {
                     const text = await GeminiService.generateWorkerDialogue(
                         speaker.name, 
@@ -160,6 +158,16 @@ export function useGameState() {
 
     const handleManualFeed = (workerId: string, foodType: ItemType) => {
         const res = WorkerSystem.manualFeedWorker(state, workerId, foodType);
+        if (res.success) {
+            setState(res.newState);
+            addLog(res.message);
+        } else {
+            addLog(res.message);
+        }
+    };
+
+    const handlePraiseWorker = (workerId: string) => {
+        const res = WorkerSystem.praiseWorker(state, workerId);
         if (res.success) {
             setState(res.newState);
             addLog(res.message);
@@ -225,8 +233,7 @@ export function useGameState() {
                 break;
             }
 
-            // 7. MANPOWER CHECK (OPTIONAL NOW)
-            // We check for idle workers to assign, but don't fail if none exist.
+            // 7. MANPOWER CHECK
             const idleWorkerIndex = newWorkers.findIndex(w => w.assignedCellId === null);
             
             const def = BuildingSystem.BUILDING_REGISTRY[type];
@@ -262,7 +269,7 @@ export function useGameState() {
                     }
                 };
             } else {
-                // Instant build (legacy or special like Camp/Market)
+                // Instant build
                 newGrid[cellPos.y][cellPos.x] = {
                     ...currentCell,
                     type: type,
@@ -294,13 +301,14 @@ export function useGameState() {
     };
 
     const handleDemolish = () => {
-        const { selectedCells, grid } = state;
+        const { selectedCells, grid, workers } = state;
         if (selectedCells.length === 0) return;
 
         let goldRefund = 0;
         let woodRefund = 0;
         let count = 0;
         const newGrid = grid.map(row => row.map(c => ({...c})));
+        let newWorkers = [...workers];
 
         selectedCells.forEach(c => {
             const cell = newGrid[c.y][c.x];
@@ -318,6 +326,14 @@ export function useGameState() {
                 goldRefund += Math.floor(refundDef.cost.gold * 0.5);
                 woodRefund += Math.floor(refundDef.cost.wood * 0.5);
                 
+                // IMPORTANT: Reset any worker assigned to this cell
+                if (cell.workerId) {
+                    const wIndex = newWorkers.findIndex(w => w.id === cell.workerId);
+                    if (wIndex !== -1) {
+                        newWorkers[wIndex] = { ...newWorkers[wIndex], assignedCellId: null, consecutiveWorkDays: 0 };
+                    }
+                }
+
                 newGrid[c.y][c.x] = {
                     ...cell,
                     type: CellType.EMPTY,
@@ -336,6 +352,7 @@ export function useGameState() {
             setState(prev => ({
                 ...prev,
                 grid: newGrid,
+                workers: newWorkers,
                 resources: {
                     ...prev.resources,
                     gold: prev.resources.gold + goldRefund,
@@ -404,8 +421,6 @@ export function useGameState() {
     };
 
     const handleRecruitWorker = () => {
-        // Deprecated simple recruit, handled via Tavern now for new mechanics
-        // But keeping fall back for testing if needed
         const res = WorkerSystem.recruitWorker(state);
         if (res.success) {
             setState(res.newState);
@@ -443,7 +458,9 @@ export function useGameState() {
                 inventory: {
                     ...prev.resources.inventory,
                     [ItemType.WOOD]: 99999,
-                    [ItemType.STONE]: 99999
+                    [ItemType.STONE]: 99999,
+                    [ItemType.HERB]: 10,
+                    [ItemType.POTION]: 5
                 },
                 storageCapacity: 999999
             },
@@ -497,6 +514,7 @@ export function useGameState() {
         handleRenameWorker, 
         handleFireWorker, 
         handleManualFeed,
-        handleHireWorker // New
+        handleHireWorker,
+        handlePraiseWorker // New
     };
 }

@@ -1,0 +1,368 @@
+
+import React from 'react';
+import { CellData, CellType, ItemType, ResourceState, WorkerData, EnvironmentState, WeatherType, SeasonType } from '../../../types';
+import { BUILDINGS, ITEMS, TERRAINS } from '../../../data/gameData';
+import { BAIT_STATS } from '../../../systems/fishingSystem';
+import { Maximize, Map, Trash2, Users, UserPlus, MinusCircle, Sprout, Pickaxe, Settings, Anchor, Clock, Fish, AlertTriangle, TrendingUp, Flame, CheckCircle } from 'lucide-react';
+
+interface SidebarInspectorProps {
+    cell: CellData;
+    grid: CellData[][];
+    workers: WorkerData[];
+    resources: ResourceState;
+    environment?: EnvironmentState;
+    onAssignWorker: (cellId: string) => void;
+    onDemolish: () => void;
+    onSetPreferredSeed: (cellId: string, seed: ItemType | undefined) => void;
+}
+
+export const SidebarInspector: React.FC<SidebarInspectorProps> = ({ 
+    cell, grid, workers, environment, onAssignWorker, onDemolish, onSetPreferredSeed 
+}) => {
+    const bDef = BUILDINGS[cell.type];
+    const terrainName = TERRAINS[cell.terrain] ? TERRAINS[cell.terrain].name : cell.terrain;
+    const itemDef = cell.item ? ITEMS[cell.item] : null;
+    const label = bDef ? bDef.name : (itemDef ? itemDef.name : (cell.type === CellType.EMPTY ? '空地' : cell.type));
+    const workerAssigned = workers.find(w => w.assignedCellId === cell.id);
+
+    // Helpers
+    const calculateGrowthModifiers = (c: CellData) => {
+        if (!environment || !c.item) return null;
+        
+        const iDef = ITEMS[c.item];
+        const weather = environment.currentWeather;
+        const season = environment.currentSeason;
+        
+        const mods: { label: string, val: string, color: string }[] = [];
+        let totalMult = 1.0;
+  
+        // Base: Fertility
+        mods.push({ label: '基础肥力', val: `${(c.fertility * 100).toFixed(0)}%`, color: 'text-gray-700' });
+        totalMult *= c.fertility;
+  
+        // Fertilizer
+        if ((c.fertilizerTurns || 0) > 0) {
+            mods.push({ label: '化肥加成', val: '+80%', color: 'text-purple-600' });
+            totalMult += 0.8;
+        }
+  
+        // Weather
+        let wMod = 0;
+        if (weather === WeatherType.RAIN) wMod = 0.2;
+        if (weather === WeatherType.SUNNY) wMod = 0.1;
+        if (weather === WeatherType.CLOUDY) wMod = -0.1;
+        if (weather === WeatherType.DROUGHT) wMod = -0.3;
+        if (weather === WeatherType.SNOW) wMod = -1.0;
+        
+        if (wMod !== 0) {
+            mods.push({ 
+                label: `天气修正 (${weather})`, 
+                val: wMod > 0 ? `+${wMod*100}%` : `${wMod*100}%`, 
+                color: wMod > 0 ? 'text-green-600' : 'text-red-600' 
+            });
+            totalMult += wMod;
+        }
+  
+        // Season
+        let sMod = 0;
+        if (season === SeasonType.SPRING) sMod = 0.1;
+        if (season === SeasonType.SUMMER && iDef.type === ItemType.CORN) sMod = 0.2;
+        if (season === SeasonType.AUTUMN && iDef.type === ItemType.WHEAT) sMod = 0.2;
+        if (season === SeasonType.WINTER) sMod = -0.8;
+  
+        if (sMod !== 0) {
+            mods.push({
+                label: `季节修正 (${season})`,
+                val: sMod > 0 ? `+${sMod*100}%` : `${sMod*100}%`, 
+                color: sMod > 0 ? 'text-green-600' : 'text-amber-600'
+            });
+            totalMult += sMod;
+        }
+  
+        return { mods, total: Math.max(0, totalMult) };
+    };
+
+    const getFishingCrowding = (x: number, y: number) => {
+        let count = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+                if (dx === 0 && dy === 0) continue;
+                const ny = y + dy;
+                const nx = x + dx;
+                if (grid[ny] && grid[ny][nx] && grid[ny][nx].type === CellType.FISHING_HUT) {
+                    count++;
+                }
+            }
+        }
+        return count;
+    };
+
+    return (
+        <div className="text-xs space-y-4 p-4">
+            {/* Header / Main Info */}
+            <div className="bg-white rounded-lg p-3 shadow-sm border border-gray-200">
+                <div className="flex items-center justify-between mb-2">
+                     <span className="font-bold text-lg text-gray-800 flex items-center gap-2">
+                         {label}
+                         {itemDef?.rarity && itemDef.rarity !== 'COMMON' && (
+                             <span className={`text-[9px] px-1.5 py-0.5 rounded font-mono font-bold border
+                                ${itemDef.rarity === 'UNCOMMON' ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : 
+                                  itemDef.rarity === 'RARE' ? 'bg-blue-50 text-blue-600 border-blue-200' : 'bg-amber-50 text-amber-600 border-amber-200'}
+                             `}>
+                                 {itemDef.rarity === 'UNCOMMON' ? '优选' : itemDef.rarity === 'RARE' ? '稀有' : '传说'}
+                             </span>
+                         )}
+                     </span>
+                     <span className="text-[10px] font-mono text-gray-400 bg-gray-100 px-1 rounded">{cell.id}</span>
+                </div>
+                <div className="text-gray-500 mb-2 flex items-center gap-1">
+                     <Map size={12}/> {terrainName} ({cell.biome})
+                </div>
+                {bDef && <div className="text-gray-600 italic border-l-2 border-blue-400 pl-2 my-2 text-[11px]">{bDef.description}</div>}
+                
+                {cell.disasterType && (
+                    <div className="bg-red-50 border border-red-200 p-2 rounded text-red-600 mb-2">
+                        <div className="font-bold flex items-center gap-1"><Flame size={12} className="animate-bounce"/> 灾害警报: {cell.disasterType}</div>
+                        <div className="text-[10px]">强度: {cell.disasterDurability || 1} (需连续处理)</div>
+                    </div>
+                )}
+            </div>
+
+            {/* Actions */}
+            <div className="flex gap-2">
+                {cell.type !== CellType.EMPTY && cell.type !== CellType.CAMP && (
+                    <button onClick={onDemolish} className="flex-1 py-2 bg-red-50 text-red-600 border border-red-200 rounded hover:bg-red-100 flex items-center justify-center gap-1 font-bold transition-colors">
+                        <Trash2 size={14}/> 拆除建筑
+                    </button>
+                )}
+            </div>
+
+            {/* Merge Info */}
+            {cell.mergeData && (
+                <div className="bg-purple-50 p-3 rounded-lg border border-purple-200 text-purple-800 shadow-sm">
+                    <div className="font-bold flex items-center gap-2 mb-1"><Maximize size={14}/> 联合建筑群</div>
+                    <div className="grid grid-cols-2 gap-2 text-[10px]">
+                        <div>规模: <span className="font-bold">{cell.mergeData.width}x{cell.mergeData.height}</span></div>
+                        <div>效率加成: <span className="font-bold text-purple-600">+{(cell.mergeData.width * cell.mergeData.height * 2)}%</span></div>
+                    </div>
+                </div>
+            )}
+
+            {/* Worker Panel */}
+            {cell.type !== CellType.TAVERN && cell.type !== CellType.MARKET && (
+                <div className="bg-gray-50 p-3 rounded-lg border border-gray-200 shadow-sm">
+                    <div className="flex justify-between items-center mb-3">
+                        <span className="font-bold text-gray-700 flex items-center gap-1"><Users size={14}/> 人员分配</span>
+                    </div>
+                    {workerAssigned ? (
+                        <div className="flex justify-between items-center bg-white p-2 rounded border border-gray-200 shadow-sm">
+                            <div className="flex flex-col">
+                                <span className="font-bold text-blue-700 flex items-center gap-1"><UserPlus size={12}/> {workerAssigned.name}</span>
+                                <span className="text-[9px] text-gray-400">正在工作</span>
+                            </div>
+                            <button onClick={() => onAssignWorker(cell.id)} className="text-red-500 hover:bg-red-50 p-1 rounded transition-colors" title="解雇/移除"><MinusCircle size={16}/></button>
+                        </div>
+                    ) : (
+                        <button 
+                            onClick={() => onAssignWorker(cell.id)}
+                            disabled={workers.filter(w => !w.assignedCellId).length === 0}
+                            className={`w-full py-2 rounded text-[11px] border flex justify-center items-center gap-2 font-bold transition-all
+                                ${workers.filter(w => !w.assignedCellId).length > 0 ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-md' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}
+                            `}
+                        >
+                            <UserPlus size={14}/> 分配空闲员工 ({workers.filter(w => !w.assignedCellId).length})
+                        </button>
+                    )}
+                </div>
+            )}
+
+            {/* FISHING HUT INFO */}
+            {cell.type === CellType.FISHING_HUT && (
+                <>
+                {/* 1. Status */}
+                <div className="bg-blue-50 border border-blue-200 p-3 rounded-lg space-y-2 text-blue-900">
+                    <div className="font-bold flex items-center gap-1"><Anchor size={14}/> 捕鱼状态</div>
+                    {cell.fishingData?.isFishing ? (
+                        <>
+                            <div className="flex justify-between text-[11px]">
+                                <span>使用诱饵:</span>
+                                <span className="font-bold">{cell.fishingData.activeBait ? ITEMS[cell.fishingData.activeBait].name : "未知"}</span>
+                            </div>
+                            <div className="flex justify-between text-[11px]">
+                                <span>预计耗时:</span>
+                                <span className="font-mono">{Math.ceil(cell.fishingData.catchTimer)} 天</span>
+                            </div>
+                            <div className="mt-2 w-full bg-blue-200 h-1.5 rounded-full overflow-hidden">
+                                <div className="bg-blue-600 h-full animate-pulse w-full"></div>
+                            </div>
+                        </>
+                    ) : (
+                         cell.fishingData?.caughtItem ? (
+                             <div className="flex items-center gap-2 font-bold text-green-600 animate-pulse">
+                                 <Fish size={16}/> 收获就绪: {ITEMS[cell.fishingData.caughtItem].name}
+                             </div>
+                         ) : (
+                             <div className="text-[10px] text-blue-400 italic">空闲 - 请投放诱饵</div>
+                         )
+                    )}
+                </div>
+                
+                {/* 2. Hidden Efficiency Data */}
+                <div className="bg-white p-3 rounded-lg border border-gray-200 shadow-sm mt-2">
+                    <div className="font-bold text-gray-700 flex items-center gap-2 mb-2">
+                        <TrendingUp size={14} /> 效率分析 (隐性数据)
+                    </div>
+                    {(() => {
+                        const neighbors = getFishingCrowding(cell.x, cell.y);
+                        return neighbors > 0 ? (
+                            <div className="text-[10px] text-red-500 flex gap-1 items-start bg-red-50 p-2 rounded">
+                                <AlertTriangle size={12} className="flex-shrink-0 mt-0.5"/>
+                                <div>
+                                    <span className="font-bold">警告: 水域拥挤</span>
+                                    <div>检测到 {neighbors} 个相邻捕鱼屋。效率降低50% (随机停滞)。</div>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="text-[10px] text-green-600 flex gap-1 items-center">
+                                <CheckCircle size={12}/> 水域开阔，效率正常。
+                            </div>
+                        )
+                    })()}
+                    
+                    <div className="mt-2 pt-2 border-t border-gray-100">
+                        <div className="text-[10px] text-gray-500 mb-1 font-bold">诱饵手册:</div>
+                        <div className="grid grid-cols-3 gap-1 text-[9px] text-center">
+                            {Object.entries(BAIT_STATS).map(([bid, stat]) => (
+                                <div key={bid} className="bg-gray-50 p-1 rounded border border-gray-100">
+                                    <div className="font-bold text-gray-700">{ITEMS[bid].name}</div>
+                                    <div className="text-gray-400">{stat.duration}天</div>
+                                    {/* Show highest prob catch */}
+                                    <div className="text-blue-500 truncate">
+                                        {ITEMS[Object.entries(stat.catchRates).sort((a,b)=>b[1]-a[1])[0][0]]?.name || '垃圾'}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+
+                {/* 3. Preferences */}
+                {workerAssigned && (
+                     <div className="bg-white p-3 rounded-lg border border-gray-200 shadow-sm mt-2">
+                         <div className="font-bold text-gray-700 flex items-center gap-2 mb-2">
+                             <Settings size={14} /> 诱饵策略
+                         </div>
+                         <div className="grid grid-cols-2 gap-1">
+                             {[ItemType.DOUGH_BAIT, ItemType.WORM_BAIT, ItemType.STINKY_BAIT].map(bait => (
+                                 <button
+                                    key={bait}
+                                    onClick={() => onSetPreferredSeed(cell.id, bait)}
+                                    className={`p-1.5 text-xs border rounded transition-colors ${cell.preferredSeed === bait ? 'bg-blue-100 border-blue-500 text-blue-800 font-bold' : 'hover:bg-gray-50 text-gray-600'}`}
+                                 >
+                                     {ITEMS[bait].name}
+                                 </button>
+                             ))}
+                             <button
+                                onClick={() => onSetPreferredSeed(cell.id, undefined)}
+                                className={`p-1.5 text-xs border rounded transition-colors ${!cell.preferredSeed ? 'bg-gray-200 border-gray-400 text-gray-800 font-bold' : 'hover:bg-gray-50 text-gray-600'}`}
+                             >
+                                 自动选择
+                             </button>
+                         </div>
+                     </div>
+                )}
+                </>
+            )}
+
+
+            {/* Farm/Stats Details with breakdown */}
+             {cell.type === CellType.FARM && (
+                <div className="bg-emerald-50 border border-emerald-200 p-3 rounded-lg space-y-2 text-emerald-900">
+                    <div className="font-bold flex items-center gap-1"><Sprout size={14}/> 耕作状态</div>
+                    
+                    {/* Simplified View */}
+                    <div className="flex justify-between text-[11px]">
+                         <span>水分:</span>
+                         <span className={cell.isWatered ? "text-blue-600 font-bold" : "text-gray-500"}>{cell.isWatered ? "湿润" : "干燥"}</span>
+                    </div>
+
+                    {/* Detailed Growth Breakdown */}
+                    {cell.item && environment && (
+                        <div className="bg-white/50 p-2 rounded mt-2 text-[10px]">
+                            <div className="font-bold text-gray-600 mb-1 border-b border-gray-200 pb-1">生长效率分析:</div>
+                            {(() => {
+                                const details = calculateGrowthModifiers(cell);
+                                if (!details) return null;
+                                return (
+                                    <>
+                                        {details.mods.map((mod, idx) => (
+                                            <div key={idx} className="flex justify-between">
+                                                <span className="text-gray-500">{mod.label}</span>
+                                                <span className={`font-mono font-bold ${mod.color}`}>{mod.val}</span>
+                                            </div>
+                                        ))}
+                                        <div className="flex justify-between border-t border-gray-200 mt-1 pt-1">
+                                            <span className="font-bold text-gray-700">总速率</span>
+                                            <span className="font-mono font-bold text-emerald-700">{(details.total * 100).toFixed(0)}%</span>
+                                        </div>
+                                        {/* Estimate */}
+                                        <div className="text-[9px] text-gray-400 mt-1 text-right">
+                                            预计还需 {Math.ceil((100 - cell.growth) / ((100 / (ITEMS[cell.item].daysToGrow || 1)) * details.total))} 天成熟
+                                        </div>
+                                    </>
+                                );
+                            })()}
+                        </div>
+                    )}
+
+                    {cell.item && !environment && (
+                         <div className="mt-2 pt-2 border-t border-emerald-200">
+                              <div className="font-bold text-emerald-800 mb-1">{ITEMS[cell.item].name}</div>
+                              <div className="w-full bg-emerald-200 h-2 rounded-full overflow-hidden">
+                                  <div className="bg-emerald-600 h-full transition-all" style={{width: `${cell.growth}%`}}></div>
+                              </div>
+                              <div className="text-right text-[10px] mt-0.5">{Math.floor(cell.growth)}% 生长</div>
+                         </div>
+                    )}
+                </div>
+            )}
+            
+            {/* Preferences for Farm (Existing) */}
+            {workerAssigned && cell.type === CellType.FARM && (
+                 <div className="bg-white p-3 rounded-lg border border-gray-200 shadow-sm mt-2">
+                     <div className="font-bold text-gray-700 flex items-center gap-2 mb-2">
+                         <Settings size={14} /> 生产计划
+                     </div>
+                     <div className="grid grid-cols-2 gap-1">
+                         {[ItemType.WHEAT_SEED, ItemType.CORN_SEED, ItemType.CARROT_SEED].map(seed => (
+                             <button
+                                key={seed}
+                                onClick={() => onSetPreferredSeed(cell.id, seed)}
+                                className={`p-1.5 text-xs border rounded transition-colors ${cell.preferredSeed === seed ? 'bg-green-100 border-green-500 text-green-800 font-bold' : 'hover:bg-gray-50 text-gray-600'}`}
+                             >
+                                 {ITEMS[seed].name}
+                             </button>
+                         ))}
+                         <button
+                            onClick={() => onSetPreferredSeed(cell.id, undefined)}
+                            className={`p-1.5 text-xs border rounded transition-colors ${!cell.preferredSeed ? 'bg-gray-200 border-gray-400 text-gray-800 font-bold' : 'hover:bg-gray-50 text-gray-600'}`}
+                         >
+                             自动选择
+                         </button>
+                     </div>
+                 </div>
+            )}
+
+             {/* Resource Node */}
+             {cell.type === CellType.EMPTY && cell.resourceAmount > 0 && (
+                <div className="bg-amber-50 border border-amber-200 p-3 rounded-lg space-y-2">
+                    <div className="flex justify-between items-center">
+                        <span className="text-amber-800 font-bold flex items-center gap-2"><Pickaxe size={14}/> 资源储量</span>
+                        <span className="font-mono font-bold text-amber-900 text-lg">{cell.resourceAmount}</span>
+                    </div>
+                    <div className="text-[10px] text-amber-700">派遣员工或使用采集工具进行开采。</div>
+                </div>
+            )}
+        </div>
+    );
+};

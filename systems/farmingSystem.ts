@@ -211,6 +211,14 @@ export const handleToolAction = (
         }
 
         if (droppedItem) {
+            // Quality Check for Gathered Items (Simplified: 10% chance for Premium Berry)
+            if (droppedItem === ItemType.BERRY) {
+                const premId = `${ItemType.BERRY}_PREM`;
+                if (ITEMS[premId] && Math.random() < 0.1) {
+                    droppedItem = premId;
+                }
+            }
+
             const addRes = addToInventory(newResources, droppedItem, amount);
             if (!addRes.success) {
                 return { success: false, newCell, newResources, actionLog: "仓库已满！" };
@@ -420,15 +428,39 @@ export const handleToolAction = (
             if (!itemDef.isAnimal && cell.readyToHarvest) {
                 const harvestItem = itemDef.harvestItem || cell.item;
                 const baseCount = getRandomInt(itemDef.harvestMin || 1, itemDef.harvestMax || 1);
+                
+                // --- Quality Roll Logic ---
+                // Score = (Fertility * 100) + (Fertilizer * 50) + (Luck 0-100)
+                const fertilityScore = (newCell.fertility || 1.0) * 100;
+                const fertilizerBonus = (newCell.fertilizerTurns || 0) > 0 ? 50 : 0;
+                const luckScore = Math.random() * 100;
+                const totalScore = fertilityScore + fertilizerBonus + luckScore;
+                
+                const premiumId = `${harvestItem}_PREM`;
+                let finalItemId = harvestItem;
+                let isPremium = false;
+
+                // Threshold: 200 for Premium (Requires decent fertility/luck or fertilizer)
+                if (ITEMS[premiumId] && totalScore > 200) {
+                    finalItemId = premiumId;
+                    isPremium = true;
+                }
+
                 const totalCount = baseCount * mergeSize;
                 
-                const addRes = addToInventory(newResources, harvestItem, totalCount);
+                const addRes = addToInventory(newResources, finalItemId, totalCount);
                 if (!addRes.success) return { success: false, newCell, newResources, actionLog: "仓库已满！无法收获。" };
                 newResources = deductStamina(addRes.newResources);
                 
-                let msg = `收获: ${ITEMS[harvestItem].name} x${totalCount}`;
+                let itemName = ITEMS[finalItemId].name;
+                let msg = `收获: ${itemName} x${totalCount}`;
+                
+                if (isPremium) {
+                    msg = `✨ 获得优选作物: ${itemName} x${totalCount}!`;
+                    effects.push(createEffect(cell.id, `🌟 优选!`, 'RESOURCE'));
+                }
 
-                effects.push(createEffect(cell.id, `+${totalCount} ${ITEMS[harvestItem].name}`));
+                effects.push(createEffect(cell.id, `+${totalCount} ${itemName}`));
 
                 if (itemDef.regrows) {
                     newCell.readyToHarvest = false;
@@ -449,13 +481,29 @@ export const handleToolAction = (
                 const productItem = itemDef.productItem;
                 const count = (cell.productCount || 1) * mergeSize;
                 if (productItem) {
-                    const addRes = addToInventory(newResources, productItem, count);
+                    // Animal Quality Logic (Simpler: Based on Happiness)
+                    let finalProduct = productItem;
+                    const premiumProd = `${productItem}_PREM`;
+                    let isPremium = false;
+                    
+                    if (ITEMS[premiumProd] && (cell.happiness || 0) >= 90 && Math.random() < 0.4) {
+                        finalProduct = premiumProd;
+                        isPremium = true;
+                    }
+
+                    const addRes = addToInventory(newResources, finalProduct, count);
                     if (!addRes.success) return { success: false, newCell, newResources, actionLog: "仓库已满！无法收集产品。" };
                     newResources = deductStamina(addRes.newResources);
                     newCell.productReady = false;
                     newCell.productCount = 0;
-                    effects.push(createEffect(cell.id, `+${count} ${ITEMS[productItem].name}`));
-                    return { success: true, newCell, newResources, actionLog: `收集: ${ITEMS[productItem].name} x${count}`, effects };
+                    
+                    const prodName = ITEMS[finalProduct].name;
+                    if (isPremium) {
+                        effects.push(createEffect(cell.id, `🌟 优选!`, 'RESOURCE'));
+                    }
+                    effects.push(createEffect(cell.id, `+${count} ${prodName}`));
+                    
+                    return { success: true, newCell, newResources, actionLog: `收集: ${prodName} x${count}`, effects };
                 }
             }
 
@@ -575,7 +623,6 @@ export const processDayCycle = (
         }
 
         // ... existing growth logic (Crop / Animal) ...
-        // (Keeping existing logic abbreviated for clarity, but ensuring full logic is retained in real file)
         
         let speedMultiplier = 1.0;
         
@@ -702,7 +749,8 @@ export const processDayCycle = (
     // --- 3. Worker Consumption Phase ---
     const currentDay = environment ? environment.seasonDay + (environment.currentSeason === SeasonType.SUMMER ? 10 : environment.currentSeason === SeasonType.AUTUMN ? 20 : environment.currentSeason === SeasonType.WINTER ? 30 : 0) : 0; 
     
-    const consumptionRes = WorkerSystem.processWorkerConsumption(newRes, newWorkers, currentDay);
+    // UPDATED: Pass environment and grid to consumption logic
+    const consumptionRes = WorkerSystem.processWorkerConsumption(newRes, newWorkers, currentDay, environment, newGrid);
     newRes = consumptionRes.newResources;
     newWorkers = consumptionRes.updatedWorkers; 
 

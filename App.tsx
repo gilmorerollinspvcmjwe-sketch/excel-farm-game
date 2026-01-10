@@ -1,18 +1,20 @@
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { GamePhase, ToolType, ItemType } from './types';
 import { ITEMS } from './data/items';
 import { useGameState } from './hooks/useGameState';
 import { MainMenu } from './components/screens/MainMenu';
 import { GameSetup } from './components/screens/GameSetup';
 import { LoadingScreen } from './components/screens/LoadingScreen';
-import { StaffView } from './components/screens/StaffView'; // New
+import { StaffView } from './components/screens/StaffView'; 
 import { TopBar } from './components/ui/TopBar';
 import { Ribbon } from './components/ui/Ribbon';
 import { GridMap } from './components/ui/GridMap';
 import { Sidebar } from './components/ui/Sidebar';
 import { Toolbar } from './components/ui/Toolbar';
 import { ChatBox } from './components/ui/ChatBox';
+import { loadGameConfig } from './services/configService';
+import { Loader2 } from 'lucide-react';
 
 export default function App() {
   const {
@@ -44,10 +46,37 @@ export default function App() {
     handleRenameWorker, 
     handleFireWorker, 
     handleManualFeed,
-    handleHireWorker // New: Extract this handler
+    handleHireWorker
   } = useGameState();
 
   const [activeView, setActiveView] = useState<'MAP' | 'STAFF'>('MAP');
+  const [configLoaded, setConfigLoaded] = useState(false);
+  const [loadingMsg, setLoadingMsg] = useState("正在连接云端数据库...");
+
+  // Initial Config Load
+  useEffect(() => {
+      const init = async () => {
+          const res = await loadGameConfig();
+          if (res.success) {
+              setLoadingMsg("配置加载完成");
+          } else {
+              setLoadingMsg(`离线模式 (${res.message}) - 使用本地数据`);
+          }
+          // Artificial delay to show status
+          setTimeout(() => setConfigLoaded(true), 800);
+      };
+      init();
+  }, []);
+
+  // Pre-Loading Screen (Before Main Menu)
+  if (!configLoaded) {
+      return (
+          <div className="flex h-screen w-screen items-center justify-center bg-gray-900 text-white flex-col gap-4">
+              <Loader2 className="animate-spin text-green-500" size={32} />
+              <div className="text-sm font-mono text-green-400">{loadingMsg}</div>
+          </div>
+      );
+  }
 
   // Screen Routing
   if (state.gamePhase === GamePhase.LOADING) {
@@ -55,7 +84,7 @@ export default function App() {
   }
 
   if (state.gamePhase === GamePhase.MAIN_MENU) {
-    return <MainMenu onNewGame={() => setGamePhase(GamePhase.GAME_SETUP)} version="v0.7.6 (Tavern Fix)" />;
+    return <MainMenu onNewGame={() => setGamePhase(GamePhase.GAME_SETUP)} version="v0.8.0 (Cloud Config)" />;
   }
 
   if (state.gamePhase === GamePhase.GAME_SETUP) {
@@ -94,7 +123,7 @@ export default function App() {
         onUnlockTech={handleUnlockTech}
         onDevCheat={handleDevCheat}
         hasBase={state.hasBase}
-        onViewChange={setActiveView} // Pass view switcher
+        onViewChange={setActiveView} 
         activeView={activeView}
       />
 

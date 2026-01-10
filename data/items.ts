@@ -61,10 +61,11 @@ export const ITEMS: Record<string, ItemDef> = {
   [ItemType.HERB]: {
       type: ItemType.HERB,
       name: "草药",
-      category: ItemCategory.MATERIAL,
-      description: "具有药用价值。",
-      buyPrice: 15,
+      category: ItemCategory.MEDICINE, // Changed to MEDICINE
+      description: "具有药用价值，恢复 15 点健康。",
+      buyPrice: 25,
       sellPrice: 8,
+      nutrition: 15, // Using nutrition field as healing amount for medicines
       iconName: 'Flower2'
   },
   [ItemType.FIBER]: {
@@ -103,6 +104,32 @@ export const ITEMS: Record<string, ItemDef> = {
     buyPrice: 25,
     sellPrice: 5,
     iconName: 'FlaskConical'
+  },
+
+  // --- Medicines ---
+  [ItemType.HERB_PREM]: {
+      type: ItemType.HERB_PREM,
+      name: "优选草药",
+      category: ItemCategory.MEDICINE,
+      description: "精心培育的草药，恢复 30 点健康。",
+      buyPrice: 999,
+      sellPrice: 50,
+      nutrition: 30,
+      iconName: 'Flower2',
+      rarity: 'UNCOMMON',
+      tier: 2
+  },
+  [ItemType.POTION]: {
+      type: ItemType.POTION,
+      name: "生命药水",
+      category: ItemCategory.MEDICINE,
+      description: "炼金术的产物，瞬间恢复 80 点健康。",
+      buyPrice: 999,
+      sellPrice: 200,
+      nutrition: 80,
+      iconName: 'FlaskRound',
+      rarity: 'RARE',
+      tier: 3
   },
 
   // --- Seeds ---
@@ -374,4 +401,8 @@ export const ITEMS: Record<string, ItemDef> = {
 
 export const registerItem = (def: ItemDef) => {
   ITEMS[def.type] = def;
+};
+
+export const overrideItems = (newItems: Record<string, ItemDef>) => {
+    Object.assign(ITEMS, newItems);
 };

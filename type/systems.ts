@@ -3,26 +3,46 @@ import { WeatherType, SeasonType, ItemType } from './enums';
 import { ResourceState, ItemDef } from './items';
 import { BuildingDef } from './buildings';
 
+export interface TraitDef {
+    id: string;
+    name: string;
+    description: string;
+    effects: {
+        maxSatietyMod?: number; // Additive
+        consumptionMod?: number; // Multiplier
+        workSpeedMod?: number; // Multiplier (Future use)
+        happinessMod?: number; // Additive base
+    };
+    color: string;
+}
+
 export interface WorkerData {
   id: string;
   name: string;
   assignedCellId: string | null;
   personality: string; 
   
-  // Bio Stats (New)
+  // Bio Stats
   gender: '男' | '女';
   age: number;
   height: number; // cm
   weight: number; // kg
   hairColor: string;
   traits: string[]; // Trait IDs
-  recruitCost: number; // New: Cost to hire this worker
+  recruitCost: number; 
   
   // Satiety System
   satiety: number;      // Current fullness (0-20 + mods)
   maxSatiety: number;   // Max capacity (Calculated based on traits)
   starvationDays: number; // Consecutive days at 0 satiety
   
+  // Health & Mood System (New)
+  health: number; // 0-100
+  maxHealth: number; // 100 default
+  mood: number; // 0-100
+  consecutiveWorkDays: number;
+  status: 'ACTIVE' | 'SICK' | 'HOSPITALIZED'; 
+
   // Preferences
   favoriteFood: ItemType; 
   

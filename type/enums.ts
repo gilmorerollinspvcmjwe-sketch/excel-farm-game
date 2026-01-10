@@ -12,7 +12,9 @@ export const CellType = {
   CAMP: 'CAMP',
   SAWMILL: 'SAWMILL',
   TAVERN: 'TAVERN',
-  FISHING_HUT: 'FISHING_HUT', // New
+  FISHING_HUT: 'FISHING_HUT', 
+  MUSEUM: 'MUSEUM', 
+  CLINIC: 'CLINIC', // New
 } as const;
 export type CellType = typeof CellType[keyof typeof CellType] | string;
 
@@ -22,6 +24,7 @@ export const BuildingCategory = {
   INFRA: 'INFRA',
   COMMERCIAL: 'COMMERCIAL',
   INDUSTRY: 'INDUSTRY',
+  CIVIC: 'CIVIC', 
 } as const;
 export type BuildingCategory = typeof BuildingCategory[keyof typeof BuildingCategory] | string;
 
@@ -42,6 +45,12 @@ export const ItemType = {
   CORN: 'CORN',
   CARROT: 'CARROT',
   
+  // --- Premium Crops (Tier 2) ---
+  WHEAT_PREM: 'WHEAT_PREM',
+  CORN_PREM: 'CORN_PREM',
+  CARROT_PREM: 'CARROT_PREM',
+  BERRY_PREM: 'BERRY_PREM',
+
   // --- Seeds ---
   WHEAT_SEED: 'WHEAT_SEED',
   CORN_SEED: 'CORN_SEED',
@@ -60,17 +69,27 @@ export const ItemType = {
   WOOL: 'WOOL',
   MILK: 'MILK',
   TRUFFLE: 'TRUFFLE',
+
+  // --- Premium Products (Tier 2) ---
+  EGG_PREM: 'EGG_PREM',
+  MILK_PREM: 'MILK_PREM',
+  WOOL_PREM: 'WOOL_PREM',
+  TRUFFLE_PREM: 'TRUFFLE_PREM',
   
   // --- Consumables ---
   FEED: 'FEED',
   FERTILIZER: 'FERTILIZER',
 
-  // --- Fishing (New) ---
+  // --- Medicines (New) ---
+  HERB_PREM: 'HERB_PREM',
+  POTION: 'POTION',
+
+  // --- Fishing ---
   GRASS_CARP: 'GRASS_CARP',
   BASS: 'BASS',
   CRAB: 'CRAB',
   
-  // --- Baits (New) ---
+  // --- Baits ---
   DOUGH_BAIT: 'DOUGH_BAIT',
   WORM_BAIT: 'WORM_BAIT',
   STINKY_BAIT: 'STINKY_BAIT'
@@ -85,7 +104,9 @@ export const ItemCategory = {
   CONSUMABLE: 'CONSUMABLE',
   MATERIAL: 'MATERIAL',
   FOOD: 'FOOD',
-  BAIT: 'BAIT' // New
+  BAIT: 'BAIT',
+  ARTIFACT: 'ARTIFACT',
+  MEDICINE: 'MEDICINE' // New
 } as const;
 export type ItemCategory = typeof ItemCategory[keyof typeof ItemCategory] | string;
 

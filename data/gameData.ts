@@ -140,6 +140,29 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     workerCapacity: 1,
     buildTime: 2,
     iconName: 'Anchor'
+  },
+  [CellType.CLINIC]: {
+    type: CellType.CLINIC,
+    name: "医疗站",
+    category: BuildingCategory.INFRA,
+    cost: { gold: 600, wood: 150 },
+    description: "治疗生病的员工。",
+    effectDescription: "收容病号，草药治疗效果提升 20%。",
+    workerCapacity: 1, // Holds 1 patient
+    buildTime: 3,
+    iconName: 'HeartPulse'
+  },
+  [CellType.MUSEUM]: {
+    type: CellType.MUSEUM,
+    name: "荣誉展厅",
+    category: BuildingCategory.CIVIC,
+    cost: { gold: 2000, wood: 500 },
+    description: "展示你收集到的稀世珍宝。",
+    effectDescription: "存放奇珍异宝，提供声望。",
+    requiredTech: "CULTURE_1",
+    workerCapacity: 1,
+    buildTime: 5,
+    iconName: 'Landmark'
   }
 };
 
@@ -165,6 +188,13 @@ export const TECHS: Record<string, TechNode> = {
     description: '解锁堆肥技术，利用废弃物。',
     cost: { gold: 300, wood: 50 },
     prerequisites: ['AGRICULTURE_1']
+  },
+  'CULTURE_1': {
+    id: 'CULTURE_1',
+    name: '农耕文化',
+    description: '人们开始追求精神层面的满足，懂得欣赏珍稀作物的价值。',
+    cost: { gold: 1000, wood: 200 },
+    prerequisites: ['LOGISTICS_1']
   }
 };
 
@@ -174,6 +204,14 @@ export const registerBuilding = (def: BuildingDef) => {
 
 export const registerTech = (def: TechNode) => {
     TECHS[def.id] = def;
+};
+
+export const overrideBuildings = (newBuildings: Record<string, BuildingDef>) => {
+    Object.assign(BUILDINGS, newBuildings);
+};
+
+export const overrideTechs = (newTechs: Record<string, TechNode>) => {
+    Object.assign(TECHS, newTechs);
 };
 
 // --- Terrain Registry ---

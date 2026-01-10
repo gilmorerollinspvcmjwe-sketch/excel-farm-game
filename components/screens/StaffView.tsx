@@ -4,13 +4,13 @@ import { WorkerData, ResourceState, ItemType, ItemCategory, GameState } from '..
 import { ITEMS } from '../../data/items';
 import { TRAITS } from '../../data/traits';
 import { BUILDINGS } from '../../data/gameData';
-import { User, Heart, Battery, BookOpen, Ban, CheckCircle, Utensils, Smile, Briefcase, Ruler, Weight, UserX, Edit3, ArrowRight, ToggleLeft, ToggleRight, HelpCircle } from 'lucide-react';
+import { User, Heart, Battery, BookOpen, Ban, CheckCircle, Utensils, Smile, Briefcase, Ruler, Weight, UserX, Edit3, ArrowRight, ToggleLeft, ToggleRight, HelpCircle, Thermometer, Frown, Plus } from 'lucide-react';
 import { DynamicIcon } from '../Icons';
 import { HUNGER_THRESHOLD } from '../../systems/workerSystem';
 
-export const StaffView: React.FC<any> = ({ workers, resources, grid, onToggleFoodPolicy, onClose, onRenameWorker, onFireWorker, onManualFeed }) => {
+export const StaffView: React.FC<any> = ({ workers, resources, grid, onToggleFoodPolicy, onClose, onRenameWorker, onFireWorker, onManualFeed, onPraiseWorker }) => {
   const [selectedWorkerId, setSelectedWorkerId] = useState<string | null>(workers.length > 0 ? workers[0].id : null);
-  const [actionMode, setActionMode] = useState<'POLICY' | 'FEED'>('POLICY'); // Toggle between Pantry Control and Feeding
+  const [actionMode, setActionMode] = useState<'POLICY' | 'FEED'>('POLICY'); 
 
   const selectedWorker = workers.find(w => w.id === selectedWorkerId);
 
@@ -28,11 +28,11 @@ export const StaffView: React.FC<any> = ({ workers, resources, grid, onToggleFoo
       return "未知岗位";
   };
 
-  // Helper for Satiety Color
-  const getSatietyColor = (val: number, max: number) => {
+  // Helper for Colors
+  const getBarColor = (val: number, max: number, isReverse: boolean = false) => {
       const pct = val / max;
-      if (pct >= 0.5) return "bg-green-500";
-      if (pct > 0.15) return "bg-yellow-500";
+      if (pct >= 0.7) return "bg-green-500";
+      if (pct > 0.3) return "bg-yellow-500";
       return "bg-red-500";
   };
 
@@ -62,10 +62,18 @@ export const StaffView: React.FC<any> = ({ workers, resources, grid, onToggleFoo
       }
   };
 
-  // Get all food items definition
+  const handlePraise = () => {
+      if (selectedWorker && onPraiseWorker) {
+          onPraiseWorker(selectedWorker.id);
+      }
+  }
+
+  // Get items
   const allFoods = Object.values(ITEMS).filter(i => 
     (i.category === ItemCategory.FOOD || i.category === ItemCategory.CROP || i.category === ItemCategory.PRODUCT) && (i.nutrition || 0) > 0
   );
+  
+  const allMedicines = Object.values(ITEMS).filter(i => i.category === ItemCategory.MEDICINE);
 
   return (
     <div className="flex flex-1 h-full bg-[#f3f2f1] overflow-hidden relative">
@@ -86,31 +94,34 @@ export const StaffView: React.FC<any> = ({ workers, resources, grid, onToggleFoo
                             `}
                         >
                             <div className="flex items-center gap-3">
-                                <div className="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center text-gray-500 overflow-hidden border border-gray-300">
-                                    {/* Simple Avatar based on gender */}
+                                <div className="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center text-gray-500 overflow-hidden border border-gray-300 relative">
                                     <User size={20} className={worker.gender === '男' ? "text-blue-400" : "text-pink-400"} />
+                                    {worker.status !== 'ACTIVE' && (
+                                        <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                                            <Thermometer size={14} className="text-white"/>
+                                        </div>
+                                    )}
                                 </div>
                                 <div>
-                                    <div className="font-bold text-sm text-gray-800">{worker.name}</div>
+                                    <div className="font-bold text-sm text-gray-800 flex items-center gap-2">
+                                        {worker.name}
+                                        {worker.health < 50 && <span className="w-2 h-2 bg-red-500 rounded-full animate-pulse"/>}
+                                    </div>
                                     <div className="text-[10px] text-gray-500 flex items-center gap-1">
                                         <Briefcase size={10} /> {getJobName(worker)}
                                     </div>
                                 </div>
                             </div>
-                            <div className="flex flex-col items-end gap-1">
-                                <div className="flex items-center gap-1" title={`饱食度: ${worker.satiety.toFixed(1)}/${worker.maxSatiety}`}>
-                                    {worker.satiety <= 3 ? <Utensils size={12} className="text-red-500 animate-pulse"/> : <Utensils size={12} className="text-gray-400"/>}
-                                    <div className="w-12 h-1.5 bg-gray-200 rounded-full overflow-hidden relative">
-                                        <div className={`h-full ${getSatietyColor(worker.satiety, worker.maxSatiety)}`} style={{width: `${(worker.satiety/worker.maxSatiety)*100}%`}}></div>
-                                    </div>
+                            <div className="flex flex-col items-end gap-1 w-16">
+                                <div className="w-full h-1 bg-gray-200 rounded-full overflow-hidden">
+                                    <div className={`h-full ${getBarColor(worker.health, worker.maxHealth || 100)}`} style={{width: `${(worker.health/(worker.maxHealth||100))*100}%`}}></div>
                                 </div>
-                                <div className="text-[10px] text-gray-400">{worker.personality}</div>
+                                <div className="w-full h-1 bg-gray-200 rounded-full overflow-hidden">
+                                    <div className={`h-full ${getBarColor(worker.mood || 50, 100)}`} style={{width: `${(worker.mood/100)*100}%`}}></div>
+                                </div>
                             </div>
                         </div>
                     ))}
-                    {workers.length === 0 && (
-                        <div className="p-8 text-center text-gray-400 italic">暂无员工，请在侧边栏招聘。</div>
-                    )}
                 </div>
             </div>
 
@@ -131,9 +142,16 @@ export const StaffView: React.FC<any> = ({ workers, resources, grid, onToggleFoo
                                 <div className="flex justify-between items-start">
                                     <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
                                         {selectedWorker.name}
-                                        <span className="text-xs px-2 py-0.5 bg-gray-100 text-gray-500 rounded font-normal border border-gray-200">{selectedWorker.id}</span>
+                                        <span className={`text-xs px-2 py-0.5 rounded font-bold border
+                                            ${selectedWorker.status === 'ACTIVE' ? 'bg-green-100 text-green-700 border-green-200' : 'bg-red-100 text-red-700 border-red-200'}
+                                        `}>
+                                            {selectedWorker.status === 'ACTIVE' ? '健康' : (selectedWorker.status === 'SICK' ? '生病' : '住院中')}
+                                        </span>
                                     </h2>
                                     <div className="flex gap-2">
+                                        <button onClick={handlePraise} className="flex items-center gap-1 px-2 py-1 bg-yellow-100 text-yellow-700 rounded text-xs hover:bg-yellow-200 font-bold" title="消耗5体力, +5心情">
+                                            <Smile size={14}/> 夸奖
+                                        </button>
                                         <button onClick={handleRename} className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors" title="改名">
                                             <Edit3 size={16} />
                                         </button>
@@ -162,27 +180,7 @@ export const StaffView: React.FC<any> = ({ workers, resources, grid, onToggleFoo
                                     <div className="mt-3 flex gap-2">
                                         {selectedWorker.traits.map(tid => {
                                             const t = TRAITS[tid];
-                                            if (!t) return null;
-                                            
-                                            // Construct Detailed Description based on Effects
-                                            const effectDetails = [];
-                                            if (t.effects.maxSatietyMod) effectDetails.push(`饱食上限 ${t.effects.maxSatietyMod > 0 ? '+' : ''}${t.effects.maxSatietyMod}`);
-                                            if (t.effects.consumptionMod) effectDetails.push(`消耗 x${t.effects.consumptionMod}`);
-                                            if (t.effects.workSpeedMod) effectDetails.push(`效率 x${t.effects.workSpeedMod}`);
-                                            
-                                            const detailStr = effectDetails.join(', ');
-
-                                            return (
-                                                <div key={tid} className={`text-[10px] px-2 py-0.5 rounded border ${t.color} flex flex-col group relative cursor-help`}>
-                                                    <span>{t.name}</span>
-                                                    {/* Tooltip */}
-                                                    <div className="absolute top-full left-0 mt-1 hidden group-hover:block bg-gray-800 text-white p-2 rounded z-50 whitespace-nowrap shadow-xl">
-                                                        <div className="font-bold">{t.name}</div>
-                                                        <div className="text-gray-300">{t.description}</div>
-                                                        <div className="text-blue-300 mt-1 text-[9px] font-mono">{detailStr}</div>
-                                                    </div>
-                                                </div>
-                                            );
+                                            return t ? <div key={tid} className={`text-[10px] px-2 py-0.5 rounded border ${t.color}`}>{t.name}</div> : null;
                                         })}
                                     </div>
                                 )}
@@ -191,38 +189,53 @@ export const StaffView: React.FC<any> = ({ workers, resources, grid, onToggleFoo
 
                         {/* Status & Stats Grid */}
                         <div className="grid grid-cols-2 gap-4 p-4 bg-gray-50 border-b border-gray-200">
-                             <div className="bg-white p-2 border border-gray-200 rounded shadow-sm">
-                                <div className="text-xs text-gray-500 mb-1 flex justify-between">
-                                    <span>饱食度 (Satiety)</span>
-                                    <span className={selectedWorker.satiety < 5 ? "text-red-500 font-bold" : "text-green-600"}>{selectedWorker.satiety.toFixed(1)} / {selectedWorker.maxSatiety}</span>
+                             
+                             {/* Col 1: Bio Bars */}
+                             <div className="bg-white p-2 border border-gray-200 rounded shadow-sm space-y-3">
+                                {/* Health */}
+                                <div>
+                                    <div className="text-xs text-gray-500 mb-1 flex justify-between">
+                                        <span className="flex items-center gap-1"><Heart size={10} className="text-red-500"/> 健康 (Health)</span>
+                                        <span>{selectedWorker.health.toFixed(0)} / {selectedWorker.maxHealth}</span>
+                                    </div>
+                                    <div className="relative w-full h-2 bg-gray-100 rounded-full overflow-hidden border border-gray-200">
+                                        <div className={`h-full ${getBarColor(selectedWorker.health, selectedWorker.maxHealth||100)}`} style={{width: `${(selectedWorker.health/(selectedWorker.maxHealth||100))*100}%`}}></div>
+                                    </div>
                                 </div>
-                                <div className="relative w-full h-3 bg-gray-100 rounded-full overflow-hidden border border-gray-200">
-                                    {/* Hunger Threshold Marker */}
-                                    <div 
-                                        className="absolute top-0 bottom-0 w-px bg-red-400 z-10" 
-                                        style={{left: `${(HUNGER_THRESHOLD / selectedWorker.maxSatiety) * 100}%`}} 
-                                        title="饥饿阈值 (会自动进食)" 
-                                    />
-                                    <div className={`h-full transition-all duration-500 ${getSatietyColor(selectedWorker.satiety, selectedWorker.maxSatiety)}`} style={{width: `${(selectedWorker.satiety/selectedWorker.maxSatiety)*100}%`}}></div>
+                                {/* Mood */}
+                                <div>
+                                    <div className="text-xs text-gray-500 mb-1 flex justify-between">
+                                        <span className="flex items-center gap-1"><Smile size={10} className="text-yellow-500"/> 心情 (Mood)</span>
+                                        <span>{selectedWorker.mood.toFixed(0)}%</span>
+                                    </div>
+                                    <div className="relative w-full h-2 bg-gray-100 rounded-full overflow-hidden border border-gray-200">
+                                        <div className={`h-full ${getBarColor(selectedWorker.mood, 100)}`} style={{width: `${selectedWorker.mood}%`}}></div>
+                                    </div>
                                 </div>
-                                <div className="flex justify-between mt-1 text-[9px] text-gray-400">
-                                    <span>0</span>
-                                    <span>{HUNGER_THRESHOLD} (饿)</span>
-                                    <span>{selectedWorker.maxSatiety}</span>
+                                {/* Satiety */}
+                                <div>
+                                    <div className="text-xs text-gray-500 mb-1 flex justify-between">
+                                        <span className="flex items-center gap-1"><Utensils size={10} className="text-orange-500"/> 饱食 (Satiety)</span>
+                                        <span>{selectedWorker.satiety.toFixed(1)} / {selectedWorker.maxSatiety}</span>
+                                    </div>
+                                    <div className="relative w-full h-2 bg-gray-100 rounded-full overflow-hidden border border-gray-200">
+                                        <div className="absolute top-0 bottom-0 w-px bg-red-400 z-10" style={{left: `${(HUNGER_THRESHOLD / selectedWorker.maxSatiety) * 100}%`}}/>
+                                        <div className={`h-full ${getBarColor(selectedWorker.satiety, selectedWorker.maxSatiety)}`} style={{width: `${(selectedWorker.satiety/selectedWorker.maxSatiety)*100}%`}}></div>
+                                    </div>
                                 </div>
-                                {selectedWorker.starvationDays > 0 && (
-                                    <div className="text-[10px] text-red-500 mt-1 flex items-center gap-1"><Ban size={10}/> 已挨饿 {selectedWorker.starvationDays} 天!</div>
-                                )}
                             </div>
-                            <div className="bg-white p-2 border border-gray-200 rounded shadow-sm flex items-center justify-between">
+
+                            {/* Col 2: Work Status */}
+                            <div className="bg-white p-2 border border-gray-200 rounded shadow-sm flex flex-col justify-between">
                                 <div>
                                     <div className="text-xs text-gray-500 mb-1">当前岗位</div>
                                     <div className="font-bold text-sm text-gray-700">{getJobName(selectedWorker)}</div>
                                 </div>
-                                <div className="text-right">
-                                    <div className="text-[10px] text-gray-400">工作效率</div>
-                                    <div className="font-mono text-xs text-blue-600">100%</div>
+                                <div className="text-xs text-gray-500 mt-2">
+                                    连续工作: <span className="font-mono text-gray-800">{selectedWorker.consecutiveWorkDays || 0} 天</span>
+                                    { (selectedWorker.consecutiveWorkDays || 0) > 7 && <span className="text-red-500 text-[10px] ml-1">(过劳 -20心情)</span> }
                                 </div>
+                                {selectedWorker.status === 'HOSPITALIZED' && <div className="text-red-500 font-bold text-xs mt-2 bg-red-50 p-1 rounded">需在医疗站治疗！</div>}
                             </div>
                         </div>
 
@@ -268,15 +281,37 @@ export const StaffView: React.FC<any> = ({ workers, resources, grid, onToggleFoo
                                 disabled={!selectedWorker}
                                 className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1 transition-all ${actionMode === 'FEED' ? 'bg-blue-600 shadow text-white' : 'text-gray-500 hover:text-gray-700 disabled:opacity-50'}`}
                             >
-                                <Utensils size={12}/> 投喂模式 (Feed)
+                                <Utensils size={12}/> 投喂/治疗 (Interact)
                             </button>
                         </div>
-                        {actionMode === 'FEED' && selectedWorker && <div className="text-xs text-blue-600 animate-pulse">点击食物进行投喂</div>}
+                        {actionMode === 'FEED' && selectedWorker && <div className="text-xs text-blue-600 animate-pulse">点击食物或药品使用</div>}
                         {actionMode === 'POLICY' && <div className="text-xs text-gray-500">点击食物切换是否允许食用</div>}
                     </div>
 
                     <div className={`flex-1 overflow-y-auto custom-scrollbar border rounded bg-white p-2 transition-colors ${actionMode === 'FEED' ? 'border-blue-300 ring-2 ring-blue-100' : 'border-gray-200'}`}>
                         <div className="grid grid-cols-4 lg:grid-cols-6 gap-2">
+                            {/* Medicine First if Feed Mode */}
+                            {actionMode === 'FEED' && allMedicines.map(med => {
+                                const count = resources.inventory[med.type] || 0;
+                                return (
+                                    <button 
+                                        key={med.type}
+                                        onClick={() => handleFoodClick(med.type)}
+                                        className={`flex items-center gap-2 p-2 rounded border text-left transition-all relative overflow-hidden group
+                                            ${count > 0 ? 'bg-red-50 border-red-200 hover:bg-red-100 hover:border-red-400 cursor-pointer' : 'bg-gray-50 border-gray-200 opacity-50 cursor-not-allowed'}
+                                        `}
+                                    >
+                                        <div className={`w-8 h-8 rounded flex items-center justify-center flex-shrink-0 bg-white border border-red-100`}>
+                                            <DynamicIcon name={med.iconName} size={16} className="text-red-500"/>
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                            <div className="text-xs font-bold truncate text-red-800">{med.name}</div>
+                                            <div className="text-[10px] text-gray-500">库存: {count}</div>
+                                        </div>
+                                    </button>
+                                );
+                            })}
+
                             {allFoods.map(food => {
                                 const isAllowed = resources.foodAllowList[food.type] !== false; // Default true
                                 const count = resources.inventory[food.type] || 0;
