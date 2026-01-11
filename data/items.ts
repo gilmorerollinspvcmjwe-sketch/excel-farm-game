@@ -61,11 +61,11 @@ export const ITEMS: Record<string, ItemDef> = {
   [ItemType.HERB]: {
       type: ItemType.HERB,
       name: "草药",
-      category: ItemCategory.MEDICINE, // Changed to MEDICINE
+      category: ItemCategory.MEDICINE, 
       description: "具有药用价值，恢复 15 点健康。",
       buyPrice: 25,
       sellPrice: 8,
-      nutrition: 15, // Using nutrition field as healing amount for medicines
+      nutrition: 15, 
       iconName: 'Flower2'
   },
   [ItemType.FIBER]: {
@@ -83,7 +83,105 @@ export const ITEMS: Record<string, ItemDef> = {
       category: ItemCategory.MATERIAL,
       description: "天然的有机物，气味难闻但可以堆肥。",
       buyPrice: 2,
-      sellPrice: 0 // No sell value, must process
+      sellPrice: 0 
+  },
+
+  // --- Desert Evolution ---
+  [ItemType.FIBER_PREM]: {
+      type: ItemType.FIBER_PREM,
+      name: "强韧纤维",
+      category: ItemCategory.MATERIAL,
+      description: "经过风沙淬炼的纤维，极其坚固。",
+      buyPrice: 999,
+      sellPrice: 20,
+      iconName: 'Scroll',
+      rarity: 'UNCOMMON',
+      tier: 2
+  },
+  [ItemType.FIBER_ELITE]: {
+      type: ItemType.FIBER_ELITE,
+      name: "金丝纤维",
+      category: ItemCategory.MATERIAL,
+      description: "闪耀着金色光芒的顶级材料，极其罕见。",
+      buyPrice: 9999,
+      sellPrice: 150,
+      iconName: 'Scroll',
+      rarity: 'RARE',
+      tier: 3
+  },
+  [ItemType.FIRE_PEPPER_PREM]: {
+      type: ItemType.FIRE_PEPPER_PREM,
+      name: "熔岩椒",
+      category: ItemCategory.CROP,
+      description: "像吞下了一口岩浆，充满能量。",
+      buyPrice: 999,
+      sellPrice: 350,
+      nutrition: 8,
+      iconName: 'Flame',
+      rarity: 'RARE',
+      tier: 2
+  },
+  [ItemType.FIRE_PEPPER_ELITE]: {
+      type: ItemType.FIRE_PEPPER_ELITE,
+      name: "凤凰椒",
+      category: ItemCategory.CROP,
+      description: "传说中能让人重获新生的神话辣椒。",
+      buyPrice: 9999,
+      sellPrice: 1200,
+      nutrition: 30,
+      iconName: 'Flame',
+      rarity: 'LEGENDARY',
+      tier: 3
+  },
+
+  // --- Snow Evolution ---
+  [ItemType.SNOW_LOTUS_PREM]: {
+      type: ItemType.SNOW_LOTUS_PREM,
+      name: "冰晶莲",
+      category: ItemCategory.MEDICINE,
+      description: "通体透明，仿佛由纯冰雕刻而成。恢复 50 健康。",
+      buyPrice: 999,
+      sellPrice: 600,
+      nutrition: 50,
+      iconName: 'Flower',
+      rarity: 'RARE',
+      tier: 2
+  },
+  [ItemType.SNOW_LOTUS_ELITE]: {
+      type: ItemType.SNOW_LOTUS_ELITE,
+      name: "永恒莲",
+      category: ItemCategory.MEDICINE,
+      description: "花瓣永远不会凋谢。恢复 100 健康。",
+      buyPrice: 9999,
+      sellPrice: 2500,
+      nutrition: 100,
+      iconName: 'Flower',
+      rarity: 'LEGENDARY',
+      tier: 3
+  },
+  [ItemType.FROZEN_FRUIT_PREM]: {
+      type: ItemType.FROZEN_FRUIT_PREM,
+      name: "绝对零度果",
+      category: ItemCategory.FOOD,
+      description: "吃下去连思维都会冻结片刻。",
+      buyPrice: 999,
+      sellPrice: 250,
+      nutrition: 15,
+      iconName: 'Snowflake',
+      rarity: 'RARE',
+      tier: 2
+  },
+  [ItemType.FROZEN_FRUIT_ELITE]: {
+      type: ItemType.FROZEN_FRUIT_ELITE,
+      name: "冻时果",
+      category: ItemCategory.FOOD,
+      description: "封印了时间的果实，口感无与伦比。",
+      buyPrice: 9999,
+      sellPrice: 1000,
+      nutrition: 50,
+      iconName: 'Snowflake',
+      rarity: 'LEGENDARY',
+      tier: 3
   },
 
   // --- Consumables ---
@@ -160,6 +258,42 @@ export const ITEMS: Record<string, ItemDef> = {
     sellPrice: 8,
     iconName: 'Sprout'
   },
+  [ItemType.YUCCA_SEED]: {
+    type: ItemType.YUCCA_SEED,
+    name: "丝兰种子",
+    category: ItemCategory.SEED,
+    description: "适合荒漠地形，耐旱。",
+    buyPrice: 30,
+    sellPrice: 12,
+    iconName: 'Sprout'
+  },
+  [ItemType.PEPPER_SEED]: {
+    type: ItemType.PEPPER_SEED,
+    name: "火焰椒种子",
+    category: ItemCategory.SEED,
+    description: "荒漠特产，辛辣。",
+    buyPrice: 40,
+    sellPrice: 15,
+    iconName: 'Flame'
+  },
+  [ItemType.LOTUS_SEED]: {
+    type: ItemType.LOTUS_SEED,
+    name: "雪莲种子",
+    category: ItemCategory.SEED,
+    description: "只能在雪地生长，珍贵药材。",
+    buyPrice: 100,
+    sellPrice: 40,
+    iconName: 'Snowflake'
+  },
+  [ItemType.FROZEN_SEED]: {
+    type: ItemType.FROZEN_SEED,
+    name: "冰冻果种子",
+    category: ItemCategory.SEED,
+    description: "耐寒植物，果实冰爽。",
+    buyPrice: 50,
+    sellPrice: 20,
+    iconName: 'Snowflake'
+  },
 
   // --- Crops ---
   [ItemType.WHEAT]: {
@@ -210,6 +344,72 @@ export const ITEMS: Record<string, ItemDef> = {
     harvestMin: 2,
     harvestMax: 3,
     iconName: 'Carrot'
+  },
+  [ItemType.YUCCA]: {
+    type: ItemType.YUCCA,
+    name: "丝兰",
+    category: ItemCategory.MATERIAL,
+    buyPrice: 999,
+    sellPrice: 40,
+    description: "坚韧的纤维来源。",
+    maxStages: 3,
+    daysToGrow: 4,
+    regrows: true,
+    regrowDays: 2,
+    harvestItem: ItemType.FIBER,
+    harvestMin: 2,
+    harvestMax: 5,
+    iconName: 'Sprout'
+  },
+  [ItemType.FIRE_PEPPER]: {
+    type: ItemType.FIRE_PEPPER,
+    name: "火焰椒",
+    category: ItemCategory.CROP,
+    buyPrice: 999,
+    sellPrice: 120,
+    nutrition: 2,
+    description: "极辣的调味品，也可以御寒。",
+    maxStages: 4,
+    daysToGrow: 6,
+    regrows: true,
+    regrowDays: 3,
+    harvestItem: ItemType.FIRE_PEPPER,
+    harvestMin: 2,
+    harvestMax: 4,
+    iconName: 'Flame'
+  },
+  [ItemType.SNOW_LOTUS]: {
+    type: ItemType.SNOW_LOTUS,
+    name: "雪莲",
+    category: ItemCategory.MEDICINE,
+    buyPrice: 999,
+    sellPrice: 200,
+    nutrition: 20,
+    description: "珍贵的药材，治疗效果极佳。",
+    maxStages: 5,
+    daysToGrow: 8,
+    regrows: false,
+    harvestItem: ItemType.SNOW_LOTUS,
+    harvestMin: 1,
+    harvestMax: 1,
+    iconName: 'Flower'
+  },
+  [ItemType.FROZEN_FRUIT]: {
+    type: ItemType.FROZEN_FRUIT,
+    name: "冰冻果",
+    category: ItemCategory.FOOD,
+    buyPrice: 999,
+    sellPrice: 80,
+    nutrition: 6,
+    description: "自带冰镇效果的水果。",
+    maxStages: 3,
+    daysToGrow: 5,
+    regrows: true,
+    regrowDays: 3,
+    harvestItem: ItemType.FROZEN_FRUIT,
+    harvestMin: 2,
+    harvestMax: 4,
+    iconName: 'Snowflake'
   },
 
   // --- Animals ---
@@ -395,7 +595,7 @@ export const ITEMS: Record<string, ItemDef> = {
     buyPrice: 999,
     sellPrice: 120,
     nutrition: 5,
-    iconName: 'Bug' // Fallback icon
+    iconName: 'Bug'
   }
 };
 

@@ -14,7 +14,7 @@ export const CellType = {
   TAVERN: 'TAVERN',
   FISHING_HUT: 'FISHING_HUT', 
   MUSEUM: 'MUSEUM', 
-  CLINIC: 'CLINIC', // New
+  CLINIC: 'CLINIC', 
 } as const;
 export type CellType = typeof CellType[keyof typeof CellType] | string;
 
@@ -45,16 +45,40 @@ export const ItemType = {
   CORN: 'CORN',
   CARROT: 'CARROT',
   
+  // --- New Biome Crops ---
+  YUCCA: 'YUCCA',           // Desert Material/Food
+  FIRE_PEPPER: 'FIRE_PEPPER', // Desert Crop
+  SNOW_LOTUS: 'SNOW_LOTUS',   // Snow Medicine
+  FROZEN_FRUIT: 'FROZEN_FRUIT', // Snow Food
+  
   // --- Premium Crops (Tier 2) ---
   WHEAT_PREM: 'WHEAT_PREM',
   CORN_PREM: 'CORN_PREM',
   CARROT_PREM: 'CARROT_PREM',
   BERRY_PREM: 'BERRY_PREM',
 
+  // --- Desert Evolution (Tier 2 & 3) ---
+  FIBER_PREM: 'FIBER_PREM',
+  FIBER_ELITE: 'FIBER_ELITE',
+  FIRE_PEPPER_PREM: 'FIRE_PEPPER_PREM',
+  FIRE_PEPPER_ELITE: 'FIRE_PEPPER_ELITE',
+
+  // --- Snow Evolution (Tier 2 & 3) ---
+  SNOW_LOTUS_PREM: 'SNOW_LOTUS_PREM',
+  SNOW_LOTUS_ELITE: 'SNOW_LOTUS_ELITE',
+  FROZEN_FRUIT_PREM: 'FROZEN_FRUIT_PREM',
+  FROZEN_FRUIT_ELITE: 'FROZEN_FRUIT_ELITE',
+
   // --- Seeds ---
   WHEAT_SEED: 'WHEAT_SEED',
   CORN_SEED: 'CORN_SEED',
   CARROT_SEED: 'CARROT_SEED',
+  
+  // --- New Seeds ---
+  YUCCA_SEED: 'YUCCA_SEED',
+  PEPPER_SEED: 'PEPPER_SEED',
+  LOTUS_SEED: 'LOTUS_SEED',
+  FROZEN_SEED: 'FROZEN_SEED', // Maybe magical
 
   // --- Animals ---
   CHICKEN: 'CHICKEN',
@@ -80,7 +104,7 @@ export const ItemType = {
   FEED: 'FEED',
   FERTILIZER: 'FERTILIZER',
 
-  // --- Medicines (New) ---
+  // --- Medicines ---
   HERB_PREM: 'HERB_PREM',
   POTION: 'POTION',
 
@@ -106,7 +130,7 @@ export const ItemCategory = {
   FOOD: 'FOOD',
   BAIT: 'BAIT',
   ARTIFACT: 'ARTIFACT',
-  MEDICINE: 'MEDICINE' // New
+  MEDICINE: 'MEDICINE' 
 } as const;
 export type ItemCategory = typeof ItemCategory[keyof typeof ItemCategory] | string;
 
@@ -132,13 +156,24 @@ export enum SoilState {
 export enum TerrainType {
   PLAINS = 'PLAINS',
   MOUNTAIN = 'MOUNTAIN',
-  WATER = 'WATER'
+  WATER = 'WATER',
+  DESERT = 'DESERT',
+  SNOW = 'SNOW'
 }
 
 export enum BiomeType {
   GRASSLAND = 'GRASSLAND',
   FOREST = 'FOREST',
-  DESERT = 'DESERT'
+  DESERT = 'DESERT',
+  SNOW = 'SNOW'
+}
+
+export enum HazardType {
+    NONE = 'NONE',
+    THORNS = 'THORNS',      // Forests/Plains: Blocks movement, grows
+    BOULDER = 'BOULDER',    // Mountain: Blocks building, gives stone
+    QUICKSAND = 'QUICKSAND',// Desert: Slows/Traps
+    FROST = 'FROST'         // Snow: Blocks crops
 }
 
 export enum VisibilityState {

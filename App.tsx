@@ -46,7 +46,10 @@ export default function App() {
     handleRenameWorker, 
     handleFireWorker, 
     handleManualFeed,
-    handleHireWorker
+    handleHireWorker,
+    handlePraiseWorker,
+    handleSetHotbarSlot,
+    handleJumpToCell
   } = useGameState();
 
   const [activeView, setActiveView] = useState<'MAP' | 'STAFF'>('MAP');
@@ -62,13 +65,11 @@ export default function App() {
           } else {
               setLoadingMsg(`离线模式 (${res.message}) - 使用本地数据`);
           }
-          // Artificial delay to show status
           setTimeout(() => setConfigLoaded(true), 800);
       };
       init();
   }, []);
 
-  // Pre-Loading Screen (Before Main Menu)
   if (!configLoaded) {
       return (
           <div className="flex h-screen w-screen items-center justify-center bg-gray-900 text-white flex-col gap-4">
@@ -78,13 +79,12 @@ export default function App() {
       );
   }
 
-  // Screen Routing
   if (state.gamePhase === GamePhase.LOADING) {
     return <LoadingScreen />;
   }
 
   if (state.gamePhase === GamePhase.MAIN_MENU) {
-    return <MainMenu onNewGame={() => setGamePhase(GamePhase.GAME_SETUP)} version="v0.8.0 (Cloud Config)" />;
+    return <MainMenu onNewGame={() => setGamePhase(GamePhase.GAME_SETUP)} version="v1.0.0 (Dashboard Update)" />;
   }
 
   if (state.gamePhase === GamePhase.GAME_SETUP) {
@@ -97,7 +97,6 @@ export default function App() {
     );
   }
 
-  // Main Game Layout
   return (
     <div className="flex flex-col h-screen w-screen bg-white overflow-hidden text-gray-800 select-none font-sans">
       <TopBar 
@@ -129,10 +128,8 @@ export default function App() {
 
       <div className="flex flex-1 overflow-hidden relative bg-[#f3f2f1]">
         
-        {/* VIEW ROUTER */}
         {activeView === 'MAP' ? (
             <>
-                {/* Main Game Area */}
                 <GridMap
                   grid={state.grid}
                   selectedCell={state.selectedCells.length > 0 ? state.selectedCells[state.selectedCells.length - 1] : null}
@@ -146,12 +143,14 @@ export default function App() {
                   activeEffects={state.activeEffects}
                 />
                 
-                {/* Chat Box (Status Bar) */}
                 {state.gamePhase === GamePhase.PLAYING && (
-                    <ChatBox logs={state.logs} />
+                    <ChatBox 
+                      logs={state.logs} 
+                      onJumpToCell={handleJumpToCell}
+                      onJumpToWorker={(id) => setActiveView('STAFF')}
+                    />
                 )}
 
-                {/* Right Sidebar Inspector */}
                 <Sidebar
                   selectedCell={state.selectedCells.length > 0 ? state.selectedCells[state.selectedCells.length - 1] : null} 
                   selectedCells={state.selectedCells}
@@ -160,10 +159,10 @@ export default function App() {
                   gamePhase={state.gamePhase}
                   resources={state.resources}
                   workers={state.workers}
-                  candidates={state.candidates} // Pass candidates
+                  candidates={state.candidates}
                   onAssignWorker={handleAssignWorker}
                   onRecruitWorker={handleRecruitWorker}
-                  onHireWorker={handleHireWorker} // Pass hire handler
+                  onHireWorker={handleHireWorker}
                   onBuyItem={handleBuyItem}
                   onSellItem={handleSellItem}
                   onExplore={handleExplore}
@@ -174,10 +173,9 @@ export default function App() {
                   onBuyLand={handleBuyLand}
                   onSetPreferredSeed={handleSetPreferredSeed}
                   playerId={state.playerId}
-                  environment={state.environment} // New Prop
+                  environment={state.environment}
                 />
                 
-                {/* Bottom Toolbar */}
                 {state.gamePhase === GamePhase.PLAYING && state.hasBase && (
                     <Toolbar 
                       selectedTool={state.selectedTool}
@@ -185,6 +183,9 @@ export default function App() {
                       onSelectTool={selectTool}
                       onSelectSeed={selectSeed}
                       onNextDay={handleNextDay}
+                      hotbar={state.hotbar}
+                      onSetHotbarSlot={handleSetHotbarSlot}
+                      inventory={state.resources.inventory}
                     />
                 )}
             </>
@@ -198,6 +199,7 @@ export default function App() {
                 onRenameWorker={handleRenameWorker}
                 onFireWorker={handleFireWorker}
                 onManualFeed={handleManualFeed}
+                onPraiseWorker={handlePraiseWorker}
             />
         )}
       </div>

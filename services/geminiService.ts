@@ -1,18 +1,17 @@
 
+// @google/genai Coding Guidelines followed:
+// - Use named parameter for apiKey.
+// - Use model name directly.
+// - Use .text property for response.
+
 import { GoogleGenAI } from "@google/genai";
 import { ItemType, CellType, TerrainType, BiomeType, DiscoveryType, AIModPack } from '../types';
 
-let ai: GoogleGenAI | null = null;
-
-if (process.env.API_KEY) {
-  ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-} else {
-  console.warn("API_KEY not found in environment variables.");
-}
+// Initialize the Google GenAI client once using the environment variable.
+const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
 
 const MODEL_NAME = 'gemini-3-flash-preview';
 
-// ... existing helper functions (getItemNameCN, getTerrainNameCN) ...
 const getItemNameCN = (item: string) => {
     const map: Record<string, string> = {
         'WHEAT': '小麦', 'CORN': '玉米', 'CARROT': '胡萝卜', 'CHICKEN': '鸡', 'COW': '牛',
@@ -32,7 +31,6 @@ const getTerrainNameCN = (t: string) => {
 
 export const generateHarvestDescription = async (item: string, amount: number): Promise<string> => {
   const itemCN = getItemNameCN(item);
-  if (!ai) return `收获了 ${amount} ${itemCN}。`;
 
   try {
     const prompt = `
@@ -58,8 +56,6 @@ export const generateHarvestDescription = async (item: string, amount: number): 
 };
 
 export const generateRandomEvent = async (): Promise<{ title: string; effect: string }> => {
-  if (!ai) return { title: "市场波动", effect: "没什么特别的事情发生。" };
-
   try {
     const prompt = `
       为模拟经营游戏创建一个微小的随机事件。
@@ -89,7 +85,6 @@ export const generateRandomEvent = async (): Promise<{ title: string; effect: st
 
 export const generateBuildDescription = async (structure: string): Promise<string> => {
     const structCN = getItemNameCN(structure);
-    if (!ai) return `建造了新的${structCN}。`;
     
     try {
         const prompt = `
@@ -107,7 +102,6 @@ export const generateBuildDescription = async (structure: string): Promise<strin
 }
 
 export const generateLandmarkDescription = async (terrain: TerrainType, biome: BiomeType): Promise<string> => {
-    if (!ai) return "一个未知的地方。";
     const tName = getTerrainNameCN(terrain);
     const bName = getTerrainNameCN(biome);
 
@@ -130,8 +124,6 @@ export const generateLandmarkDescription = async (terrain: TerrainType, biome: B
 }
 
 export const generateDiscoveryLore = async (type: DiscoveryType, biome: BiomeType): Promise<{ name: string; desc: string }> => {
-    if (!ai) return { name: "未知遗迹", desc: "这里似乎有些古老的东西。" };
-    
     const typeMap: Record<string, string> = {
         'RUIN': '古代办公室废墟/打卡机遗迹',
         'WONDER': '自然奇观/数据流瀑布',
@@ -163,10 +155,7 @@ export const generateDiscoveryLore = async (type: DiscoveryType, biome: BiomeTyp
     }
 }
 
-// --- NEW: Mod Pack Generator ---
 export const generateModPack = async (userPrompt: string): Promise<AIModPack | null> => {
-    if (!ai) return null;
-
     try {
         const prompt = `
             You are a Game Designer for a resource management game.
@@ -232,10 +221,7 @@ export const generateModPack = async (userPrompt: string): Promise<AIModPack | n
     }
 };
 
-// --- NEW: Worker Banter ---
 export const generateWorkerDialogue = async (name: string, personality: string = "普通", context: string = ""): Promise<string> => {
-    if (!ai) return "今天天气不错。";
-
     try {
         const prompt = `
             你是一个RPG游戏中的NPC工人。

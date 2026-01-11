@@ -30,6 +30,7 @@ export interface WorkerData {
   hairColor: string;
   traits: string[]; // Trait IDs
   recruitCost: number; 
+  avatarRef: number; // New: Reference ID for avatar image (1-50)
   
   // Satiety System
   satiety: number;      // Current fullness (0-20 + mods)
@@ -64,6 +65,10 @@ export interface LogEntry {
   timestamp: string;
   message: string;
   type: 'system' | 'ai' | 'event';
+  severity?: 'normal' | 'warning' | 'critical' | 'success'; // 严重程度：决定看板显示和颜色
+  cellId?: string; // 关联的地块，用于点击跳转
+  workerId?: string; // 关联的员工
+  isSticky?: boolean; // 是否置顶
 }
 
 export interface TechNode {

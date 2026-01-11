@@ -1,5 +1,5 @@
 
-import { CellData, CellType, TerrainType, BiomeType, VisibilityState, MapConfig, DiscoveryType, SoilState } from '../types';
+import { CellData, CellType, TerrainType, BiomeType, VisibilityState, MapConfig, DiscoveryType, SoilState, HazardType } from '../types';
 
 // Deterministic pseudo-random number generator
 class SeededRandom {
@@ -26,7 +26,6 @@ const valueNoise = (x: number, y: number, seed: number): number => {
     const xf = x - xi;
     const yf = y - yi;
 
-    // Hash function
     const getHash = (lx: number, ly: number) => {
         const n = lx * 57 + ly * 131 + seed * 17;
         return Math.abs((Math.sin(n) * 43758.5453) % 1); 
@@ -108,40 +107,79 @@ interface GeneratorOutput {
 }
 
 export const generateWorld = (config: MapConfig): GeneratorOutput => {
-  const { width, height, terrainRatios, resourceRichness, mysteryFrequency, seed } = config;
+  const { width, height, terrainRatios, resourceRichness, mysteryFrequency, hazardDensity = 5, seed } = config;
   const grid: CellData[][] = [];
   const colLabels = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"; 
   
-  // Use config.seed primarily
   let seedVal = 0;
   const seedStr = seed || "default_seed";
   for (let i = 0; i < seedStr.length; i++) seedVal += seedStr.charCodeAt(i);
   
   const elevationSeed = seedVal + 101;
-  const moistureSeed = seedVal + 202;
+  const tempSeed = seedVal + 202; // Used for Desert/Snow logic
   const resourceSeed = seedVal + 303;
+  const hazardSeed = seedVal + 404;
   const rng = new SeededRandom(seedVal + 999);
 
-  // --- Dynamic Percentile Logic ---
-  const tempMap: {x: number, y: number, val: number}[] = [];
+  // --- Dynamic Percentile Logic for 5 Terrains ---
+  // Strategy:
+  // 1. Sort by Elevation. Lowest = Water. Highest = Mountain.
+  // 2. Remaining Middle = Land.
+  // 3. Sort Land by Temperature. Lowest = Snow. Highest = Desert. Middle = Plains.
+
+  const tempMap: {x: number, y: number, elev: number, temp: number}[] = [];
   const scale = 0.08; 
 
   for(let r=0; r<height; r++){
       for(let c=0; c<width; c++){
-          const val = fractalNoise(c * scale, r * scale, elevationSeed, 3, 0.4);
-          tempMap.push({x: c, y: r, val});
+          const elev = fractalNoise(c * scale, r * scale, elevationSeed, 3, 0.4);
+          const temp = fractalNoise(c * scale, r * scale, tempSeed, 3, 0.4);
+          tempMap.push({x: c, y: r, elev, temp});
       }
   }
 
-  tempMap.sort((a, b) => a.val - b.val);
+  // Normalize ratios to ensure they sum to ~100 (basic safety)
+  const totalWeight = terrainRatios.water + terrainRatios.plains + terrainRatios.mountain + (terrainRatios.desert || 0) + (terrainRatios.snow || 0);
+  const ratio = 100 / (totalWeight || 100);
+  
+  const countWater = Math.floor(width * height * (terrainRatios.water * ratio / 100));
+  const countMountain = Math.floor(width * height * (terrainRatios.mountain * ratio / 100));
+  const countSnow = Math.floor(width * height * ((terrainRatios.snow || 0) * ratio / 100));
+  const countDesert = Math.floor(width * height * ((terrainRatios.desert || 0) * ratio / 100));
+  // Plains is remainder
 
-  const totalCells = width * height;
-  const waterCount = Math.floor(totalCells * (terrainRatios.water / 100));
-  const plainsCount = Math.floor(totalCells * (terrainRatios.plains / 100));
+  // 1. Elevation Sort
+  tempMap.sort((a, b) => a.elev - b.elev);
+  
+  // Assign Water (Lowest Elev)
+  const waterCells = new Set<string>();
+  for(let i=0; i<countWater; i++) {
+      waterCells.add(`${tempMap[i].x},${tempMap[i].y}`);
+  }
 
-  const waterThreshold = tempMap[Math.min(waterCount, totalCells - 1)].val;
-  const plainsThreshold = tempMap[Math.min(waterCount + plainsCount, totalCells - 1)].val;
+  // Assign Mountain (Highest Elev)
+  const mountainCells = new Set<string>();
+  for(let i=tempMap.length - 1; i >= tempMap.length - countMountain; i--) {
+      mountainCells.add(`${tempMap[i].x},${tempMap[i].y}`);
+  }
 
+  // Remaining are "Land Candidates" (Plains/Snow/Desert)
+  const landCandidates = tempMap.filter(t => !waterCells.has(`${t.x},${t.y}`) && !mountainCells.has(`${t.x},${t.y}`));
+
+  // 2. Temp Sort for Land
+  landCandidates.sort((a, b) => a.temp - b.temp); // Low temp to High temp
+
+  const snowCells = new Set<string>();
+  for(let i=0; i<countSnow; i++) {
+      snowCells.add(`${landCandidates[i].x},${landCandidates[i].y}`);
+  }
+
+  const desertCells = new Set<string>();
+  for(let i=landCandidates.length - 1; i >= landCandidates.length - countDesert; i--) {
+      desertCells.add(`${landCandidates[i].x},${landCandidates[i].y}`);
+  }
+
+  // Initialize Grid
   for (let r = 0; r < height; r++) {
     const row: CellData[] = [];
     for (let c = 0; c < width; c++) {
@@ -150,33 +188,50 @@ export const generateWorld = (config: MapConfig): GeneratorOutput => {
     grid.push(row);
   }
 
-  // --- Main Generation Loop ---
   const resourceMult = 0.5 + ((resourceRichness - 1) / 9) * 1.5;
   const mysteryChance = ((mysteryFrequency - 1) / 9) * 0.10;
+  const hazardChance = (hazardDensity / 20); // 0.05 to 0.5 max
 
   for (let r = 0; r < height; r++) {
     for (let c = 0; c < width; c++) {
+      const key = `${c},${r}`;
       
-      const elevation = fractalNoise(c * scale, r * scale, elevationSeed, 3, 0.4); 
-
-      let terrain = TerrainType.MOUNTAIN;
-      if (elevation <= waterThreshold) terrain = TerrainType.WATER;
-      else if (elevation <= plainsThreshold) terrain = TerrainType.PLAINS;
-
-      const moisture = fractalNoise(c * scale, r * scale, moistureSeed, 3, 0.5);
+      let terrain = TerrainType.PLAINS;
       let biome = BiomeType.GRASSLAND;
-      if (moisture < 0.30) biome = BiomeType.DESERT;
-      else if (moisture > 0.60) biome = BiomeType.FOREST;
-      if (terrain === TerrainType.WATER) biome = BiomeType.GRASSLAND; 
-
-      // Fertility
       let fertility = 1.0;
-      if (biome === BiomeType.DESERT) fertility = 0.6;
-      if (biome === BiomeType.FOREST) fertility = 1.3;
-      if (biome === BiomeType.GRASSLAND) fertility = 1.0;
-      if (terrain === TerrainType.MOUNTAIN || terrain === TerrainType.WATER) fertility = 0;
 
-      // Resource Layer
+      if (waterCells.has(key)) {
+          terrain = TerrainType.WATER;
+          biome = BiomeType.GRASSLAND; // Water typically in grassland visually
+          fertility = 0;
+      } else if (mountainCells.has(key)) {
+          terrain = TerrainType.MOUNTAIN;
+          biome = BiomeType.GRASSLAND; // Alpine?
+          fertility = 0;
+      } else if (snowCells.has(key)) {
+          terrain = TerrainType.SNOW;
+          biome = BiomeType.SNOW;
+          fertility = 0.7; // Harder
+      } else if (desertCells.has(key)) {
+          terrain = TerrainType.DESERT;
+          biome = BiomeType.DESERT;
+          fertility = 0.5; // Very Hard
+      } else {
+          // Plains
+          terrain = TerrainType.PLAINS;
+          // Determine biome (Forest vs Grassland) based on remaining temp/random
+          // Simple noise check again for Forest
+          const forestNoise = valueNoise(c * 0.2, r * 0.2, tempSeed + 50);
+          if (forestNoise > 0.6) {
+              biome = BiomeType.FOREST;
+              fertility = 1.2;
+          } else {
+              biome = BiomeType.GRASSLAND;
+              fertility = 1.0;
+          }
+      }
+
+      // Resource Generation
       const resNoise = fractalNoise(c * 0.15, r * 0.15, resourceSeed, 2, 0.5);
       let rawResourceVal = (resNoise * 0.8 + rng.next() * 0.2); 
       let resourceValue = Math.floor(rawResourceVal * 100 * resourceMult); 
@@ -184,20 +239,14 @@ export const generateWorld = (config: MapConfig): GeneratorOutput => {
 
       if (terrain === TerrainType.WATER) resourceValue = Math.floor(resourceValue * 0.5); 
       
-      // Calculate Initial Resource Amount based on Type/Richness
       let resourceAmount = 0;
-      if (terrain === TerrainType.MOUNTAIN) {
-          // Mountains have high stone capacity
-          resourceAmount = Math.floor(resourceValue * 2.5) + 50; 
-      } else if (biome === BiomeType.FOREST && terrain !== TerrainType.WATER) {
-          // Forests have high wood capacity
-          resourceAmount = Math.floor(resourceValue * 3.0) + 20;
-      } else if (terrain === TerrainType.PLAINS) {
-          // Plains have scattered resources
-          resourceAmount = Math.floor(resourceValue * 0.5) + 10;
-      }
+      if (terrain === TerrainType.MOUNTAIN) resourceAmount = Math.floor(resourceValue * 2.5) + 50; 
+      else if (biome === BiomeType.FOREST && terrain !== TerrainType.WATER) resourceAmount = Math.floor(resourceValue * 3.0) + 20;
+      else if (terrain === TerrainType.PLAINS) resourceAmount = Math.floor(resourceValue * 0.5) + 10;
+      else if (terrain === TerrainType.DESERT) resourceAmount = Math.floor(resourceValue * 0.3); // Scarce
+      else if (terrain === TerrainType.SNOW) resourceAmount = Math.floor(resourceValue * 0.4);
 
-      // Mystery / Discovery
+      // Discovery
       let discoveryType = DiscoveryType.NONE;
       if (terrain !== TerrainType.WATER && rng.next() < mysteryChance) {
           const typeRoll = rng.next();
@@ -205,6 +254,30 @@ export const generateWorld = (config: MapConfig): GeneratorOutput => {
           else if (typeRoll < 0.7) discoveryType = DiscoveryType.RUIN;
           else if (typeRoll < 0.9) discoveryType = DiscoveryType.ANOMALY;
           else discoveryType = DiscoveryType.WONDER;
+      }
+
+      // Hazard Generation
+      let hazardType = HazardType.NONE;
+      let hazardDurability = 0;
+      
+      if (terrain !== TerrainType.WATER && discoveryType === DiscoveryType.NONE) {
+          const hNoise = valueNoise(c * 0.4, r * 0.4, hazardSeed);
+          // If noise + density > threshold
+          if (hNoise < hazardChance) {
+              if (terrain === TerrainType.MOUNTAIN) {
+                  hazardType = HazardType.BOULDER;
+                  hazardDurability = 50;
+              } else if (terrain === TerrainType.DESERT) {
+                  hazardType = HazardType.QUICKSAND;
+                  hazardDurability = 30;
+              } else if (terrain === TerrainType.SNOW) {
+                  hazardType = HazardType.FROST;
+                  hazardDurability = 40;
+              } else if (biome === BiomeType.FOREST) {
+                  hazardType = HazardType.THORNS;
+                  hazardDurability = 20;
+              }
+          }
       }
 
       let label = "";
@@ -224,9 +297,11 @@ export const generateWorld = (config: MapConfig): GeneratorOutput => {
         readyToHarvest: false,
         terrain,
         biome,
+        hazardType,
+        hazardDurability,
         fertility: parseFloat(fertility.toFixed(2)),
         resourceValue,
-        resourceAmount, // Initial capacity
+        resourceAmount, 
         visibility: VisibilityState.HIDDEN, 
         discoveryType,
         isDiscoveryRevealed: false,
@@ -236,6 +311,7 @@ export const generateWorld = (config: MapConfig): GeneratorOutput => {
   }
 
   // --- Start Location Algorithm ---
+  // Find best Plains spot
   let bestScore = -Infinity;
   let bestX = Math.floor(width / 2);
   let bestY = Math.floor(height / 2);
@@ -244,23 +320,21 @@ export const generateWorld = (config: MapConfig): GeneratorOutput => {
       for (let c = 1; c < width - 1; c++) {
           const center = grid[r][c];
           if (center.terrain !== TerrainType.PLAINS) continue;
+          if (center.hazardType !== HazardType.NONE) continue; // Don't start on hazard
 
           let totalFertility = 0;
-          let totalResource = 0;
           let blockedNeighbors = 0;
 
           for (let nr = r - 1; nr <= r + 1; nr++) {
               for (let nc = c - 1; nc <= c + 1; nc++) {
                   const neighbor = grid[nr][nc];
                   totalFertility += neighbor.fertility;
-                  totalResource += neighbor.resourceValue;
-                  if (neighbor.terrain === TerrainType.MOUNTAIN || neighbor.terrain === TerrainType.WATER) {
+                  if (neighbor.terrain !== TerrainType.PLAINS || neighbor.hazardType !== HazardType.NONE) {
                       blockedNeighbors++;
                   }
               }
           }
-          const reachableTiles = calculateConnectivity(grid, c, r, 5);
-          const score = (totalFertility * 100) + (totalResource * 1) + (reachableTiles * 30) - (blockedNeighbors * 100);
+          const score = (totalFertility * 100) - (blockedNeighbors * 50);
 
           if (score > bestScore) {
               bestScore = score;
@@ -269,30 +343,19 @@ export const generateWorld = (config: MapConfig): GeneratorOutput => {
           }
       }
   }
-
-  if (bestScore === -Infinity) {
-      let foundFallback = false;
-      for (let r = 1; r < height - 1; r++) {
-          for (let c = 1; c < width - 1; c++) {
-              if (grid[r][c].terrain === TerrainType.PLAINS) {
-                  bestX = c;
-                  bestY = r;
-                  foundFallback = true;
-                  break;
-              }
+  
+  // Force clearing safe zone
+  const safeRadius = 1;
+  for(let dy = -safeRadius; dy <= safeRadius; dy++){
+      for(let dx = -safeRadius; dx <= safeRadius; dx++){
+          const ny = bestY + dy;
+          const nx = bestX + dx;
+          if (grid[ny] && grid[ny][nx]) {
+              grid[ny][nx].terrain = TerrainType.PLAINS;
+              grid[ny][nx].biome = BiomeType.GRASSLAND;
+              grid[ny][nx].hazardType = HazardType.NONE; // Clear hazards
           }
-          if (foundFallback) break;
       }
-  }
-
-  if (grid[bestY][bestX].terrain !== TerrainType.PLAINS) {
-      grid[bestY][bestX].terrain = TerrainType.PLAINS;
-      grid[bestY][bestX].biome = BiomeType.GRASSLAND;
-      grid[bestY][bestX].fertility = 1.0;
-      if (grid[bestY][bestX+1]) grid[bestY][bestX+1].terrain = TerrainType.PLAINS;
-      if (grid[bestY][bestX-1]) grid[bestY][bestX-1].terrain = TerrainType.PLAINS;
-      if (grid[bestY+1] && grid[bestY+1][bestX]) grid[bestY+1][bestX].terrain = TerrainType.PLAINS;
-      if (grid[bestY-1] && grid[bestY-1][bestX]) grid[bestY-1][bestX].terrain = TerrainType.PLAINS;
   }
 
   return { grid, suggestedStart: { x: bestX, y: bestY } };

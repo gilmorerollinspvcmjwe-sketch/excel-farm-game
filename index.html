@@ -35,7 +35,60 @@
         font-family: 'Press Start 2P', cursive;
       }
 
-      /* Animations for Bubbles */
+      /* --- MICRO ANIMATIONS --- */
+      
+      /* 1. Plants Swaying (Wind Effect) */
+      @keyframes sway {
+        0% { transform: rotate(0deg); }
+        25% { transform: rotate(3deg); }
+        75% { transform: rotate(-3deg); }
+        100% { transform: rotate(0deg); }
+      }
+      .animate-sway {
+        animation: sway 4s ease-in-out infinite;
+        transform-origin: bottom center;
+      }
+
+      /* 2. Ready to Harvest (Attention Grabber) */
+      @keyframes breathe-glow {
+        0% { transform: scale(1); filter: brightness(1); }
+        50% { transform: scale(1.1); filter: brightness(1.1); }
+        100% { transform: scale(1); filter: brightness(1); }
+      }
+      .animate-breathe {
+        animation: breathe-glow 2s ease-in-out infinite;
+      }
+
+      /* 3. Worker Action (Busy) */
+      @keyframes work-bounce {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-3px); }
+      }
+      .animate-work {
+        animation: work-bounce 1s ease-in-out infinite;
+      }
+
+      /* 4. Water Floating */
+      @keyframes float-gentle {
+        0%, 100% { transform: translate(0, 0); }
+        50% { transform: translate(1px, 1px); }
+      }
+      .animate-float {
+        animation: float-gentle 5s ease-in-out infinite;
+      }
+
+      /* 5. Construction Hammering */
+      @keyframes hammer-swing {
+        0% { transform: rotate(0deg); }
+        50% { transform: rotate(-20deg); }
+        100% { transform: rotate(0deg); }
+      }
+      .animate-hammer {
+        animation: hammer-swing 1s ease-in-out infinite;
+        transform-origin: bottom left;
+      }
+
+      /* Animations for Bubbles (Existing) */
       @keyframes float-up {
         0% { transform: translateY(0); opacity: 1; }
         20% { transform: translateY(-10px); opacity: 1; }

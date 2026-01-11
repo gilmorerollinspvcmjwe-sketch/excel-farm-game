@@ -20,9 +20,10 @@ import { registerBuilding, registerTech } from '../data/gameData';
 const defaultMapConfig: MapConfig = {
     width: 20,
     height: 15,
-    terrainRatios: { water: 20, plains: 60, mountain: 20 },
+    terrainRatios: { water: 20, plains: 60, mountain: 20, desert: 0, snow: 0 },
     resourceRichness: 5,
     mysteryFrequency: 2,
+    hazardDensity: 5,
     seed: 'init_seed_' + Date.now()
 };
 
@@ -34,7 +35,7 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
       stamina: 100,
       maxStamina: 100,
       inventory: { [ItemType.WHEAT_SEED]: 2 },
-      foodAllowList: {}, // Initialize empty, logic handles default as allowed
+      foodAllowList: {}, 
       storageUsed: 2,
       storageCapacity: 50, 
       population: 0,
@@ -50,8 +51,8 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
     playerId: "PLAYER_1",
     unlockedTechs: [],
     workers: [],
-    candidates: [], // New
-    lastTavernRefreshDay: 0, // New
+    candidates: [], 
+    lastTavernRefreshDay: 0, 
     quests: [],
     network: NetworkSystem.initialNetworkState,
     mapConfig: config,
@@ -68,7 +69,17 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
     },
     clipboard: null,
     zones: [],
-    activeEffects: []
+    activeEffects: [],
+    hotbar: [
+        ToolType.CURSOR,
+        ToolType.HOE,
+        ToolType.WATER,
+        ItemType.WHEAT_SEED, // Default Seed
+        ToolType.HARVEST,
+        ToolType.GATHER,
+        ToolType.BUILD,
+        null 
+    ]
 });
 
 export function useGameInit() {
@@ -122,8 +133,8 @@ export function useGameInit() {
                     id: 'init',
                     timestamp: 'System',
                     message: activeMods.length > 0 
-                        ? `欢迎来到新表格。已加载 ${activeMods.length} 个自定义模组。请购买更多单元格来扩展业务。`
-                        : '欢迎来到新表格。你目前只拥有9个单元格的权限。请购买更多单元格来扩展业务。',
+                        ? `欢迎来到新表格。已加载 ${activeMods.length} 个自定义模组。按数字键 1-8 切换腰带工具。`
+                        : '欢迎来到新表格。按数字键 1-8 切换腰带工具。右键腰带槽位可更换物品。',
                     type: 'system'
                 }]
             }));

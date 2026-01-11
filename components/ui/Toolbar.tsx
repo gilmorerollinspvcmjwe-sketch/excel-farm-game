@@ -1,10 +1,12 @@
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ToolType, ItemType, ItemCategory } from '../../types';
 import { ITEMS } from '../../data/items';
-import { MousePointer2, Hammer, Droplets, Sprout, Axe, ArrowRight, Hand, Cookie, ZapOff, FlaskConical, Pickaxe, HardHat, Anchor } from 'lucide-react';
-import { IconBarn } from '../Icons';
-import { DynamicIcon } from '../Icons';
+import { 
+    MousePointer2, Hammer, Droplets, Sprout, Axe, ArrowRight, Hand, Cookie, 
+    ZapOff, FlaskConical, Pickaxe, HardHat, Anchor, Plus, X, Package, Trash2
+} from 'lucide-react';
+import { IconBarn, DynamicIcon } from '../Icons';
 
 interface ToolbarProps {
   selectedTool: ToolType;
@@ -12,151 +14,271 @@ interface ToolbarProps {
   onSelectTool: (tool: ToolType) => void;
   onSelectSeed: (item: ItemType) => void;
   onNextDay: () => void;
+  hotbar: (string | null)[];
+  onSetHotbarSlot: (index: number, itemId: string | null) => void;
+  inventory: Partial<Record<ItemType, number>>;
 }
 
-export const Toolbar: React.FC<ToolbarProps> = ({ selectedTool, selectedSeed, onSelectTool, onSelectSeed, onNextDay }) => {
-  const [activeCategory, setActiveCategory] = useState<'NONE' | 'FARM' | 'RANCH' | 'TOOLS'>('NONE');
+export const Toolbar: React.FC<ToolbarProps> = ({ 
+    selectedTool, selectedSeed, onSelectTool, onSelectSeed, onNextDay, hotbar, onSetHotbarSlot, inventory 
+}) => {
+  const [editingSlot, setEditingSlot] = useState<number | null>(null);
+  const [selectorTab, setSelectorTab] = useState<'TOOLS' | 'SEEDS' | 'CONSUMABLES'>('TOOLS');
 
-  const handleCatClick = (cat: 'NONE' | 'FARM' | 'RANCH' | 'TOOLS') => {
-      setActiveCategory(activeCategory === cat ? 'NONE' : cat);
+  // Keyboard Shortcuts (1-8) with Input Safety
+  useEffect(() => {
+      const handleKeyDown = (e: KeyboardEvent) => {
+          // Safety: Do not trigger if user is typing in an input
+          const target = e.target as HTMLElement;
+          if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return;
+
+          const key = parseInt(e.key);
+          if (key >= 1 && key <= 8) {
+              handleSlotClick(key - 1);
+          }
+      };
+      window.addEventListener('keydown', handleKeyDown);
+      return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [hotbar]);
+
+  const getIconForId = (id: string, size = 18) => {
+      // Tools
+      if (id === ToolType.CURSOR) return <MousePointer2 size={size} />;
+      if (id === ToolType.HOE) return <Hammer size={size} className="text-stone-600"/>;
+      if (id === ToolType.WATER) return <Droplets size={size} className="text-blue-500"/>;
+      if (id === ToolType.HARVEST) return <Axe size={size} className="text-orange-600"/>;
+      if (id === ToolType.GATHER) return <Pickaxe size={size} className="text-stone-700"/>;
+      if (id === ToolType.BUILD) return <HardHat size={size} className="text-yellow-600"/>;
+      if (id === ToolType.DESTROY) return <ZapOff size={size} className="text-red-600"/>;
+      if (id === ToolType.FEED) return <Cookie size={size} className="text-amber-600"/>;
+      if (id === ToolType.INTERACT) return <Hand size={size} className="text-pink-500"/>;
+      if (id === ToolType.FERTILIZE) return <FlaskConical size={size} className="text-purple-500"/>;
+
+      // Items
+      if (ITEMS[id]) {
+          const item = ITEMS[id];
+          if (item.iconName) return <DynamicIcon name={item.iconName} size={size + 2} className={item.category === 'SEED' ? "text-green-600" : "text-amber-700"}/>;
+          if (item.category === 'SEED') return <Sprout size={size} className="text-green-600"/>;
+          if (item.isAnimal) return <IconBarn />;
+          if (item.category === 'BAIT') return <Anchor size={size} className="text-blue-600"/>;
+      }
+      return <div className="text-[10px]">{id}</div>;
   };
 
-  const SubButton = ({ tool, item, icon, label, onClick }: any) => {
-      const isSelected = selectedTool === tool && (!item || selectedSeed === item);
+  const getLabelForId = (id: string) => {
+      const toolMap: Record<string, string> = {
+          [ToolType.CURSOR]: '选择', [ToolType.HOE]: '耕地', [ToolType.WATER]: '浇水',
+          [ToolType.HARVEST]: '收获', [ToolType.GATHER]: '采集', [ToolType.BUILD]: '建造',
+          [ToolType.DESTROY]: '铲除', [ToolType.FEED]: '喂食', [ToolType.INTERACT]: '互动',
+          [ToolType.FERTILIZE]: '施肥'
+      };
+      if (toolMap[id]) return toolMap[id];
+      if (ITEMS[id]) return ITEMS[id].name;
+      return id;
+  };
+
+  const handleSlotClick = (index: number) => {
+      const id = hotbar[index];
+      
+      // UX Fix: Clicking empty slot opens selector immediately
+      if (!id) {
+          setEditingSlot(index);
+          return;
+      }
+
+      // Check if Tool or Item
+      if (Object.values(ToolType).includes(id as any)) {
+          onSelectTool(id as ToolType);
+      } else if (ITEMS[id]) {
+          const cat = ITEMS[id].category;
+          if (cat === ItemCategory.SEED || cat === ItemCategory.ANIMAL || cat === ItemCategory.BAIT) {
+              onSelectSeed(id as ItemType);
+              onSelectTool(ToolType.SEED); 
+          } else if (cat === ItemCategory.CONSUMABLE) {
+              if (id === ItemType.FERTILIZER) onSelectTool(ToolType.FERTILIZE);
+              else if (id === ItemType.FEED) onSelectTool(ToolType.FEED);
+          }
+      }
+  };
+
+  const handleRightClick = (e: React.MouseEvent, index: number) => {
+      e.preventDefault();
+      setEditingSlot(index);
+  };
+
+  const clearSlot = (e: React.MouseEvent, index: number) => {
+      e.stopPropagation();
+      onSetHotbarSlot(index, null);
+  };
+
+  // --- SLOT SELECTOR MODAL ---
+  const renderSelector = () => {
+      if (editingSlot === null) return null;
+
+      const availableTools = [
+          ToolType.CURSOR, ToolType.HOE, ToolType.WATER, ToolType.HARVEST, 
+          ToolType.GATHER, ToolType.BUILD, ToolType.DESTROY, ToolType.FEED, 
+          ToolType.INTERACT, ToolType.FERTILIZE
+      ];
+
+      const allItems = Object.keys(ITEMS);
+      const seedAnimals = allItems.filter(k => {
+          const cat = ITEMS[k].category;
+          return (cat === ItemCategory.SEED || cat === ItemCategory.ANIMAL || cat === ItemCategory.BAIT);
+      });
+      const consumables = allItems.filter(k => {
+          const cat = ITEMS[k].category;
+          return (cat === ItemCategory.CONSUMABLE || k === ItemType.FERTILIZER || k === ItemType.FEED);
+      });
+
       return (
-          <button
-            onClick={(e) => { e.stopPropagation(); onClick(); }}
-            className={`flex flex-col items-center justify-center w-10 h-10 m-1 rounded border shadow-sm transition-all
-                ${isSelected ? 'bg-blue-100 border-blue-500' : 'bg-white border-gray-200 hover:bg-gray-50'}
-            `}
-            title={label}
-          >
-              <div className="scale-75">{icon}</div>
-              <span className="text-[8px] truncate max-w-full px-1">{label}</span>
-          </button>
+          <div className="absolute bottom-20 left-1/2 -translate-x-1/2 bg-white border border-gray-300 shadow-2xl rounded-lg overflow-hidden z-[60] w-[340px] animate-in slide-in-from-bottom-2 flex flex-col">
+              {/* Header */}
+              <div className="flex justify-between items-center px-3 py-2 bg-gray-100 border-b border-gray-200">
+                  <span className="text-xs font-bold text-gray-700 flex items-center gap-1">
+                      配置栏位 {editingSlot + 1}
+                  </span>
+                  <button onClick={() => setEditingSlot(null)} className="text-gray-400 hover:text-black hover:bg-gray-200 rounded p-1"><X size={14}/></button>
+              </div>
+
+              {/* Tabs */}
+              <div className="flex text-[10px] font-bold border-b border-gray-200 bg-gray-50">
+                  <button onClick={() => setSelectorTab('TOOLS')} className={`flex-1 py-2 ${selectorTab === 'TOOLS' ? 'bg-white text-blue-600 border-b-2 border-blue-600' : 'text-gray-500 hover:text-gray-700'}`}>工具</button>
+                  <button onClick={() => setSelectorTab('SEEDS')} className={`flex-1 py-2 ${selectorTab === 'SEEDS' ? 'bg-white text-green-600 border-b-2 border-green-600' : 'text-gray-500 hover:text-gray-700'}`}>种子/生物</button>
+                  <button onClick={() => setSelectorTab('CONSUMABLES')} className={`flex-1 py-2 ${selectorTab === 'CONSUMABLES' ? 'bg-white text-amber-600 border-b-2 border-amber-600' : 'text-gray-500 hover:text-gray-700'}`}>消耗品</button>
+              </div>
+              
+              {/* Content */}
+              <div className="p-2 h-[180px] overflow-y-auto custom-scrollbar bg-white">
+                  {selectorTab === 'TOOLS' && (
+                      <div className="grid grid-cols-5 gap-1">
+                          {availableTools.map(t => (
+                              <button key={t} onClick={() => { onSetHotbarSlot(editingSlot, t); setEditingSlot(null); }} className="flex flex-col items-center justify-center p-2 hover:bg-blue-50 border border-transparent hover:border-blue-200 rounded group transition-colors">
+                                  <div className="group-hover:scale-110 transition-transform">{getIconForId(t)}</div>
+                                  <span className="text-[9px] mt-1 text-gray-600">{getLabelForId(t)}</span>
+                              </button>
+                          ))}
+                      </div>
+                  )}
+
+                  {selectorTab === 'SEEDS' && (
+                      <div className="grid grid-cols-5 gap-1">
+                          {seedAnimals.map(i => {
+                              const count = inventory[i as ItemType] || 0;
+                              return (
+                                <button key={i} onClick={() => { onSetHotbarSlot(editingSlot, i); setEditingSlot(null); }} className={`flex flex-col items-center justify-center p-1.5 border rounded relative transition-all ${count > 0 ? 'hover:bg-green-50 border-gray-200 hover:border-green-300' : 'bg-gray-50 opacity-60 border-transparent hover:opacity-100 hover:border-gray-300'}`}>
+                                    {getIconForId(i)}
+                                    <span className="text-[8px] mt-1 truncate w-full text-center leading-none">{ITEMS[i].name}</span>
+                                    <span className={`absolute top-0 right-0 text-[8px] px-1 rounded-bl ${count > 0 ? 'bg-gray-100 text-gray-700' : 'bg-red-100 text-red-600'}`}>{count}</span>
+                                </button>
+                              );
+                          })}
+                      </div>
+                  )}
+
+                  {selectorTab === 'CONSUMABLES' && (
+                      <div className="grid grid-cols-5 gap-1">
+                          {consumables.map(i => {
+                              const count = inventory[i as ItemType] || 0;
+                              return (
+                                <button key={i} onClick={() => { onSetHotbarSlot(editingSlot, i); setEditingSlot(null); }} className={`flex flex-col items-center justify-center p-1.5 border rounded relative transition-all ${count > 0 ? 'hover:bg-amber-50 border-gray-200 hover:border-amber-300' : 'bg-gray-50 opacity-60 border-transparent hover:opacity-100 hover:border-gray-300'}`}>
+                                    {getIconForId(i)}
+                                    <span className="text-[8px] mt-1 truncate w-full text-center leading-none">{ITEMS[i].name}</span>
+                                    <span className={`absolute top-0 right-0 text-[8px] px-1 rounded-bl ${count > 0 ? 'bg-gray-100 text-gray-700' : 'bg-red-100 text-red-600'}`}>{count}</span>
+                                </button>
+                              );
+                          })}
+                      </div>
+                  )}
+              </div>
+
+              {/* Footer */}
+              <div className="p-2 border-t border-gray-200 bg-gray-50">
+                  <button onClick={() => { onSetHotbarSlot(editingSlot, null); setEditingSlot(null); }} className="w-full py-1.5 bg-white border border-red-200 text-red-600 text-xs rounded hover:bg-red-50 flex items-center justify-center gap-1 shadow-sm">
+                      <Trash2 size={12}/> 清空此栏位
+                  </button>
+              </div>
+          </div>
       );
   };
 
-  // Dynamic Item Lists
-  const seedItems = Object.values(ITEMS).filter(i => i.category === ItemCategory.SEED && !i.isAnimal);
-  const animalItems = Object.values(ITEMS).filter(i => i.category === ItemCategory.ANIMAL || (i.category === ItemCategory.SEED && i.isAnimal));
-  const baitItems = Object.values(ITEMS).filter(i => i.category === ItemCategory.BAIT);
-
   return (
-    <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 flex flex-col items-center z-50">
+    <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 flex items-end gap-4 z-50 select-none">
         
-        {/* Level 2 Menu (Popup) */}
-        {activeCategory !== 'NONE' && (
-            <div className="bg-white/95 backdrop-blur border border-gray-300 shadow-xl rounded-lg p-2 mb-2 flex gap-2 animate-in slide-in-from-bottom-2 fade-in duration-200 max-w-[90vw] overflow-x-auto">
-                
-                {activeCategory === 'FARM' && (
-                    <>
-                        <SubButton tool={ToolType.HOE} icon={<Hammer className="text-stone-600"/>} label="耕地" onClick={() => onSelectTool(ToolType.HOE)} />
-                        <SubButton tool={ToolType.WATER} icon={<Droplets className="text-blue-500"/>} label="浇水" onClick={() => onSelectTool(ToolType.WATER)} />
-                        <SubButton tool={ToolType.FERTILIZE} icon={<FlaskConical className="text-purple-500"/>} label="施肥" onClick={() => onSelectTool(ToolType.FERTILIZE)} />
-                        <div className="w-[1px] bg-gray-300 mx-1"></div>
+        {renderSelector()}
+
+        {/* Belt Container */}
+        <div className="flex bg-white/95 backdrop-blur-md border border-gray-400 shadow-2xl rounded-xl p-1.5 gap-1.5 items-end relative ring-1 ring-black/5">
+            {hotbar.map((slotId, index) => {
+                const isSelected = slotId === selectedTool || (slotId && selectedSeed === slotId);
+                const count = (slotId && ITEMS[slotId]) ? (inventory[slotId as ItemType] || 0) : null;
+                const isOutOfStock = count !== null && count === 0;
+
+                return (
+                    <div key={index} className="relative group">
+                        {/* Clear Button (Visible on Hover) */}
+                        {slotId && (
+                            <button 
+                                onClick={(e) => clearSlot(e, index)}
+                                className="absolute -top-2 -right-2 z-20 bg-red-500 text-white rounded-full p-[2px] opacity-0 group-hover:opacity-100 transition-opacity shadow-md hover:scale-110 hover:bg-red-600"
+                                title="清空"
+                            >
+                                <X size={10} strokeWidth={3} />
+                            </button>
+                        )}
+
+                        <button
+                            onClick={() => handleSlotClick(index)}
+                            onContextMenu={(e) => handleRightClick(e, index)}
+                            className={`w-12 h-12 flex flex-col items-center justify-center rounded-lg border transition-all relative overflow-hidden
+                                ${isSelected 
+                                    ? 'bg-blue-50 border-blue-500 ring-2 ring-blue-400/50 translate-y-[-4px] shadow-lg z-10' 
+                                    : 'bg-gradient-to-b from-white to-gray-50 border-gray-300 hover:border-gray-400 hover:bg-gray-50'
+                                }
+                                ${isOutOfStock ? 'grayscale opacity-80' : ''}
+                            `}
+                        >
+                            {/* Number Key */}
+                            <span className="absolute top-0.5 left-1 text-[8px] font-mono text-gray-400 font-bold">{index + 1}</span>
+                            
+                            {slotId ? (
+                                <>
+                                    <div className={`scale-90 transition-transform ${isSelected ? 'scale-100' : ''}`}>{getIconForId(slotId)}</div>
+                                    <span className={`text-[8px] truncate max-w-full leading-none mt-0.5 px-1 rounded ${isSelected ? 'font-bold text-blue-800' : 'text-gray-600'}`}>
+                                        {getLabelForId(slotId)}
+                                    </span>
+                                    {count !== null && (
+                                        <span className={`absolute top-0 right-0 text-[9px] px-1 font-bold rounded-bl shadow-sm
+                                            ${count === 0 ? 'bg-red-500 text-white' : 'bg-gray-100 text-gray-800'}
+                                        `}>
+                                            {count}
+                                        </span>
+                                    )}
+                                </>
+                            ) : (
+                                <Plus size={12} className="text-gray-300 group-hover:text-gray-500 transition-colors" />
+                            )}
+                        </button>
                         
-                        {/* Dynamic Seeds */}
-                        {seedItems.map(item => (
-                             <SubButton 
-                                key={item.type} 
-                                tool={ToolType.SEED} 
-                                item={item.type} 
-                                icon={item.iconName ? <DynamicIcon name={item.iconName} size={20} className="text-green-600"/> : <Sprout className="text-green-600"/>} 
-                                label={item.name} 
-                                onClick={() => {onSelectSeed(item.type); onSelectTool(ToolType.SEED);}} 
-                             />
-                        ))}
-                    </>
-                )}
-
-                {activeCategory === 'RANCH' && (
-                    <>
-                        <SubButton tool={ToolType.FEED} icon={<Cookie className="text-amber-600"/>} label="喂食" onClick={() => onSelectTool(ToolType.FEED)} />
-                        <SubButton tool={ToolType.INTERACT} icon={<Hand className="text-pink-500"/>} label="抚摸" onClick={() => onSelectTool(ToolType.INTERACT)} />
-                        <div className="w-[1px] bg-gray-300 mx-1"></div>
-                        
-                        {/* Dynamic Animals */}
-                        {animalItems.map(item => (
-                             <SubButton 
-                                key={item.type} 
-                                tool={ToolType.SEED} 
-                                item={item.type} 
-                                icon={item.iconName ? <DynamicIcon name={item.iconName} size={20} className="text-amber-700"/> : <IconBarn/>} 
-                                label={item.name} 
-                                onClick={() => {onSelectSeed(item.type); onSelectTool(ToolType.SEED);}} 
-                             />
-                        ))}
-                         <div className="w-[1px] bg-gray-300 mx-1"></div>
-                         {/* Bait */}
-                        {baitItems.map(item => (
-                             <SubButton 
-                                key={item.type} 
-                                tool={ToolType.SEED} 
-                                item={item.type} 
-                                icon={<Anchor className="text-blue-600"/>} 
-                                label={item.name} 
-                                onClick={() => {onSelectSeed(item.type); onSelectTool(ToolType.SEED);}} 
-                             />
-                        ))}
-                    </>
-                )}
-
-                {activeCategory === 'TOOLS' && (
-                    <>
-                        <SubButton tool={ToolType.BUILD} icon={<HardHat className="text-yellow-600"/>} label="建造" onClick={() => onSelectTool(ToolType.BUILD)} />
-                        <SubButton tool={ToolType.GATHER} icon={<Pickaxe className="text-stone-600"/>} label="采集" onClick={() => onSelectTool(ToolType.GATHER)} />
-                        <SubButton tool={ToolType.HARVEST} icon={<Axe className="text-orange-600"/>} label="收获" onClick={() => onSelectTool(ToolType.HARVEST)} />
-                        <SubButton tool={ToolType.DESTROY} icon={<ZapOff className="text-red-600"/>} label="铲除" onClick={() => onSelectTool(ToolType.DESTROY)} />
-                    </>
-                )}
-            </div>
-        )}
-
-        {/* Level 1 Menu (Main Tabs) */}
-        <div className="bg-white/90 backdrop-blur border border-gray-300 shadow-2xl rounded-xl p-2 flex items-end gap-1">
-            <button 
-                onClick={() => { onSelectTool(ToolType.CURSOR); setActiveCategory('NONE'); }}
-                className={`flex flex-col items-center justify-center w-14 h-14 rounded border transition-all ${selectedTool === ToolType.CURSOR ? 'bg-blue-100 border-blue-500' : 'bg-white hover:bg-gray-50'}`}
-            >
-                <MousePointer2 size={20} />
-                <span className="text-[10px] font-bold">选择</span>
-            </button>
-
-            <button 
-                onClick={() => handleCatClick('FARM')}
-                className={`flex flex-col items-center justify-center w-14 h-14 rounded border transition-all ${activeCategory === 'FARM' ? 'bg-green-100 border-green-500' : 'bg-white hover:bg-gray-50'}`}
-            >
-                <Sprout size={20} className="text-green-600" />
-                <span className="text-[10px] font-bold">农业</span>
-            </button>
-
-            <button 
-                onClick={() => handleCatClick('RANCH')}
-                className={`flex flex-col items-center justify-center w-14 h-14 rounded border transition-all ${activeCategory === 'RANCH' ? 'bg-orange-100 border-orange-500' : 'bg-white hover:bg-gray-50'}`}
-            >
-                <IconBarn />
-                <span className="text-[10px] font-bold">畜牧/渔</span>
-            </button>
-
-            <button 
-                onClick={() => handleCatClick('TOOLS')}
-                className={`flex flex-col items-center justify-center w-14 h-14 rounded border transition-all ${activeCategory === 'TOOLS' ? 'bg-gray-200 border-gray-500' : 'bg-white hover:bg-gray-50'}`}
-            >
-                <Axe size={20} className="text-gray-600" />
-                <span className="text-[10px] font-bold">工具</span>
-            </button>
-
-            <div className="w-[1px] h-10 bg-gray-300 mx-1 self-center"></div>
-
-            <button 
-                onClick={onNextDay}
-                className="flex flex-col items-center justify-center w-16 h-14 rounded bg-[#217346] text-white shadow-md hover:bg-[#1a5c38] active:scale-95 transition-all"
-            >
-                <ArrowRight size={20} />
-                <span className="text-[10px] font-bold mt-1">结束一天</span>
-            </button>
+                        {/* Hover Hint */}
+                        {!editingSlot && (
+                            <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-gray-900 text-white text-[10px] px-2 py-1 rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-50">
+                                {slotId ? (isOutOfStock ? "库存不足" : getLabelForId(slotId)) : "点击配置"}
+                            </div>
+                        )}
+                    </div>
+                );
+            })}
         </div>
+
+        {/* Next Day Button (Separate) */}
+        <button 
+            onClick={onNextDay}
+            className="flex flex-col items-center justify-center w-14 h-14 rounded-full bg-[#217346] text-white shadow-[0_4px_0_#1a5c38] hover:shadow-[0_2px_0_#1a5c38] hover:translate-y-[2px] active:translate-y-[4px] active:shadow-none transition-all border-2 border-[#1e6b41]"
+            title="结束这一天 (Space)"
+        >
+            <ArrowRight size={24} strokeWidth={3} />
+        </button>
     </div>
   );
 };

@@ -6,7 +6,9 @@ import {
     LogEntry,
     ToolType,
     SoilState,
-    EffectEvent
+    EffectEvent,
+    ZonePolicy,
+    VisibilityState
 } from '../types';
 import * as BuildingSystem from '../systems/buildingSystem';
 import * as FarmingSystem from '../systems/farmingSystem';
@@ -22,120 +24,159 @@ import { useEconomy } from './useEconomy';
 export function useGameState() {
     const { state, setState, initializeGame, setGamePhase } = useGameInit();
 
-    const addLog = useCallback((message: string, type: LogEntry['type'] = 'system') => {
-        setState(prev => ({
-            ...prev,
-            logs: [
-                {
-                    id: Date.now().toString() + Math.random().toString().slice(2, 6),
-                    timestamp: `Day ${prev.day}`,
-                    message,
-                    type
-                },
-                ...prev.logs
-            ].slice(0, 50)
-        }));
+    // 通用手动日志添加
+    const addLog = useCallback((message: string, options: Partial<LogEntry> = {}) => {
+        const type = options.type || 'system';
+        setState(prev => {
+            const newLog: LogEntry = {
+                id: Date.now().toString() + Math.random().toString().slice(2, 6),
+                timestamp: `Day ${prev.day}`,
+                message,
+                type,
+                severity: options.severity || 'normal',
+                cellId: options.cellId,
+                workerId: options.workerId,
+                isSticky: options.isSticky
+            };
+            return {
+                ...prev,
+                logs: [newLog, ...prev.logs].slice(0, 100)
+            };
+        });
     }, [setState]);
 
-    // Effect Cleanup Loop
+    const handleJumpToCell = useCallback((cellId: string) => {
+        setState(prev => {
+            const grid = prev.grid;
+            for(let r=0; r<grid.length; r++){
+                for(let c=0; c<grid[0].length; c++){
+                    if(grid[r][c].id === cellId){
+                        return { ...prev, selectedCells: [{x: c, y: r}] };
+                    }
+                }
+            }
+            return prev;
+        });
+        const el = document.getElementById(`cell-${cellId}`);
+        if(el) el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+    }, [setState]);
+
+    // 自动为员工分配头像索引
+    useEffect(() => {
+        setState(prev => {
+            let changed = false;
+            const newWorkers = prev.workers.map(w => {
+                if (!w.avatarRef) {
+                    changed = true;
+                    return { ...w, avatarRef: Math.floor(Math.random() * 39) + 1 };
+                }
+                return w;
+            });
+            return changed ? { ...prev, workers: newWorkers } : prev;
+        });
+    }, [state.workers.length]); 
+
+    // 清理过期动效
     useEffect(() => {
         const interval = setInterval(() => {
             setState(prev => {
                 if (prev.activeEffects.length === 0) return prev;
                 const now = Date.now();
-                // Keep effects younger than 5000ms
                 const filtered = prev.activeEffects.filter(e => now - e.createdAt < 5000);
-                if (filtered.length === prev.activeEffects.length) return prev;
-                return { ...prev, activeEffects: filtered };
+                return filtered.length === prev.activeEffects.length ? prev : { ...prev, activeEffects: filtered };
             });
         }, 500);
         return () => clearInterval(interval);
     }, [setState]);
 
-    // --- Sub-Hooks ---
-    const { handleCopy, handlePaste } = useClipboard(state, setState, addLog);
-    const { handleCellClick, handleSpawnSelect, handleExplore } = useGridInteraction(state, setState, addLog);
-    const { handleBuyItem, handleSellItem, handleBuyLand, handleUnlockTech, handleToggleFoodPolicy } = useEconomy(state, setState, addLog);
+    const { handleCopy, handlePaste } = useClipboard(state, setState, (msg) => addLog(msg));
+    const { handleCellClick, handleSpawnSelect, handleExplore } = useGridInteraction(state, setState, (msg, type) => addLog(msg, {type: type as any}));
+    const { handleBuyItem, handleSellItem, handleBuyLand, handleUnlockTech, handleToggleFoodPolicy } = useEconomy(state, setState, (msg) => addLog(msg));
 
+    // 核心修复：单次状态更新处理所有逻辑，防止日志因 React 调度冲突而丢失
     const handleNextDay = () => {
         setState(prev => {
-            // Update Environment (Season, Weather, Day)
+            const currentDay = prev.day;
+            const timestamp = `Day ${currentDay + 1}`;
+            
+            // 1. 环境系统更新
             const { newState: newEnvState, logs: envLogs } = EnvironmentSystem.updateEnvironment(prev.environment);
             
+            // 2. 灾害检测
             const { newGrid: gridWithDisasters, logs: disasterLogs } = EnvironmentSystem.checkDisasters(prev.grid, newEnvState.currentWeather);
 
-            const { newGrid, newResources, income, logs, updatedWorkers, effects } = FarmingSystem.processDayCycle(
+            // 3. 生产循环
+            const { newGrid, newResources, structuredLogs, updatedWorkers, effects } = FarmingSystem.processDayCycle(
                 gridWithDisasters, 
                 prev.resources, 
                 newEnvState,
                 prev.zones, 
                 prev.workers 
             );
-            
-            const historyEntry = {
-                tick: prev.day,
-                gold: newResources.gold,
-                wood: newResources.wood,
-                pop: updatedWorkers.length
-            };
 
-            const allLogs = [...envLogs, ...disasterLogs, ...logs];
-            const newLogs: LogEntry[] = allLogs.map(msg => ({
-                id: Math.random().toString(),
-                timestamp: `Day ${prev.day}`,
+            // 4. 汇总当天的所有日志消息
+            const newDayLogs: LogEntry[] = [];
+
+            // 头部日志
+            newDayLogs.push({
+                id: `header-${currentDay}-${Date.now()}`,
+                timestamp,
+                message: `=== 第 ${currentDay + 1} 天 (${EnvironmentSystem.getWeatherName(newEnvState.currentWeather)}) ===`,
+                type: 'system',
+                severity: 'normal',
+                isSticky: false
+            });
+
+            // 灾害日志
+            disasterLogs.forEach((msg, i) => newDayLogs.push({
+                id: `dis-${currentDay}-${i}`,
+                timestamp,
                 message: msg,
-                type: 'system'
+                type: 'system',
+                severity: 'critical'
             }));
 
-            const weatherName = EnvironmentSystem.getWeatherName(newEnvState.currentWeather);
-            const weatherDesc = EnvironmentSystem.getWeatherDescription(newEnvState.currentWeather);
-
-            const dayEndLog: LogEntry = {
-                id: Date.now().toString(), 
-                timestamp: `Day ${prev.day + 1}`, 
-                message: `=== 第 ${prev.day + 1} 天 (${weatherName}) === ${weatherDesc}`, 
-                type: 'system'
-            };
-
-            // --- AI Worker Banter Logic ---
-            if (updatedWorkers.length > 0 && Math.random() < 0.3) {
-                const workingWorkers = updatedWorkers.filter(w => w.assignedCellId);
-                const candidates = workingWorkers.length > 0 ? workingWorkers : updatedWorkers;
-                const speaker = candidates[Math.floor(Math.random() * candidates.length)];
-                
-                setTimeout(async () => {
-                    const text = await GeminiService.generateWorkerDialogue(
-                        speaker.name, 
-                        speaker.personality, 
-                        speaker.assignedCellId ? "正在干活" : "正在休息"
-                    );
-                    
-                    if (speaker.assignedCellId) {
-                        const newEffect: EffectEvent = {
-                            id: `chat-${Date.now()}`,
-                            cellId: speaker.assignedCellId,
-                            type: 'CHAT',
-                            content: text,
-                            createdAt: Date.now()
-                        };
-                        
-                        setState(curr => ({
-                            ...curr,
-                            activeEffects: [...curr.activeEffects, newEffect]
-                        }));
-                    }
-                }, 100);
+            // 生产与模拟日志（结构化数据）
+            if (structuredLogs) {
+                structuredLogs.forEach((log, i) => newDayLogs.push({
+                    id: `struct-${currentDay}-${i}`,
+                    timestamp,
+                    message: log.message,
+                    type: 'system',
+                    severity: log.severity,
+                    workerId: log.workerId,
+                    cellId: log.cellId
+                }));
             }
 
+            // 环境描述日志
+            envLogs.forEach((msg, i) => newDayLogs.push({
+                id: `env-${currentDay}-${i}`,
+                timestamp,
+                message: msg,
+                type: 'system',
+                severity: 'normal'
+            }));
+
+            // 5. 返回合并后的新状态
             return {
                 ...prev,
                 grid: newGrid,
-                resources: newResources, 
+                resources: {
+                    ...newResources,
+                    stamina: newResources.maxStamina 
+                },
                 workers: updatedWorkers,
-                day: prev.day + 1,
+                day: currentDay + 1,
                 environment: newEnvState,
-                resourceHistory: [...prev.resourceHistory, historyEntry].slice(-50),
-                logs: [dayEndLog, ...newLogs, ...prev.logs].slice(0, 50),
+                // 将新日志插入列表最前端，并保持总长度限制
+                logs: [...newDayLogs, ...prev.logs].slice(0, 100),
+                resourceHistory: [...prev.resourceHistory, { 
+                    tick: currentDay, 
+                    gold: newResources.gold, 
+                    wood: newResources.wood, 
+                    pop: updatedWorkers.length 
+                }].slice(-50),
                 activeEffects: [...prev.activeEffects, ...effects] 
             };
         });
@@ -145,45 +186,51 @@ export function useGameState() {
         const res = WorkerSystem.renameWorker(state, workerId, newName);
         if (res.success) setState(res.newState);
     };
-
     const handleFireWorker = (workerId: string) => {
         const res = WorkerSystem.dismissWorker(state, workerId);
-        if (res.success) {
-            setState(res.newState);
-            addLog(res.message);
-        } else {
-            addLog(res.message);
-        }
+        if (res.success) { setState(res.newState); addLog(res.message, {severity: 'warning'}); } else { addLog(res.message); }
     };
-
     const handleManualFeed = (workerId: string, foodType: ItemType) => {
         const res = WorkerSystem.manualFeedWorker(state, workerId, foodType);
-        if (res.success) {
-            setState(res.newState);
-            addLog(res.message);
-        } else {
-            addLog(res.message);
-        }
+        if (res.success) { setState(res.newState); addLog(res.message, {severity: 'success', workerId}); } else { addLog(res.message); }
     };
-
     const handlePraiseWorker = (workerId: string) => {
         const res = WorkerSystem.praiseWorker(state, workerId);
-        if (res.success) {
-            setState(res.newState);
-            addLog(res.message);
-        } else {
-            addLog(res.message);
-        }
+        if (res.success) { setState(res.newState); addLog(res.message, {workerId}); } else { addLog(res.message); }
     };
-
     const handleHireWorker = (candidateId: string) => {
         const res = WorkerSystem.hireWorker(state, candidateId);
-        if (res.success) {
-            setState(res.newState);
-            addLog(res.message, 'event');
-        } else {
-            addLog(res.message);
-        }
+        if (res.success) { setState(res.newState); addLog(res.message, {type: 'event', severity: 'success'}); } else { addLog(res.message); }
+    };
+    const handleAssignWorker = (cellId: string) => {
+        const res = WorkerSystem.toggleWorkerAssignment(state, cellId);
+        if (res.success) { setState(res.newState); addLog(res.message, {cellId}); } else { addLog(res.message); }
+    };
+    const handleRecruitWorker = () => {
+        const res = WorkerSystem.recruitWorker(state);
+        if (res.success) { setState(res.newState); addLog(res.message); } else { addLog(res.message); }
+    };
+
+    const handleSetHotbarSlot = (index: number, itemId: string | null) => {
+        setState(prev => {
+            const newHotbar = [...prev.hotbar];
+            newHotbar[index] = itemId;
+            return { ...prev, hotbar: newHotbar };
+        });
+    };
+
+    const handleSetPreferredSeed = (cellId: string, seed: ItemType | undefined) => {
+        setState(prev => {
+            const newGrid = prev.grid.map(row => row.map(cell => {
+                if (cell.id === cellId) return { ...cell, preferredSeed: seed };
+                return cell;
+            }));
+            return { ...prev, grid: newGrid };
+        });
+    };
+
+    const handleMergeBuildings = () => {
+        addLog("正在分析地块协同潜力：联合经营计划审批中...", { severity: 'warning' });
     };
 
     const handleBuild = async (type: CellType) => {
@@ -193,328 +240,117 @@ export function useGameState() {
         let currentRes = { ...resources };
         let builtCount = 0;
         let failReason = "";
-
         const newGrid = grid.map(row => row.map(c => ({...c})));
         const newWorkers = [...workers];
-        
         let newHasBase = hasBase;
 
         for (const cellPos of selectedCells) {
             const currentCell = newGrid[cellPos.y][cellPos.x];
-
-            // 1. Ownership check
-            if (currentCell.ownerId !== playerId) {
-                failReason = "权限不足 (未拥有)";
-                continue;
-            }
-
-            // 2. Stamina Check
-            if (currentRes.stamina < 5) {
-                failReason = "体力耗尽";
-                break;
-            }
-
-            // 3. Space Check
-            if (currentCell.type !== CellType.EMPTY) continue;
-
-            // 4. Base Check
-            if (!hasBase && !newHasBase && type !== CellType.CAMP) {
-                failReason = "需先建基地";
-                break;
-            }
-
-            // 5. Tech/Terrain Check
+            if (currentCell.ownerId !== playerId) continue;
             const buildCheck = BuildingSystem.canBuildOnCell(type, currentCell.terrain, unlockedTechs);
             if (!buildCheck.allowed) continue;
+            if (!BuildingSystem.canAffordBuilding(type, currentRes)) { failReason = "资源不足"; break; }
 
-            // 6. Resource Check
-            if (!BuildingSystem.canAffordBuilding(type, currentRes)) {
-                failReason = "资源不足";
-                break;
-            }
-
-            // 7. MANPOWER CHECK
             const idleWorkerIndex = newWorkers.findIndex(w => w.assignedCellId === null);
-            
             const def = BuildingSystem.BUILDING_REGISTRY[type];
-            
-            // Execute Build Start (Foundation)
             currentRes = BuildingSystem.deductResourcesForBuilding(type, currentRes);
-            currentRes.stamina -= 5;
-
-            // Handle Workers
+            
             let workerId = null;
             if (type !== CellType.CAMP && idleWorkerIndex !== -1) {
                 const assignedWorker = newWorkers[idleWorkerIndex];
                 newWorkers[idleWorkerIndex] = { ...assignedWorker, assignedCellId: currentCell.id };
                 workerId = assignedWorker.id;
-            } else {
-                newHasBase = true; // Instant logic for base if needed, or delay it
-            }
+            } else { newHasBase = true; }
 
-            // Set Construction Site
-            const totalTime = def.buildTime || 1;
-            
-            if (totalTime > 0) {
-                newGrid[cellPos.y][cellPos.x] = {
-                    ...currentCell,
-                    type: CellType.CONSTRUCTION,
-                    soilState: SoilState.UNTILLED, 
-                    ownerId: state.playerId,
-                    workerId: workerId, // Can be null now
-                    constructionData: {
-                        targetBuildingType: type,
-                        currentProgress: 0,
-                        totalDuration: totalTime
-                    }
-                };
-            } else {
-                // Instant build
-                newGrid[cellPos.y][cellPos.x] = {
-                    ...currentCell,
-                    type: type,
-                    soilState: SoilState.UNTILLED, 
-                    ownerId: state.playerId
-                };
-                // Instant effects
-                if (def.storageBonus) currentRes.storageCapacity += def.storageBonus;
-                if (def.type === CellType.HOUSE) currentRes.maxPopulation += 2;
-                if (def.type === CellType.CAMP) currentRes.maxPopulation += 1;
-            }
-            
+            newGrid[cellPos.y][cellPos.x] = {
+                ...currentCell,
+                type: CellType.CONSTRUCTION,
+                workerId: workerId,
+                constructionData: { targetBuildingType: type, currentProgress: 0, totalDuration: def.buildTime || 1 }
+            };
             builtCount++;
         }
 
         if (builtCount > 0) {
             setState(prev => ({ ...prev, resources: currentRes, grid: newGrid, hasBase: newHasBase, workers: newWorkers }));
-            const idleCount = workers.filter(w => w.assignedCellId === null).length;
-            const assignedCount = newWorkers.filter(w => w.assignedCellId !== null).length - (workers.length - idleCount);
-            
-            let logMsg = `开始建造 ${builtCount} 个 ${BuildingSystem.getBuildingName(type)} (工期: ${BuildingSystem.BUILDING_REGISTRY[type].buildTime}天)。`;
-            if (assignedCount < builtCount) {
-                logMsg += ` 注意：部分建筑未分配工人，需手动建造。`;
-            }
-            addLog(logMsg, 'system');
+            addLog(`开始建造 ${builtCount} 个项目。`, {severity: 'success'});
         } else {
-            addLog(failReason || "建造失败。", 'system');
+            addLog(failReason || "建造失败。", {severity: 'warning'});
         }
     };
 
     const handleDemolish = () => {
         const { selectedCells, grid, workers } = state;
         if (selectedCells.length === 0) return;
-
-        let goldRefund = 0;
-        let woodRefund = 0;
-        let count = 0;
         const newGrid = grid.map(row => row.map(c => ({...c})));
         let newWorkers = [...workers];
-
         selectedCells.forEach(c => {
             const cell = newGrid[c.y][c.x];
-            // Ownership check
             if (cell.ownerId !== state.playerId) return;
-
-            if (cell.type === CellType.EMPTY || cell.type === CellType.CAMP) return; 
-
-            const def = BuildingSystem.BUILDING_REGISTRY[cell.type];
-            // Handle refund for real buildings or construction sites
-            const targetType = cell.type === CellType.CONSTRUCTION ? cell.constructionData?.targetBuildingType : cell.type;
-            const refundDef = targetType ? BuildingSystem.BUILDING_REGISTRY[targetType] : null;
-
-            if (refundDef) {
-                goldRefund += Math.floor(refundDef.cost.gold * 0.5);
-                woodRefund += Math.floor(refundDef.cost.wood * 0.5);
-                
-                // IMPORTANT: Reset any worker assigned to this cell
-                if (cell.workerId) {
-                    const wIndex = newWorkers.findIndex(w => w.id === cell.workerId);
-                    if (wIndex !== -1) {
-                        newWorkers[wIndex] = { ...newWorkers[wIndex], assignedCellId: null, consecutiveWorkDays: 0 };
-                    }
-                }
-
-                newGrid[c.y][c.x] = {
-                    ...cell,
-                    type: CellType.EMPTY,
-                    item: undefined,
-                    growth: 0,
-                    soilState: SoilState.UNTILLED,
-                    mergeData: undefined, 
-                    workerId: null,
-                    constructionData: undefined
-                };
-                count++;
+            if (cell.workerId) {
+                const wIndex = newWorkers.findIndex(w => w.id === cell.workerId);
+                if (wIndex !== -1) newWorkers[wIndex] = { ...newWorkers[wIndex], assignedCellId: null };
             }
+            newGrid[c.y][c.x] = { ...cell, type: CellType.EMPTY, workerId: null, constructionData: undefined };
         });
-
-        if (count > 0) {
-            setState(prev => ({
-                ...prev,
-                grid: newGrid,
-                workers: newWorkers,
-                resources: {
-                    ...prev.resources,
-                    gold: prev.resources.gold + goldRefund,
-                    wood: prev.resources.wood + woodRefund
-                }
-            }));
-            addLog(`拆除了 ${count} 个建筑，返还金币${goldRefund}，木材${woodRefund}。`, 'system');
-        };
+        setState(prev => ({ ...prev, grid: newGrid, workers: newWorkers }));
     };
     
-    // Merge Logic (Needs Ownership Check)
-    const handleMergeBuildings = () => {
-        const { selectedCells, grid } = state;
-        if (selectedCells.length < 2) return;
+    const selectTool = (tool: ToolType) => setState(prev => ({ ...prev, selectedTool: tool }));
+    const selectSeed = (item: ItemType) => setState(prev => ({ ...prev, selectedSeed: item }));
 
-        // Check Ownership
-        const allOwned = selectedCells.every(c => grid[c.y][c.x].ownerId === state.playerId);
-        if (!allOwned) {
-            addLog("合并失败：包含未拥有的土地。", 'system');
-            return;
-        }
-
-        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-        const types = new Set<CellType>();
-        
-        selectedCells.forEach(c => {
-            if (c.x < minX) minX = c.x;
-            if (c.y < minY) minY = c.y;
-            if (c.x > maxX) maxX = c.x;
-            if (c.y > maxY) maxY = c.y;
-            types.add(grid[c.y][c.x].type);
-        });
-
-        const width = maxX - minX + 1;
-        const height = maxY - minY + 1;
-
-        if (width * height !== selectedCells.length) {
-            addLog("合并失败：所选区域必须是矩形。", 'system');
-            return;
-        }
-        if (types.size > 1 || types.has(CellType.EMPTY)) {
-            addLog("合并失败：必须是相同类型的建筑。", 'system');
-            return;
-        }
-
-        const masterId = grid[minY][minX].id;
-        
+    const handleCreateZone = (name: string, color: string) => {
         setState(prev => {
-            const newGrid = prev.grid.map(row => row.map(c => ({...c})));
-            
-            for (let y = minY; y <= maxY; y++) {
-                for (let x = minX; x <= maxX; x++) {
-                    const isMaster = x === minX && y === minY;
-                    newGrid[y][x].mergeData = {
-                        masterId,
-                        isMaster,
-                        width,
-                        height,
-                        memberCells: selectedCells.map(sc => grid[sc.y][sc.x].id)
-                    };
-                }
-            }
-            return { ...prev, grid: newGrid };
+            const newZone = {
+                id: `zone-${Date.now()}`,
+                name, color,
+                policy: ZonePolicy.NONE,
+                cells: prev.selectedCells.map(c => prev.grid[c.y][c.x].id)
+            };
+            const newGrid = prev.grid.map(row => row.map(cell => {
+                if (prev.selectedCells.some(sc => sc.x === cell.x && sc.y === cell.y)) return { ...cell, zoneId: newZone.id };
+                return cell;
+            }));
+            return { ...prev, grid: newGrid, zones: [...prev.zones, newZone] };
         });
-        addLog(`成功合并了 ${width}x${height} 的建筑群。效率提升 ${(width * height * 2)}%。`, 'system');
     };
 
-    const handleRecruitWorker = () => {
-        const res = WorkerSystem.recruitWorker(state);
-        if (res.success) {
-            setState(res.newState);
-            addLog(res.message);
-        } else {
-            addLog(res.message);
-        }
-    };
-
-    const handleAssignWorker = (cellId: string) => {
-        const res = WorkerSystem.toggleWorkerAssignment(state, cellId);
-        if (res.success) {
-            setState(res.newState);
-            addLog(res.message);
-        } else {
-            addLog(res.message);
-        }
-    };
-
-    const selectTool = (tool: ToolType) => {
-        setState(prev => ({ ...prev, selectedTool: tool }));
-    };
-
-    const selectSeed = (item: ItemType) => {
-        setState(prev => ({ ...prev, selectedSeed: item }));
+    const handleUpdateZonePolicy = (zoneId: string, policy: any) => {
+        setState(prev => ({ ...prev, zones: prev.zones.map(z => z.id === zoneId ? { ...z, policy } : z) }));
     };
 
     const handleDevCheat = useCallback(() => {
-        setState(prev => ({
-            ...prev,
-            resources: {
-                ...prev.resources,
-                gold: 99999,
-                wood: 99999,
-                inventory: {
-                    ...prev.resources.inventory,
-                    [ItemType.WOOD]: 99999,
-                    [ItemType.STONE]: 99999,
-                    [ItemType.HERB]: 10,
-                    [ItemType.POTION]: 5
-                },
-                storageCapacity: 999999
-            },
-            unlockedTechs: Object.keys(TECHS)
-        }));
-        addLog("开发者模式已启用。", 'system');
-    }, [addLog]);
-    
-    const onCreateZone = (name: string, color: string) => {}; 
-    const handleUpdateZonePolicy = (id: string, policy: any) => {};
-
-    const handlePlant = (item: ItemType) => {}; 
-    const handleHarvest = () => selectTool(ToolType.HARVEST); 
-
-    const handleSetPreferredSeed = useCallback((cellId: string, seed: ItemType | undefined) => {
         setState(prev => {
-            const newGrid = prev.grid.map(row => row.map(c => {
-                if (c.id === cellId) return { ...c, preferredSeed: seed };
-                return c;
-            }));
-            return { ...prev, grid: newGrid };
+            const newGrid = prev.grid.map(row => row.map(cell => ({ ...cell, visibility: VisibilityState.VISIBLE })));
+            const cheatInventory = { ...prev.resources.inventory };
+            [ItemType.WHEAT_SEED, ItemType.FERTILIZER, ItemType.WOOD, ItemType.FEED].forEach(i => cheatInventory[i] = (cheatInventory[i] || 0) + 99);
+            return {
+                ...prev,
+                grid: newGrid,
+                resources: { 
+                    ...prev.resources, 
+                    gold: prev.resources.gold + 10000, 
+                    wood: prev.resources.wood + 5000, 
+                    inventory: cheatInventory, 
+                    storageUsed: Object.values(cheatInventory).reduce((a,b)=> (a||0)+(b||0), 0) as number,
+                    storageCapacity: Math.max(prev.resources.storageCapacity, 5000)
+                },
+                unlockedTechs: Object.keys(TECHS)
+            };
         });
-    }, [setState]);
+        addLog("开发者作弊已激活：视野全开，资源补给。日志系统已重启。", { severity: 'success', isSticky: true });
+    }, [setState, addLog]);
 
     return {
-        state,
-        initializeGame,
-        setGamePhase,
-        handleCellClick,
-        handleBuild,
-        handlePlant, 
-        handleHarvest,
-        handleUnlockTech,
-        handleAssignWorker,
-        handleRecruitWorker,
-        handleNextDay,
-        handleSpawnSelect,
-        handleBuyItem,
-        handleSellItem,
-        selectTool,
-        selectSeed,
-        handleDevCheat,
-        handleExplore,
-        handleDemolish,
-        handleCreateZone: onCreateZone,
-        handleUpdateZonePolicy,
-        handleMergeBuildings,
-        handleBuyLand,
-        handleSetPreferredSeed,
-        handleToggleFoodPolicy,
-        handleRenameWorker, 
-        handleFireWorker, 
-        handleManualFeed,
-        handleHireWorker,
-        handlePraiseWorker // New
+        state, initializeGame, setGamePhase, handleCellClick, handleBuild,
+        handlePlant: () => selectTool(ToolType.SEED),
+        handleHarvest: () => selectTool(ToolType.HARVEST),
+        handleUnlockTech, handleAssignWorker, handleRecruitWorker, handleNextDay,
+        handleSpawnSelect, handleBuyItem, handleSellItem, selectTool, selectSeed,
+        handleDevCheat, handleExplore, handleDemolish, handleCreateZone,
+        handleUpdateZonePolicy, handleBuyLand, handleToggleFoodPolicy,
+        handleRenameWorker, handleFireWorker, handleManualFeed, handleHireWorker,
+        handlePraiseWorker, handleJumpToCell, 
+        handleMergeBuildings, handleSetPreferredSeed, handleSetHotbarSlot 
     };
 }

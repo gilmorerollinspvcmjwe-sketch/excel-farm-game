@@ -40,4 +40,5 @@ export interface GameState {
   clipboard: ClipboardContent | null;
   zones: ZoneData[];
   activeEffects: EffectEvent[]; // Visual effects bubbling on map
+  hotbar: (string | null)[]; // NEW: Stores ItemType or ToolType IDs for the belt (8 slots)
 }

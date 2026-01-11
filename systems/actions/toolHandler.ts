@@ -1,0 +1,74 @@
+
+import { CellData, ResourceState, ToolType, ItemType, DisasterType } from '../../types';
+import { ToolResult, STAMINA_COSTS, deductStamina } from './utils';
+import * as FarmingActions from './farmingActions';
+import * as HarvestActions from './harvestActions';
+import * as InteractionActions from './interactionActions';
+import * as ConstructionActions from './constructionActions';
+
+export const handleToolAction = (
+    cell: CellData, 
+    tool: ToolType, 
+    selectedSeed: ItemType | null, 
+    resources: ResourceState,
+    options: { ignoreStamina?: boolean } = {}
+): ToolResult => {
+    const staminaCost = options.ignoreStamina ? 0 : (STAMINA_COSTS[tool] || 0);
+    
+    if (resources.stamina < staminaCost) {
+        return { success: false, newCell: cell, newResources: resources, actionLog: "体力不足！请等待明天恢复。" };
+    }
+
+    // --- DISASTER HANDLING ---
+    // Some tools interact with disasters differently
+    if (cell.disasterType && cell.disasterType !== DisasterType.NONE) {
+        if (tool === ToolType.INTERACT || tool === ToolType.DESTROY || tool === ToolType.WATER) {
+            const newCell = { ...cell };
+            if (cell.disasterType === DisasterType.FIRE) {
+                 if (tool === ToolType.WATER || tool === ToolType.INTERACT) {
+                     newCell.disasterDurability = (newCell.disasterDurability || 1) - 1;
+                     const newResources = deductStamina(resources, staminaCost);
+                     
+                     if ((newCell.disasterDurability || 0) <= 0) {
+                         newCell.disasterType = DisasterType.NONE;
+                         return { success: true, newCell, newResources, actionLog: "火灾已扑灭！" };
+                     } else {
+                         return { success: true, newCell, newResources, actionLog: "正在灭火..." };
+                     }
+                 }
+            }
+            if (cell.disasterType === DisasterType.PEST) {
+                 if (tool === ToolType.INTERACT || tool === ToolType.DESTROY) {
+                     newCell.disasterType = DisasterType.NONE;
+                     const newResources = deductStamina(resources, staminaCost);
+                     return { success: true, newCell, newResources, actionLog: "害虫已清除。" };
+                 }
+            }
+        }
+    }
+
+    switch (tool) {
+        case ToolType.HOE:
+            return FarmingActions.handleHoe(cell, resources, staminaCost);
+        case ToolType.WATER:
+            return FarmingActions.handleWater(cell, resources, staminaCost);
+        case ToolType.FERTILIZE:
+            return FarmingActions.handleFertilize(cell, resources, staminaCost);
+        case ToolType.SEED:
+            return FarmingActions.handleSeed(cell, resources, staminaCost, selectedSeed);
+        case ToolType.GATHER:
+            return HarvestActions.handleGather(cell, resources, staminaCost);
+        case ToolType.HARVEST:
+            return HarvestActions.handleHarvest(cell, resources, staminaCost);
+        case ToolType.FEED:
+            return InteractionActions.handleFeed(cell, resources, staminaCost);
+        case ToolType.INTERACT:
+            return InteractionActions.handleInteract(cell, resources, staminaCost);
+        case ToolType.BUILD:
+            return ConstructionActions.handleBuildProgress(cell, resources, staminaCost);
+        case ToolType.DESTROY:
+            return ConstructionActions.handleDestroy(cell, resources, staminaCost);
+        default:
+            return { success: false, newCell: cell, newResources: resources };
+    }
+};

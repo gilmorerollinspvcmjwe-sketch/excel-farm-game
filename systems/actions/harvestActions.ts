@@ -1,0 +1,211 @@
+
+import { CellData, CellType, ItemType, ResourceState, TerrainType, BiomeType } from '../../types';
+import { ITEMS } from '../../data/items';
+import { ToolResult, addToInventory, deductStamina, createEffect, getRandomInt } from './utils';
+import * as FishingSystem from '../fishingSystem';
+
+export const getPotentialDrops = (cell: CellData): { item: ItemType; chance: string }[] => {
+    // This function can be expanded for UI tooltips
+    return [];
+};
+
+export const handleGather = (cell: CellData, resources: ResourceState, staminaCost: number): ToolResult => {
+    const newCell = { ...cell };
+    const effects = [];
+    
+    // SPECIAL: Gather Manure from Barn
+    if (cell.type === CellType.BARN && (cell.manureCount || 0) > 0) {
+        const amount = cell.manureCount || 0;
+        const addRes = addToInventory(resources, ItemType.MANURE, amount);
+        if (!addRes.success) return { success: false, newCell, newResources: resources, actionLog: "仓库已满！" };
+        
+        const newResources = deductStamina(addRes.newResources, staminaCost);
+        newCell.manureCount = 0;
+        effects.push(createEffect(cell.id, `+${amount} 粪便`));
+        return { success: true, newCell, newResources, actionLog: `清理了 ${amount} 堆粪便。`, effects };
+    }
+
+    if (cell.type !== CellType.EMPTY && cell.type !== CellType.CAMP) {
+            return { success: false, newCell, newResources: resources, actionLog: "无法在已有建筑上采集资源。" };
+    }
+    if (cell.resourceAmount <= 0) {
+        return { success: false, newCell, newResources: resources, actionLog: "该地块资源已枯竭。" };
+    }
+    
+    let droppedItem: ItemType | null = null;
+    let amount = 1; 
+    let chance = Math.random();
+
+    if (cell.terrain === TerrainType.MOUNTAIN) {
+        if (chance < 0.7) droppedItem = ItemType.STONE;
+        else if (chance < 0.9) droppedItem = ItemType.COAL;
+        else droppedItem = ItemType.IRON_ORE;
+    } else if (cell.biome === BiomeType.FOREST && cell.terrain !== TerrainType.WATER) {
+        if (chance < 0.8) droppedItem = ItemType.WOOD;
+        else if (chance < 0.9) droppedItem = ItemType.BERRY;
+        else droppedItem = ItemType.HERB;
+    } else if (cell.terrain === TerrainType.PLAINS) {
+            if (chance < 0.6) droppedItem = ItemType.FIBER;
+            else droppedItem = ItemType.BERRY;
+    } else if (cell.terrain === TerrainType.WATER) {
+        return { success: false, newCell, newResources: resources, actionLog: "你需要工具才能在水中作业。" };
+    }
+
+    if (droppedItem) {
+        // Quality Check for Gathered Items (Simplified: 10% chance for Premium Berry)
+        if (droppedItem === ItemType.BERRY) {
+            const premId = `${ItemType.BERRY}_PREM`;
+            if (ITEMS[premId] && Math.random() < 0.1) {
+                droppedItem = premId;
+            }
+        }
+
+        const addRes = addToInventory(resources, droppedItem, amount);
+        if (!addRes.success) {
+            return { success: false, newCell, newResources: resources, actionLog: "仓库已满！" };
+        }
+        const newResources = deductStamina(addRes.newResources, staminaCost);
+        newCell.resourceAmount -= 1;
+        
+        effects.push(createEffect(cell.id, `+${amount} ${ITEMS[droppedItem].name}`));
+        return { 
+            success: true, 
+            newCell, 
+            newResources, 
+            actionLog: `采集获得: ${ITEMS[droppedItem].name} x${amount} (剩余储量: ${newCell.resourceAmount})`,
+            effects
+        };
+    }
+    
+    return { success: false, newCell, newResources: deductStamina(resources, staminaCost), actionLog: "什么也没找到。" };
+};
+
+export const handleHarvest = (cell: CellData, resources: ResourceState, staminaCost: number): ToolResult => {
+    const newCell = { ...cell };
+    const effects = [];
+    const mergeSize = (newCell.mergeData?.width || 1) * (newCell.mergeData?.height || 1);
+
+    // 1. FISHING HUT HARVEST
+    if (cell.type === CellType.FISHING_HUT) {
+        const fishRes = FishingSystem.harvestFish(newCell);
+        if (fishRes.success) {
+            const addRes = addToInventory(resources, fishRes.items[0].item, fishRes.items[0].count);
+            if (addRes.success) {
+                const newResources = deductStamina(addRes.newResources, staminaCost);
+                effects.push(createEffect(cell.id, `+${fishRes.items[0].count} ${ITEMS[fishRes.items[0].item].name}`));
+                return { success: true, newCell: fishRes.newCell, newResources, actionLog: fishRes.message, effects };
+            } else {
+                return { success: false, newCell, newResources: resources, actionLog: "仓库已满！" };
+            }
+        } else {
+                return { success: false, newCell, newResources: resources, actionLog: fishRes.message };
+        }
+    }
+
+    // 2. CROPS & ANIMALS
+    if (cell.item) {
+        const itemDef = ITEMS[cell.item];
+        if (!itemDef.isAnimal && cell.readyToHarvest) {
+            const harvestItem = itemDef.harvestItem || cell.item;
+            const baseCount = getRandomInt(itemDef.harvestMin || 1, itemDef.harvestMax || 1);
+            
+            // --- Quality Roll Logic ---
+            // Score = (Fertility * 100) + (Fertilizer * 50) + (Luck 0-100)
+            const fertilityScore = (newCell.fertility || 1.0) * 100;
+            const fertilizerBonus = (newCell.fertilizerTurns || 0) > 0 ? 50 : 0;
+            const luckScore = Math.random() * 100;
+            const totalScore = fertilityScore + fertilizerBonus + luckScore;
+            
+            const eliteId = `${harvestItem}_ELITE`;
+            const premiumId = `${harvestItem}_PREM`;
+            let finalItemId = harvestItem;
+            let isPremium = false;
+            let isElite = false;
+
+            // Thresholds:
+            // Elite: > 260 (Very hard, needs Fertilizer + Good Terrain + Good Luck)
+            // Premium: > 180 (Easier than before)
+            if (ITEMS[eliteId] && totalScore > 260) {
+                finalItemId = eliteId;
+                isElite = true;
+            } else if (ITEMS[premiumId] && totalScore > 180) {
+                finalItemId = premiumId;
+                isPremium = true;
+            }
+
+            const totalCount = baseCount * mergeSize;
+            
+            const addRes = addToInventory(resources, finalItemId, totalCount);
+            if (!addRes.success) return { success: false, newCell, newResources: resources, actionLog: "仓库已满！无法收获。" };
+            const newResources = deductStamina(addRes.newResources, staminaCost);
+            
+            let itemName = ITEMS[finalItemId].name;
+            let msg = `收获: ${itemName} x${totalCount}`;
+            
+            if (isElite) {
+                msg = `👑 获得传说级作物: ${itemName} x${totalCount}!`;
+                effects.push(createEffect(cell.id, `👑 传说!`, 'RESOURCE'));
+            } else if (isPremium) {
+                msg = `✨ 获得优选作物: ${itemName} x${totalCount}!`;
+                effects.push(createEffect(cell.id, `🌟 优选!`, 'RESOURCE'));
+            }
+
+            effects.push(createEffect(cell.id, `+${totalCount} ${itemName}`));
+
+            if (itemDef.regrows) {
+                newCell.readyToHarvest = false;
+                newCell.currentStage = (itemDef.maxStages || 2) - 1; 
+                const stagePercent = 100 / (itemDef.maxStages || 1);
+                newCell.growth = newCell.currentStage * stagePercent;
+                msg += " (再生长)";
+            } else {
+                newCell.item = undefined;
+                newCell.growth = 0;
+                newCell.currentStage = 0;
+                newCell.readyToHarvest = false;
+            }
+            return { success: true, newCell, newResources, actionLog: msg, effects };
+        }
+
+        if (itemDef.isAnimal && cell.productReady) {
+            const productItem = itemDef.productItem;
+            const count = (cell.productCount || 1) * mergeSize;
+            if (productItem) {
+                // Animal Quality Logic (Simpler: Based on Happiness)
+                let finalProduct = productItem;
+                const premiumProd = `${productItem}_PREM`;
+                let isPremium = false;
+                
+                if (ITEMS[premiumProd] && (cell.happiness || 0) >= 90 && Math.random() < 0.4) {
+                    finalProduct = premiumProd;
+                    isPremium = true;
+                }
+
+                const addRes = addToInventory(resources, finalProduct, count);
+                if (!addRes.success) return { success: false, newCell, newResources: resources, actionLog: "仓库已满！无法收集产品。" };
+                const newResources = deductStamina(addRes.newResources, staminaCost);
+                newCell.productReady = false;
+                newCell.productCount = 0;
+                
+                const prodName = ITEMS[finalProduct].name;
+                if (isPremium) {
+                    effects.push(createEffect(cell.id, `🌟 优选!`, 'RESOURCE'));
+                }
+                effects.push(createEffect(cell.id, `+${count} ${prodName}`));
+                
+                return { success: true, newCell, newResources, actionLog: `收集: ${prodName} x${count}`, effects };
+            }
+        }
+
+        if (cell.witheringCount >= 3) {
+            newCell.item = undefined;
+            newCell.growth = 0;
+            newCell.witheringCount = 0;
+            newCell.readyToHarvest = false;
+            newCell.productReady = false;
+            return { success: true, newCell, newResources: deductStamina(resources, staminaCost), actionLog: "清理了残骸。" };
+        }
+        return { success: false, newCell, newResources: resources };
+    }
+    return { success: false, newCell, newResources: resources };
+};

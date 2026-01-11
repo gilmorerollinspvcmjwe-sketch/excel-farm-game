@@ -9,7 +9,8 @@ import {
   VisibilityState, 
   DiscoveryType, 
   DisasterType,
-  ZonePolicy 
+  ZonePolicy,
+  HazardType
 } from './enums';
 
 export interface ZoneData {
@@ -34,7 +35,6 @@ export interface ConstructionData {
     totalDuration: number;   
 }
 
-// New Interface for Fishing State
 export interface FishingData {
     activeBait: ItemType | null;
     catchTimer: number; // Days remaining
@@ -64,6 +64,9 @@ export interface CellData {
   workerId?: string | null; 
   terrain: TerrainType;
   biome: BiomeType;
+  hazardType?: HazardType;    // NEW
+  hazardDurability?: number;  // NEW: HP for clearing
+  temperature?: number;       // NEW: Environmental factor
   fertility: number; 
   resourceValue: number; 
   resourceAmount: number; 
@@ -78,7 +81,7 @@ export interface CellData {
   constructionData?: ConstructionData;
   zoneId?: string;
   preferredSeed?: ItemType;
-  fishingData?: FishingData; // New
+  fishingData?: FishingData; 
 }
 
 export interface BuildingCost {

@@ -5,6 +5,8 @@ export interface TerrainRatios {
     water: number;
     plains: number;
     mountain: number;
+    desert: number; // NEW
+    snow: number;   // NEW
 }
 
 export interface MapConfig {
@@ -13,6 +15,7 @@ export interface MapConfig {
   terrainRatios: TerrainRatios;
   resourceRichness: number;
   mysteryFrequency: number;
+  hazardDensity: number; // NEW: 1-10
   seed: string;
 }
 

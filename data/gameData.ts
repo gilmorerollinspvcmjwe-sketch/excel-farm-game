@@ -24,7 +24,7 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     cost: { gold: 0, wood: 0 },
     description: "农场的核心。",
     effectDescription: "自带 50 存储空间。",
-    allowedTerrains: [TerrainType.PLAINS],
+    allowedTerrains: [TerrainType.PLAINS, TerrainType.DESERT, TerrainType.SNOW], // Extended allowed
     workerCapacity: 0,
     storageBonus: 50,
     buildTime: 0 
@@ -136,7 +136,7 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     description: "建在水上的设施。",
     effectDescription: "投放诱饵，等待收获。",
     allowedTerrains: [TerrainType.WATER],
-    requiredTech: "AGRICULTURE_1", // Reusing aggro tech for now
+    requiredTech: "AGRICULTURE_1", 
     workerCapacity: 1,
     buildTime: 2,
     iconName: 'Anchor'
@@ -148,7 +148,7 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     cost: { gold: 600, wood: 150 },
     description: "治疗生病的员工。",
     effectDescription: "收容病号，草药治疗效果提升 20%。",
-    workerCapacity: 1, // Holds 1 patient
+    workerCapacity: 1, 
     buildTime: 3,
     iconName: 'HeartPulse'
   },
@@ -233,5 +233,17 @@ export const TERRAINS: Record<string, TerrainDef> = {
     name: "水域",
     buildable: false,
     description: "河流或湖泊。"
+  },
+  [TerrainType.DESERT]: {
+    type: TerrainType.DESERT,
+    name: "荒漠",
+    buildable: true,
+    description: "干燥炎热，适合耐旱作物。"
+  },
+  [TerrainType.SNOW]: {
+    type: TerrainType.SNOW,
+    name: "雪地",
+    buildable: true,
+    description: "寒冷冻土，作物生长缓慢。"
   }
 };

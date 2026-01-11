@@ -1,0 +1,140 @@
+
+import { CellData, ResourceState, EnvironmentState, WeatherType, SeasonType, CellType, SoilState, BuildingCategory, WorkerData, DisasterType, ZonePolicy, BiomeType, ItemType, EffectEvent } from '../../types';
+import { BUILDINGS } from '../../data/gameData';
+import { ITEMS } from '../../data/items';
+import * as WorkerSystem from '../workerSystem';
+import * as EnvironmentSystem from '../environmentSystem';
+import * as FishingSystem from '../fishingSystem';
+import { StructuredLog } from '../workers/workerSimulation';
+
+const getRandomInt = (min: number, max: number) => Math.floor(Math.random() * (max - min + 1)) + min;
+
+export const processDayCycle = (
+    grid: CellData[][], 
+    currentResources: ResourceState, 
+    environment: EnvironmentState | undefined,
+    zones: any[] | undefined,
+    workers: WorkerData[] 
+): { newGrid: CellData[][], newResources: ResourceState, income: number, structuredLogs: StructuredLog[], updatedWorkers: WorkerData[], effects: EffectEvent[] } => {
+    let income = 0; 
+    let cycleStructuredLogs: StructuredLog[] = [];
+    let cycleEffects: EffectEvent[] = [];
+    
+    let newRes = { ...currentResources, stamina: currentResources.maxStamina };
+    let newWorkers = [...workers];
+    
+    const currentWeather = environment ? environment.currentWeather : WeatherType.SUNNY;
+    const currentSeason = environment ? environment.currentSeason : SeasonType.SPRING;
+
+    // --- 0. Weather Effects Pre-calculation ---
+    let tempGrid = grid.map(row => row.map(cell => {
+        let c = { ...cell };
+        if (currentWeather === WeatherType.RAIN && c.type === CellType.FARM && c.soilState === SoilState.TILLED) {
+            c.isWatered = true;
+        }
+        return c;
+    }));
+
+    // --- 1. Worker Automation Phase ---
+    const automationResult = WorkerSystem.runWorkerAutomation(tempGrid, newRes);
+    let newGrid = automationResult.newGrid;
+    newRes = automationResult.newResources;
+    automationResult.logs.forEach(msg => cycleStructuredLogs.push({ message: msg, severity: 'normal' }));
+    if (automationResult.effects.length > 0) {
+        cycleEffects.push(...automationResult.effects);
+    }
+    
+    // --- 2. Natural Growth & Construction Phase ---
+    const fishingResult = FishingSystem.updateFishingCells(newGrid, currentWeather, currentSeason);
+    newGrid = fishingResult.newGrid;
+    fishingResult.logs.forEach(msg => cycleStructuredLogs.push({ message: msg, severity: 'normal' }));
+
+    newGrid = newGrid.map(row => row.map(cell => {
+        let newCell = { ...cell };
+        const bDef = BUILDINGS[newCell.type];
+        
+        // --- CONSTRUCTION LOGIC ---
+        if (newCell.type === CellType.CONSTRUCTION && newCell.constructionData && newCell.workerId) {
+            newCell.constructionData.currentProgress += 1;
+            if (newCell.constructionData.currentProgress >= newCell.constructionData.totalDuration) {
+                const targetType = newCell.constructionData.targetBuildingType;
+                const targetDef = BUILDINGS[targetType];
+                newCell.type = targetType;
+                newCell.constructionData = undefined;
+                const wIndex = newWorkers.findIndex(w => w.id === newCell.workerId);
+                if (wIndex !== -1) {
+                    newWorkers[wIndex] = { ...newWorkers[wIndex], assignedCellId: null };
+                    newCell.workerId = null; 
+                }
+                if (targetDef.storageBonus) newRes.storageCapacity += targetDef.storageBonus;
+                if (targetDef.type === CellType.HOUSE) newRes.maxPopulation += 2;
+                if (targetDef.type === CellType.CAMP) newRes.maxPopulation += 1;
+                if (targetDef.type === CellType.FISHING_HUT) newCell.fishingData = FishingSystem.initializeFishingHut();
+
+                cycleStructuredLogs.push({ message: `${targetDef.name} 建造完成！`, severity: 'success', cellId: newCell.id });
+                return newCell;
+            }
+            return newCell;
+        }
+
+        let speedMultiplier = 1.0;
+        if (newCell.zoneId && zones) {
+            const zone = zones.find((z: any) => z.id === newCell.zoneId);
+            if (zone) {
+                if (zone.policy === ZonePolicy.AGRICULTURE_SUPPORT) {
+                    if (bDef && bDef.category === BuildingCategory.FOOD) speedMultiplier += 0.2;
+                }
+            }
+        }
+
+        if (newCell.disasterType === DisasterType.PEST) return newCell; 
+        
+        // Crops
+        if (newCell.type === CellType.FARM && newCell.item) {
+            const itemDef = ITEMS[newCell.item];
+            if (!itemDef.isAnimal) {
+                if (newCell.isWatered && !newCell.readyToHarvest) {
+                    const finalSpeed = Math.max(0, (newCell.fertility + ((newCell.fertilizerTurns || 0) > 0 ? 0.8 : 0)) * speedMultiplier);
+                    newCell.growth = Math.min(100, newCell.growth + (100 / (itemDef.daysToGrow || 1)) * finalSpeed);
+                    if (newCell.growth >= 100) newCell.readyToHarvest = true;
+                }
+            }
+        }
+
+        // Animals
+        if (newCell.type === CellType.BARN && newCell.item) {
+             const itemDef = ITEMS[newCell.item];
+             if (itemDef.isAnimal) {
+                 newCell.happiness = Math.max(0, Math.min(100, (newCell.happiness || 50) + (newCell.fedToday ? 5 : -10)));
+                 if (newCell.fedToday && newCell.growth < 100) {
+                     newCell.growth = Math.min(100, newCell.growth + (100 / (itemDef.daysToGrow || 1)) * speedMultiplier);
+                 }
+                 if (newCell.growth >= 100 && newCell.fedToday && !newCell.productReady) {
+                     if (Math.random() < (newCell.happiness / 100)) {
+                         newCell.productReady = true;
+                         newCell.productCount = getRandomInt(itemDef.productMin || 1, itemDef.productMax || 1);
+                         cycleStructuredLogs.push({ message: `${newCell.id} 的 ${itemDef.name} 产出了副产品。`, severity: 'normal', cellId: newCell.id });
+                     }
+                 }
+                 newCell.fedToday = false;
+             }
+        }
+        newCell.isWatered = false;
+        return newCell;
+    }));
+
+    // --- 3. Worker Consumption Phase ---
+    const currentDay = environment ? environment.seasonDay + (environment.currentSeason === SeasonType.SUMMER ? 10 : environment.currentSeason === SeasonType.AUTUMN ? 20 : environment.currentSeason === SeasonType.WINTER ? 30 : 0) : 0; 
+    
+    const consumptionRes = WorkerSystem.processWorkerConsumption(newRes, newWorkers, currentDay, environment, newGrid);
+    newRes = consumptionRes.newResources;
+    newWorkers = consumptionRes.updatedWorkers; 
+    cycleStructuredLogs.push(...consumptionRes.structuredLogs);
+    
+    // --- 4. Disaster Phase ---
+    const disasterRes = EnvironmentSystem.applyDisasterEffects(newGrid);
+    newGrid = disasterRes.newGrid;
+    disasterRes.logs.forEach(msg => cycleStructuredLogs.push({ message: msg, severity: 'critical' }));
+
+    return { newGrid, newResources: newRes, income, structuredLogs: cycleStructuredLogs, updatedWorkers: newWorkers, effects: cycleEffects };
+};
