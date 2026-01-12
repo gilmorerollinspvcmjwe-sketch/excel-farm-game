@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { IconSheet } from '../Icons';
 import { NetworkState } from '../../types';
 import { ArrowLeft, Users, Plus, LogIn, Loader2, Copy, Check, ArrowRight, Lock, AlertCircle } from 'lucide-react';
@@ -20,25 +20,50 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({ networkState, onCreate
     const [isCopied, setIsCopied] = useState(false);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-    const handleCreate = async () => {
-        setErrorMsg(null);
-        setMode('WAITING');
-        const success = await onCreateRoom(nickname, password);
-        if (!success) {
-            setMode('MENU');
-            setErrorMsg("创建房间失败，请检查网络或 Supabase RLS 设置。");
+    // Timeout Ref
+    const timeoutRef = React.useRef<any>(null);
+
+    const clearTimeoutLock = () => {
+        if (timeoutRef.current) {
+            clearTimeout(timeoutRef.current);
+            timeoutRef.current = null;
         }
     };
 
-    const handleJoin = async () => {
-        if(!roomCode.trim()) return;
+    const handleWithTimeout = async (action: () => Promise<boolean>, errorPrefix: string) => {
         setErrorMsg(null);
         setMode('WAITING');
-        const success = await onJoinRoom(roomCode.toUpperCase(), nickname, password);
-        if (!success) {
-            setMode('JOIN'); // Stay in Join mode so they can retry
-            setErrorMsg("加入房间失败：房间不存在、密码错误或服务器拒绝。");
+        clearTimeoutLock();
+
+        // Safety Timeout: If network hangs for 15s, force reset
+        timeoutRef.current = setTimeout(() => {
+            setMode((prev) => prev === 'WAITING' ? 'MENU' : prev);
+            setErrorMsg("请求超时。请检查网络连接或 Supabase RLS 策略。");
+        }, 15000);
+
+        try {
+            const success = await action();
+            clearTimeoutLock();
+            
+            if (!success) {
+                // If the action returned false explicitly (handled error)
+                // We keep the mode if it was join (to retry), or menu if create
+                setMode((prev) => prev === 'WAITING' ? (errorPrefix.includes("加入") ? 'JOIN' : 'MENU') : prev);
+                // Note: The hook usually adds a log, but we also want UI feedback
+                if (!errorMsg) setErrorMsg(`${errorPrefix}失败，请查看右下角日志或控制台。`);
+            }
+        } catch (e: any) {
+            clearTimeoutLock();
+            console.error(e);
+            setMode('MENU');
+            setErrorMsg(`发生未知错误: ${e.message || e}`);
         }
+    };
+
+    const handleCreate = () => handleWithTimeout(() => onCreateRoom(nickname, password), "创建房间");
+    const handleJoin = () => {
+        if(!roomCode.trim()) return;
+        handleWithTimeout(() => onJoinRoom(roomCode.toUpperCase(), nickname, password), "加入房间");
     };
 
     const copyCode = () => {
@@ -48,6 +73,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({ networkState, onCreate
             setTimeout(() => setIsCopied(false), 2000);
         }
     };
+
+    useEffect(() => {
+        return () => clearTimeoutLock();
+    }, []);
 
     // Connected View
     if (networkState.isConnected && networkState.roomId) {
@@ -191,7 +220,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({ networkState, onCreate
                             <div className="mt-6 flex flex-col items-center text-gray-500 py-4">
                                 <Loader2 size={32} className="animate-spin text-green-600 mb-2"/>
                                 <span className="text-sm">正在连接服务器...</span>
-                                <div className="text-xs text-gray-400 mt-2">若长时间无响应，请检查 Supabase RLS 策略。</div>
+                                <div className="text-xs text-gray-400 mt-2">若长时间无响应，请检查 Supabase 控制台的 RLS 策略。</div>
                                 <button onClick={() => setMode('MENU')} className="text-xs text-red-400 mt-4 underline">取消</button>
                             </div>
                         )}

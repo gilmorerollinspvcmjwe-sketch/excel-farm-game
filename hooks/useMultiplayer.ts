@@ -16,13 +16,71 @@ export const useMultiplayer = (
     // --- 1. ROOM MANAGEMENT ---
 
     const handleCreateRoom = async (nickname: string, password?: string): Promise<boolean> => {
-        addLog("正在创建房间...", { type: 'system' });
+        addLog("发起创建房间请求...", { type: 'system' });
+        console.log("Multiplayer: Creating Room...");
         const playerAvatar = Math.floor(Math.random() * 39) + 1;
-        const res = await NetworkSystem.createRoom(state.playerId, password);
         
-        if (res.success && res.roomId) {
-            const joinRes = await NetworkSystem.joinRoom(
-                res.roomId, 
+        try {
+            const res = await NetworkSystem.createRoom(state.playerId, password);
+            console.log("Multiplayer: Create Room Result:", res);
+
+            if (res.success && res.roomId) {
+                console.log("Multiplayer: Joining created room...");
+                const joinRes = await NetworkSystem.joinRoom(
+                    res.roomId, 
+                    { uid: state.playerId, nickname, avatarRef: playerAvatar },
+                    (players) => setState(prev => ({ ...prev, network: { ...prev.network, activePlayers: players } })),
+                    (event) => {
+                        if (event.type === 'CURSOR') {
+                            setState(prev => {
+                                const updatedPlayers = prev.network.activePlayers.map(p => 
+                                    p.uid === event.uid ? { ...p, cursorX: event.x, cursorY: event.y } : p
+                                );
+                                return { ...prev, network: { ...prev.network, activePlayers: updatedPlayers } };
+                            });
+                        }
+                    },
+                    password
+                );
+                console.log("Multiplayer: Self-Join Result:", joinRes);
+
+                if (joinRes.success) {
+                    setState(prev => ({
+                        ...prev,
+                        gamePhase: GamePhase.GAME_SETUP, // Host goes to setup
+                        network: {
+                            ...prev.network,
+                            isConnected: true,
+                            roomId: res.roomId || null,
+                            isHost: true,
+                            activePlayers: [{ uid: state.playerId, nickname, avatarRef: playerAvatar, isOnline: true, lastActive: new Date().toISOString() }]
+                        }
+                    }));
+                    addLog(`房间 ${res.roomId} 创建成功！`, { severity: 'success' });
+                    return true;
+                } else {
+                    addLog(`加入房间失败: ${joinRes.error}`, { severity: 'warning' });
+                    return false;
+                }
+            } else {
+                console.error("Multiplayer: Create failed", res.error);
+                addLog(`创建失败: ${res.error}`, { severity: 'warning' });
+                return false;
+            }
+        } catch (e: any) {
+            console.error("Multiplayer: Unexpected Exception", e);
+            addLog(`系统错误: ${e.message}`, { severity: 'critical' });
+            return false;
+        }
+    };
+
+    const handleJoinRoom = async (roomId: string, nickname: string, password?: string): Promise<boolean> => {
+        addLog(`正在加入房间 ${roomId}...`, { type: 'system' });
+        const playerAvatar = Math.floor(Math.random() * 39) + 1;
+        
+        try {
+            const res = await NetworkSystem.joinRoom(
+                roomId, 
                 { uid: state.playerId, nickname, avatarRef: playerAvatar },
                 (players) => setState(prev => ({ ...prev, network: { ...prev.network, activePlayers: players } })),
                 (event) => {
@@ -38,68 +96,28 @@ export const useMultiplayer = (
                 password
             );
 
-            if (joinRes.success) {
+            if (res.success) {
+                const initialPlayers = await NetworkSystem.fetchInitialPlayers(roomId);
                 setState(prev => ({
                     ...prev,
-                    gamePhase: GamePhase.GAME_SETUP, // Host goes to setup
+                    gamePhase: GamePhase.LOBBY, // Guest waits in Lobby
                     network: {
                         ...prev.network,
                         isConnected: true,
-                        roomId: res.roomId || null,
-                        isHost: true,
-                        activePlayers: [{ uid: state.playerId, nickname, avatarRef: playerAvatar, isOnline: true, lastActive: new Date().toISOString() }]
+                        roomId,
+                        isHost: false,
+                        activePlayers: initialPlayers
                     }
                 }));
-                addLog(`房间 ${res.roomId} 创建成功！`, { severity: 'success' });
+                addLog(`成功加入房间 ${roomId}。`, { severity: 'success' });
                 return true;
             } else {
-                addLog(`加入房间失败: ${joinRes.error}`, { severity: 'warning' });
+                addLog(`加入失败: ${res.error}`, { severity: 'warning' });
                 return false;
             }
-        } else {
-            addLog(`创建失败: ${res.error}`, { severity: 'warning' });
-            return false;
-        }
-    };
-
-    const handleJoinRoom = async (roomId: string, nickname: string, password?: string): Promise<boolean> => {
-        addLog(`正在加入房间 ${roomId}...`, { type: 'system' });
-        const playerAvatar = Math.floor(Math.random() * 39) + 1;
-        
-        const res = await NetworkSystem.joinRoom(
-            roomId, 
-            { uid: state.playerId, nickname, avatarRef: playerAvatar },
-            (players) => setState(prev => ({ ...prev, network: { ...prev.network, activePlayers: players } })),
-            (event) => {
-                if (event.type === 'CURSOR') {
-                    setState(prev => {
-                        const updatedPlayers = prev.network.activePlayers.map(p => 
-                            p.uid === event.uid ? { ...p, cursorX: event.x, cursorY: event.y } : p
-                        );
-                        return { ...prev, network: { ...prev.network, activePlayers: updatedPlayers } };
-                    });
-                }
-            },
-            password
-        );
-
-        if (res.success) {
-            const initialPlayers = await NetworkSystem.fetchInitialPlayers(roomId);
-            setState(prev => ({
-                ...prev,
-                gamePhase: GamePhase.LOBBY, // Guest waits in Lobby
-                network: {
-                    ...prev.network,
-                    isConnected: true,
-                    roomId,
-                    isHost: false,
-                    activePlayers: initialPlayers
-                }
-            }));
-            addLog(`成功加入房间 ${roomId}。`, { severity: 'success' });
-            return true;
-        } else {
-            addLog(`加入失败: ${res.error}`, { severity: 'warning' });
+        } catch (e: any) {
+            console.error("Multiplayer: Join Exception", e);
+            addLog(`加入错误: ${e.message}`, { severity: 'critical' });
             return false;
         }
     };
