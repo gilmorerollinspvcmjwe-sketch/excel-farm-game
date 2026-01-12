@@ -157,14 +157,6 @@ export default function App() {
                   activeEffects={state.activeEffects}
                 />
                 
-                {state.gamePhase === GamePhase.PLAYING && (
-                    <ChatBox 
-                      logs={state.logs} 
-                      onJumpToCell={handleJumpToCell}
-                      onJumpToWorker={(id) => setActiveView('STAFF')}
-                    />
-                )}
-
                 <Sidebar
                   selectedCell={state.selectedCells.length > 0 ? state.selectedCells[state.selectedCells.length - 1] : null} 
                   selectedCells={state.selectedCells}
@@ -217,6 +209,19 @@ export default function App() {
                 onPraiseWorker={handlePraiseWorker}
             />
         )}
+        
+        {/* Global ChatBox - Visible in both views if game is playing */}
+        {state.gamePhase === GamePhase.PLAYING && (
+            <ChatBox 
+              logs={state.logs} 
+              onJumpToCell={(id) => {
+                  setActiveView('MAP');
+                  handleJumpToCell(id);
+              }}
+              onJumpToWorker={(id) => setActiveView('STAFF')}
+            />
+        )}
+
       </div>
     </div>
   );

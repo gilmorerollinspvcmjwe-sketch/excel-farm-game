@@ -56,22 +56,40 @@ export const processDayCycle = (
         // --- CONSTRUCTION LOGIC ---
         if (newCell.type === CellType.CONSTRUCTION && newCell.constructionData && newCell.workerId) {
             newCell.constructionData.currentProgress += 1;
+            
+            // Check for completion
             if (newCell.constructionData.currentProgress >= newCell.constructionData.totalDuration) {
                 const targetType = newCell.constructionData.targetBuildingType;
                 const targetDef = BUILDINGS[targetType];
+                
+                // Update Cell Type
                 newCell.type = targetType;
                 newCell.constructionData = undefined;
-                const wIndex = newWorkers.findIndex(w => w.id === newCell.workerId);
-                if (wIndex !== -1) {
-                    newWorkers[wIndex] = { ...newWorkers[wIndex], assignedCellId: null };
+                
+                // --- WORKER ASSIGNMENT LOGIC FIX ---
+                // If the new building needs workers (capacity > 0), keep the builder assigned as operator.
+                // If it's a passive building (House, Warehouse), free the builder.
+                if (targetDef.workerCapacity > 0) {
+                    // Keep worker assigned. 
+                    // workerId on cell remains same.
+                    // assignedCellId on worker remains same.
+                    cycleStructuredLogs.push({ message: `${targetDef.name} 建造完成！工人自动转为运营。`, severity: 'success', cellId: newCell.id });
+                } else {
+                    // Free worker
+                    const wIndex = newWorkers.findIndex(w => w.id === newCell.workerId);
+                    if (wIndex !== -1) {
+                        newWorkers[wIndex] = { ...newWorkers[wIndex], assignedCellId: null };
+                    }
                     newCell.workerId = null; 
+                    cycleStructuredLogs.push({ message: `${targetDef.name} 建造完成！工人已释放。`, severity: 'success', cellId: newCell.id });
                 }
+
+                // Apply Bonuses
                 if (targetDef.storageBonus) newRes.storageCapacity += targetDef.storageBonus;
                 if (targetDef.type === CellType.HOUSE) newRes.maxPopulation += 2;
                 if (targetDef.type === CellType.CAMP) newRes.maxPopulation += 1;
                 if (targetDef.type === CellType.FISHING_HUT) newCell.fishingData = FishingSystem.initializeFishingHut();
 
-                cycleStructuredLogs.push({ message: `${targetDef.name} 建造完成！`, severity: 'success', cellId: newCell.id });
                 return newCell;
             }
             return newCell;
