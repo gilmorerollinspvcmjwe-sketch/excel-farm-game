@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { GameState, NetworkState, LogEntry, TurnState, GamePhase } from '../types';
 import * as NetworkSystem from '../systems/networkSystem';
 import * as EnvironmentSystem from '../systems/environmentSystem';
@@ -15,7 +15,7 @@ export const useMultiplayer = (
 
     // --- 1. ROOM MANAGEMENT ---
 
-    const handleCreateRoom = async (nickname: string, password?: string) => {
+    const handleCreateRoom = async (nickname: string, password?: string): Promise<boolean> => {
         addLog("正在创建房间...", { type: 'system' });
         const playerAvatar = Math.floor(Math.random() * 39) + 1;
         const res = await NetworkSystem.createRoom(state.playerId, password);
@@ -51,13 +51,18 @@ export const useMultiplayer = (
                     }
                 }));
                 addLog(`房间 ${res.roomId} 创建成功！`, { severity: 'success' });
+                return true;
+            } else {
+                addLog(`加入房间失败: ${joinRes.error}`, { severity: 'warning' });
+                return false;
             }
         } else {
             addLog(`创建失败: ${res.error}`, { severity: 'warning' });
+            return false;
         }
     };
 
-    const handleJoinRoom = async (roomId: string, nickname: string, password?: string) => {
+    const handleJoinRoom = async (roomId: string, nickname: string, password?: string): Promise<boolean> => {
         addLog(`正在加入房间 ${roomId}...`, { type: 'system' });
         const playerAvatar = Math.floor(Math.random() * 39) + 1;
         
@@ -92,8 +97,10 @@ export const useMultiplayer = (
                 }
             }));
             addLog(`成功加入房间 ${roomId}。`, { severity: 'success' });
+            return true;
         } else {
             addLog(`加入失败: ${res.error}`, { severity: 'warning' });
+            return false;
         }
     };
 

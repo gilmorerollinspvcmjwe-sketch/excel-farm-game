@@ -2,12 +2,12 @@
 import React, { useState } from 'react';
 import { IconSheet } from '../Icons';
 import { NetworkState } from '../../types';
-import { ArrowLeft, Users, Plus, LogIn, Loader2, Copy, Check, ArrowRight, Lock } from 'lucide-react';
+import { ArrowLeft, Users, Plus, LogIn, Loader2, Copy, Check, ArrowRight, Lock, AlertCircle } from 'lucide-react';
 
 interface LobbyScreenProps {
     networkState: NetworkState;
-    onCreateRoom: (nickname: string, password?: string) => void;
-    onJoinRoom: (roomId: string, nickname: string, password?: string) => void;
+    onCreateRoom: (nickname: string, password?: string) => Promise<boolean>;
+    onJoinRoom: (roomId: string, nickname: string, password?: string) => Promise<boolean>;
     onBack: () => void;
     onStartGame: () => void; // Host only triggers map setup
 }
@@ -18,16 +18,27 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({ networkState, onCreate
     const [password, setPassword] = useState('');
     const [mode, setMode] = useState<'MENU' | 'JOIN' | 'WAITING'>('MENU');
     const [isCopied, setIsCopied] = useState(false);
+    const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-    const handleCreate = () => {
+    const handleCreate = async () => {
+        setErrorMsg(null);
         setMode('WAITING');
-        onCreateRoom(nickname, password);
+        const success = await onCreateRoom(nickname, password);
+        if (!success) {
+            setMode('MENU');
+            setErrorMsg("创建房间失败，请检查网络或 Supabase RLS 设置。");
+        }
     };
 
-    const handleJoin = () => {
+    const handleJoin = async () => {
         if(!roomCode.trim()) return;
+        setErrorMsg(null);
         setMode('WAITING');
-        onJoinRoom(roomCode.toUpperCase(), nickname, password);
+        const success = await onJoinRoom(roomCode.toUpperCase(), nickname, password);
+        if (!success) {
+            setMode('JOIN'); // Stay in Join mode so they can retry
+            setErrorMsg("加入房间失败：房间不存在、密码错误或服务器拒绝。");
+        }
     };
 
     const copyCode = () => {
@@ -68,7 +79,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({ networkState, onCreate
                                             <div className="font-bold text-sm text-gray-800 flex items-center gap-2">
                                                 {p.nickname}
                                                 {p.uid === networkState.activePlayers[0]?.uid && <span className="bg-yellow-100 text-yellow-700 text-[10px] px-1 rounded border border-yellow-200">房主</span>}
-                                                {/* Self Indicator - Assuming first player in local list isn't always self, need ID check but simple for now */}
                                             </div>
                                             <div className="text-[10px] text-green-600 flex items-center gap-1">
                                                 <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></div> 在线
@@ -116,6 +126,13 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({ networkState, onCreate
                     </div>
 
                     <div className="space-y-4">
+                        {errorMsg && (
+                            <div className="bg-red-50 text-red-600 p-3 rounded text-xs flex items-start gap-2 border border-red-200">
+                                <AlertCircle size={14} className="flex-shrink-0 mt-0.5"/>
+                                <div>{errorMsg}</div>
+                            </div>
+                        )}
+
                         <div>
                             <label className="block text-xs font-bold text-gray-500 uppercase mb-1">你的昵称</label>
                             <input 
@@ -174,7 +191,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({ networkState, onCreate
                             <div className="mt-6 flex flex-col items-center text-gray-500 py-4">
                                 <Loader2 size={32} className="animate-spin text-green-600 mb-2"/>
                                 <span className="text-sm">正在连接服务器...</span>
-                                <button onClick={() => setMode('MENU')} className="text-xs text-red-400 mt-2 underline">取消</button>
+                                <div className="text-xs text-gray-400 mt-2">若长时间无响应，请检查 Supabase RLS 策略。</div>
+                                <button onClick={() => setMode('MENU')} className="text-xs text-red-400 mt-4 underline">取消</button>
                             </div>
                         )}
                     </div>
