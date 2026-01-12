@@ -15,8 +15,8 @@ export const useMultiplayer = (
 
     // --- 1. ROOM MANAGEMENT ---
 
-    const handleCreateRoom = async (nickname: string, password?: string): Promise<boolean> => {
-        addLog("发起创建房间请求...", { type: 'system' });
+    const handleCreateRoom = async (nickname: string, password?: string): Promise<{ success: boolean, message?: string }> => {
+        addLog("正在创建房间...", { type: 'system' });
         console.log("Multiplayer: Creating Room...");
         const playerAvatar = Math.floor(Math.random() * 39) + 1;
         
@@ -57,24 +57,26 @@ export const useMultiplayer = (
                         }
                     }));
                     addLog(`房间 ${res.roomId} 创建成功！`, { severity: 'success' });
-                    return true;
+                    return { success: true };
                 } else {
-                    addLog(`加入房间失败: ${joinRes.error}`, { severity: 'warning' });
-                    return false;
+                    const msg = joinRes.error || "创建后加入失败";
+                    addLog(`加入房间失败: ${msg}`, { severity: 'warning' });
+                    return { success: false, message: msg };
                 }
             } else {
+                const msg = res.error || "创建请求被拒绝 (请检查 Supabase RLS)";
                 console.error("Multiplayer: Create failed", res.error);
-                addLog(`创建失败: ${res.error}`, { severity: 'warning' });
-                return false;
+                addLog(`创建失败: ${msg}`, { severity: 'warning' });
+                return { success: false, message: msg };
             }
         } catch (e: any) {
             console.error("Multiplayer: Unexpected Exception", e);
             addLog(`系统错误: ${e.message}`, { severity: 'critical' });
-            return false;
+            return { success: false, message: `异常: ${e.message}` };
         }
     };
 
-    const handleJoinRoom = async (roomId: string, nickname: string, password?: string): Promise<boolean> => {
+    const handleJoinRoom = async (roomId: string, nickname: string, password?: string): Promise<{ success: boolean, message?: string }> => {
         addLog(`正在加入房间 ${roomId}...`, { type: 'system' });
         const playerAvatar = Math.floor(Math.random() * 39) + 1;
         
@@ -110,15 +112,16 @@ export const useMultiplayer = (
                     }
                 }));
                 addLog(`成功加入房间 ${roomId}。`, { severity: 'success' });
-                return true;
+                return { success: true };
             } else {
-                addLog(`加入失败: ${res.error}`, { severity: 'warning' });
-                return false;
+                const msg = res.error || "房间不存在或密码错误";
+                addLog(`加入失败: ${msg}`, { severity: 'warning' });
+                return { success: false, message: msg };
             }
         } catch (e: any) {
             console.error("Multiplayer: Join Exception", e);
             addLog(`加入错误: ${e.message}`, { severity: 'critical' });
-            return false;
+            return { success: false, message: `异常: ${e.message}` };
         }
     };
 
