@@ -7,29 +7,47 @@
 import { GoogleGenAI } from "@google/genai";
 import { ItemType, CellType, TerrainType, BiomeType, DiscoveryType, AIModPack, AIProvider } from '../types';
 
-// SAFE API KEY ACCESS
-// In Vite/Browser env, process might be undefined.
-const getApiKey = () => {
+// SAFE ENVIRONMENT VARIABLE ACCESS
+const getEnvVar = (key: string): string => {
     try {
-        if (typeof process !== 'undefined' && process.env) {
-            return process.env.API_KEY || '';
-        }
-        // Fallback for some build setups
+        // Vite / Browser
         // @ts-ignore
-        if (typeof import.meta !== 'undefined' && import.meta.env) {
+        if (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env[key]) {
              // @ts-ignore
-             return import.meta.env.VITE_API_KEY || '';
+             return import.meta.env[key];
         }
-        return '';
+        // Node / Process
+        if (typeof process !== 'undefined' && process.env && process.env[key]) {
+            return process.env[key] || '';
+        }
     } catch (e) {
         return '';
     }
+    return '';
 };
 
-const API_KEY = getApiKey();
+// GET API KEY BASED ON PROVIDER
+const getApiKey = (provider: AIProvider): string => {
+    switch (provider) {
+        case AIProvider.GEMINI:
+            // Fallback chain for Gemini to maintain backward compatibility
+            return getEnvVar('VITE_GEMINI_API_KEY') || getEnvVar('VITE_API_KEY') || getEnvVar('API_KEY');
+        case AIProvider.DEEPSEEK:
+            return getEnvVar('VITE_DEEPSEEK_API_KEY');
+        case AIProvider.QWEN:
+            return getEnvVar('VITE_QWEN_API_KEY');
+        default:
+            return '';
+    }
+};
 
-// PROVIDER CONFIGS
-const PROVIDERS = {
+interface ProviderConfig {
+    url?: string;
+    model: string;
+}
+
+// PROVIDERS CONFIGS
+const PROVIDERS: Record<AIProvider, ProviderConfig> = {
     [AIProvider.GEMINI]: {
         model: 'gemini-3-flash-preview',
     },
@@ -47,14 +65,20 @@ const PROVIDERS = {
 // HELPER: Fetch for OpenAI-Compatible APIs (DeepSeek, Qwen)
 const fetchOpenAICompatible = async (provider: AIProvider, prompt: string, jsonMode: boolean = false): Promise<string> => {
     const config = PROVIDERS[provider];
+    const apiKey = getApiKey(provider);
+
     if (!config || !config.url) return "AI Configuration Error";
+    if (!apiKey) {
+        console.warn(`Missing API Key for ${provider}. Please check your environment variables.`);
+        return ""; 
+    }
 
     try {
         const response = await fetch(config.url, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'Authorization': `Bearer ${API_KEY}`
+                'Authorization': `Bearer ${apiKey}`
             },
             body: JSON.stringify({
                 model: config.model,
@@ -82,8 +106,13 @@ const fetchOpenAICompatible = async (provider: AIProvider, prompt: string, jsonM
 const generateContent = async (prompt: string, provider: AIProvider = AIProvider.DEEPSEEK, jsonMode: boolean = false): Promise<string> => {
     // GEMINI
     if (provider === AIProvider.GEMINI) {
+        const apiKey = getApiKey(AIProvider.GEMINI);
+        if (!apiKey) {
+            console.warn("Missing Gemini API Key.");
+            return "";
+        }
         try {
-            const ai = new GoogleGenAI({ apiKey: API_KEY });
+            const ai = new GoogleGenAI({ apiKey });
             const response = await ai.models.generateContent({
                 model: PROVIDERS[AIProvider.GEMINI].model!,
                 contents: prompt,
