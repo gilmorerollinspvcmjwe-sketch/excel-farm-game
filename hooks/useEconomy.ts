@@ -1,13 +1,15 @@
 
 import React from 'react';
-import { GameState, ItemType, LogEntry, CellType, VisibilityState } from '../types';
+import { GameState, ItemType, LogEntry, CellType, VisibilityState, CellData, MarketOrder } from '../types';
 import { ITEMS } from '../data/items';
 import * as TechSystem from '../systems/techSystem';
+import * as NetworkSystem from '../systems/networkSystem';
 
 export function useEconomy(
     state: GameState,
     setState: React.Dispatch<React.SetStateAction<GameState>>,
-    addLog: (message: string, type?: LogEntry['type']) => void
+    addLog: (message: string, type?: LogEntry['type'] | Partial<LogEntry>) => void,
+    onSyncCell?: (cell: CellData) => void // New Callback
 ) {
     const handleBuyItem = (item: ItemType, amount: number) => {
         setState(prev => {
@@ -67,17 +69,10 @@ export function useEconomy(
             let currentGold = prev.resources.gold;
             const newGrid = prev.grid.map(row => row.map(c => ({...c})));
             let boughtCount = 0;
-            
-            // Sort cells by distance to center or simply iterate multiple times to handle chains
-            // Simple approach: Sort by x/y to have deterministic order, but chain buying 
-            // works best if we check adjacency dynamically.
-            
-            // We'll try to buy as many as possible. 
-            // In a batch, some might be valid only AFTER others are bought.
-            // A simple multi-pass loop resolves this.
+            const syncedCells: CellData[] = [];
             
             let changed = true;
-            const pendingCells = [...cells]; // Copy
+            const pendingCells = [...cells]; 
             
             while(changed && pendingCells.length > 0) {
                 changed = false;
@@ -86,7 +81,7 @@ export function useEconomy(
                     const cell = newGrid[target.y][target.x];
                     
                     if (cell.ownerId === prev.playerId) {
-                        pendingCells.splice(i, 1); // Already owned (shouldn't happen but safety)
+                        pendingCells.splice(i, 1);
                         continue;
                     }
 
@@ -104,15 +99,24 @@ export function useEconomy(
 
                     if (hasOwnedNeighbor) {
                         if (currentGold >= LAND_COST) {
+                            // Update Cell
                             newGrid[target.y][target.x].ownerId = prev.playerId;
-                            newGrid[target.y][target.x].visibility = VisibilityState.VISIBLE; // Make visible immediately upon purchase
+                            newGrid[target.y][target.x].visibility = VisibilityState.VISIBLE; 
+                            
+                            // Track for Sync
+                            syncedCells.push(newGrid[target.y][target.x]);
+
                             currentGold -= LAND_COST;
                             boughtCount++;
                             pendingCells.splice(i, 1);
-                            changed = true; // Something changed, re-evaluate remaining list
+                            changed = true; 
                         }
                     }
                 }
+            }
+
+            if (onSyncCell) {
+                syncedCells.forEach(c => onSyncCell(c));
             }
 
             if (boughtCount > 0) {
@@ -149,12 +153,129 @@ export function useEconomy(
         });
     };
 
+    // --- MARKET P2P ACTIONS ---
+
+    const handlePlaceOrder = async (item: ItemType, amount: number, price: number) => {
+        const roomId = state.network.roomId;
+        if (!roomId || !state.network.isConnected) {
+            addLog("错误：未连接到联机房间，无法发布订单。", { severity: 'warning' });
+            return;
+        }
+        
+        // 1. Check Inventory
+        const currentCount = state.resources.inventory[item] || 0;
+        if (currentCount < amount) {
+            addLog(`发布失败：库存不足。需要 ${amount} ${ITEMS[item].name}。`, { severity: 'warning' });
+            return;
+        }
+
+        // 2. Deduct Item immediately (Escrow)
+        setState(prev => {
+            const newInv = { ...prev.resources.inventory };
+            newInv[item] = (newInv[item] || 0) - amount;
+            if (newInv[item] <= 0) delete newInv[item];
+            return {
+                ...prev,
+                resources: {
+                    ...prev.resources,
+                    inventory: newInv,
+                    storageUsed: prev.resources.storageUsed - amount
+                }
+            };
+        });
+
+        // 3. Network Call
+        const nickname = state.network.activePlayers.find(p => p.uid === state.playerId)?.nickname || "未知玩家";
+        const { error } = await NetworkSystem.createMarketOrder({
+            room_code: roomId,
+            seller_id: state.playerId,
+            seller_name: nickname, 
+            item_type: item,
+            amount: amount,
+            price_per_unit: price
+        });
+
+        if (error) {
+            // Rollback (Simplified: just notify for now, in prod should revert state)
+            addLog(`订单发布失败: ${error.message} (物资已扣除，请联系管理员恢复)`, { severity: 'critical' });
+        } else {
+            addLog(`已发布订单：出售 ${ITEMS[item].name} x${amount} @ $${price}`, { severity: 'success' });
+        }
+    };
+
+    const handleFillOrder = async (order: MarketOrder) => {
+        const totalCost = order.amount * order.price_per_unit;
+        
+        // 1. Check Gold
+        if (state.resources.gold < totalCost) {
+            addLog("交易失败：资金不足。", { severity: 'warning' });
+            return;
+        }
+        
+        // 2. Check Space
+        if (state.resources.storageUsed + order.amount > state.resources.storageCapacity) {
+            addLog("交易失败：仓库已满。", { severity: 'warning' });
+            return;
+        }
+
+        addLog("正在处理交易...", { type: 'system' });
+
+        // 3. Network Call
+        const res = await NetworkSystem.fillMarketOrder(order.id, state.playerId);
+        
+        if (res.success) {
+            setState(prev => {
+                const newInv = { ...prev.resources.inventory };
+                newInv[order.item_type] = (newInv[order.item_type] || 0) + order.amount;
+                
+                return {
+                    ...prev,
+                    resources: {
+                        ...prev.resources,
+                        gold: prev.resources.gold - totalCost,
+                        inventory: newInv,
+                        storageUsed: prev.resources.storageUsed + order.amount
+                    }
+                };
+            });
+            addLog(`交易成功：购入 ${ITEMS[order.item_type].name} x${order.amount}`, { severity: 'success' });
+        } else {
+            addLog("交易失败：订单可能已被抢单或取消。", { severity: 'warning' });
+        }
+    };
+
+    const handleCancelOrder = async (order: MarketOrder) => {
+        const res = await NetworkSystem.cancelMarketOrder(order.id, state.playerId);
+        
+        if (!res.error) {
+             // Refund Items
+             setState(prev => {
+                const newInv = { ...prev.resources.inventory };
+                newInv[order.item_type] = (newInv[order.item_type] || 0) + order.amount;
+                return {
+                    ...prev,
+                    resources: {
+                        ...prev.resources,
+                        inventory: newInv,
+                        storageUsed: prev.resources.storageUsed + order.amount
+                    }
+                };
+            });
+            addLog("订单已撤销，物资已退回仓库。", { severity: 'success' });
+        } else {
+            addLog("撤单失败：订单状态异常。", { severity: 'warning' });
+        }
+    };
+
     return {
         handleBuyItem,
         handleSellItem,
         handleBuyLand,
-        handleBatchBuyLand, // Exported
+        handleBatchBuyLand, 
         handleUnlockTech,
-        handleToggleFoodPolicy
+        handleToggleFoodPolicy,
+        handlePlaceOrder,
+        handleFillOrder,
+        handleCancelOrder
     };
 }

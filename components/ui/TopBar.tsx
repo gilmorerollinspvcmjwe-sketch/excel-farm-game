@@ -1,8 +1,8 @@
 
-import React from 'react';
+import React, { useState } from 'react';
 import { IconSheet } from '../Icons';
-import { WeatherType, ResourceState, SeasonType } from '../../types';
-import { Minus, Square, X, Save, Calendar, Sun, Cloud, CloudRain, CloudSnow, Flame } from 'lucide-react';
+import { WeatherType, ResourceState, SeasonType, OnlinePlayer } from '../../types';
+import { Minus, Square, X, Calendar, Sun, Cloud, CloudRain, CloudSnow, Flame, Users, Wifi } from 'lucide-react';
 import { getWeatherName, getSeasonName, SEASON_DURATION } from '../../systems/environmentSystem';
 
 interface TopBarProps {
@@ -13,9 +13,14 @@ interface TopBarProps {
   resources: ResourceState;
   season?: SeasonType;
   day?: number;
+  onlineCount?: number; 
+  players?: OnlinePlayer[]; // New prop
+  strikes?: Record<string, number>; // Added strikes prop
 }
 
-export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title, weather, season, day }) => {
+export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title, weather, season, day, onlineCount, players = [], strikes }) => {
+  const [showRoster, setShowRoster] = useState(false);
+
   const getWeatherIcon = (w?: WeatherType) => {
       switch(w) {
           case WeatherType.SUNNY: return <Sun size={14} className="text-yellow-300"/>;
@@ -49,8 +54,49 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title, weather, sea
 
       {/* Center Status */}
       <div className="absolute left-1/2 transform -translate-x-1/2 flex items-center gap-4">
-           <div className="flex items-center bg-white/10 rounded px-4 py-0.5 text-xs font-normal border border-white/20">
+           <div className="flex items-center bg-white/10 rounded px-4 py-0.5 text-xs font-normal border border-white/20 min-w-[200px] justify-center relative">
                {title}.xlsx - Excel
+               {typeof onlineCount === 'number' && (
+                   <div 
+                        className="absolute right-[-40px] group"
+                        onMouseEnter={() => setShowRoster(true)}
+                        onMouseLeave={() => setShowRoster(false)}
+                   >
+                       <div className="flex items-center gap-1 text-[10px] bg-blue-500/80 px-2 py-0.5 rounded cursor-help">
+                           <Users size={10}/> {onlineCount}
+                       </div>
+                       
+                       {/* Online Roster Dropdown */}
+                       {showRoster && players.length > 0 && (
+                           <div className="absolute top-full right-0 mt-2 bg-white text-gray-800 rounded shadow-xl border border-gray-200 w-48 p-2 z-[60] flex flex-col gap-1">
+                               <div className="text-[10px] font-bold text-gray-400 px-1 mb-1 border-b border-gray-100 pb-1 flex justify-between">
+                                   <span>在线玩家</span>
+                                   <Wifi size={10} className="text-green-500"/>
+                               </div>
+                               {players.map(p => (
+                                   <div key={p.uid} className="flex items-center gap-2 text-xs p-1 hover:bg-gray-100 rounded">
+                                       <div className="w-5 h-5 rounded-full bg-gray-200 overflow-hidden">
+                                            {p.avatarRef ? (
+                                                <img src={`https://xskonglfdjygjopypipe.supabase.co/storage/v1/object/public/Excel/${p.avatarRef}.jpg`} className="w-full h-full object-cover"/>
+                                            ) : (
+                                                <div className="w-full h-full flex items-center justify-center bg-blue-100 text-blue-600 font-bold text-[9px]">{p.nickname[0]}</div>
+                                            )}
+                                       </div>
+                                       <span className="truncate">{p.nickname}</span>
+                                       <div className="ml-auto flex gap-1">
+                                           {p.isAfk && <span className="text-[8px] bg-yellow-100 text-yellow-700 px-1 rounded">AFK</span>}
+                                           {strikes && strikes[p.uid] > 0 && (
+                                               <span className="text-[8px] bg-red-100 text-red-700 px-1 rounded font-bold" title="连续未投票次数">
+                                                   {strikes[p.uid]}X
+                                               </span>
+                                           )}
+                                       </div>
+                                   </div>
+                               ))}
+                           </div>
+                       )}
+                   </div>
+               )}
            </div>
            
            {season && (

@@ -28,6 +28,7 @@ export interface GameState {
   unlockedTechs: string[];
   selectedTool: ToolType;
   selectedSeed: ItemType | null; 
+  selectedBuilding: CellType | null; // NEW: Track building to place
   mapConfig: MapConfig;
   hasBase: boolean; 
   workers: WorkerData[];

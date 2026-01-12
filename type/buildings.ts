@@ -75,6 +75,7 @@ export interface CellData {
   isDiscoveryRevealed: boolean;
   landmarkDescription?: string;
   ownerId: string | null; 
+  collaborators?: string[]; // NEW: List of player IDs who can interact
   disasterType?: DisasterType;
   disasterDurability?: number;
   mergeData?: MergeData;

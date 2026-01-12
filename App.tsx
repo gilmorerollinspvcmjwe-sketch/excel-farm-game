@@ -1,18 +1,22 @@
 
 import React, { useState, useEffect } from 'react';
-import { GamePhase, ToolType, ItemType } from './types';
-import { ITEMS } from './data/items';
+import { GamePhase } from './types';
 import { useGameState } from './hooks/useGameState';
 import { MainMenu } from './components/screens/MainMenu';
 import { GameSetup } from './components/screens/GameSetup';
 import { LoadingScreen } from './components/screens/LoadingScreen';
-import { StaffView } from './components/screens/StaffView'; 
+import { LobbyScreen } from './components/screens/LobbyScreen';
 import { TopBar } from './components/ui/TopBar';
 import { Ribbon } from './components/ui/Ribbon';
 import { GridMap } from './components/ui/GridMap';
 import { Sidebar } from './components/ui/Sidebar';
 import { Toolbar } from './components/ui/Toolbar';
 import { ChatBox } from './components/ui/ChatBox';
+import { SheetTabs, SheetView } from './components/ui/SheetTabs'; 
+import { DashboardView } from './components/screens/DashboardView'; 
+import { ExchangeView } from './components/screens/ExchangeView'; 
+import { AIAgentView } from './components/screens/AIAgentView'; 
+import { StaffView } from './components/screens/StaffView';
 import { loadGameConfig } from './services/configService';
 import { Loader2 } from 'lucide-react';
 
@@ -21,7 +25,7 @@ export default function App() {
     state,
     initializeGame,
     setGamePhase,
-    setAIProvider, // Exported
+    setAIProvider, 
     handleCellClick,
     handleBuild,
     handlePlant,
@@ -53,14 +57,22 @@ export default function App() {
     handleSetHotbarSlot,
     handleJumpToCell,
     handleBoxSelect,
-    handleJumpToCamp 
+    handleJumpToCamp,
+    handleCreateRoom, 
+    handleJoinRoom,
+    handleHoverCell,
+    handleUpdateCollaborators,
+    handlePlaceOrder,
+    handleFillOrder,
+    handleCancelOrder
   } = useGameState();
 
-  const [activeView, setActiveView] = useState<'MAP' | 'STAFF'>('MAP');
+  // activeView can now be one of the Sheets or 'STAFF' which is Ribbon-only
+  const [activeView, setActiveView] = useState<SheetView | 'STAFF'>('MAP'); 
   const [configLoaded, setConfigLoaded] = useState(false);
   const [loadingMsg, setLoadingMsg] = useState("正在连接云端数据库...");
+  const [zoomLevel, setZoomLevel] = useState(1.0); 
 
-  // Initial Config Load
   useEffect(() => {
       const init = async () => {
           const res = await loadGameConfig();
@@ -91,11 +103,24 @@ export default function App() {
     return (
         <MainMenu 
             onNewGame={() => setGamePhase(GamePhase.GAME_SETUP)} 
-            version="v1.0.1 (Model Update)" 
+            version="v1.1.0 (Multiplayer Alpha)" 
             aiProvider={state.aiProvider}
             setAIProvider={setAIProvider}
+            onMultiplayer={() => setGamePhase(GamePhase.LOBBY)} 
         />
     );
+  }
+
+  if (state.gamePhase === GamePhase.LOBBY) {
+      return (
+          <LobbyScreen 
+              networkState={state.network}
+              onCreateRoom={handleCreateRoom}
+              onJoinRoom={handleJoinRoom}
+              onBack={() => setGamePhase(GamePhase.MAIN_MENU)}
+              onStartGame={() => setGamePhase(GamePhase.GAME_SETUP)}
+          />
+      );
   }
 
   if (state.gamePhase === GamePhase.GAME_SETUP) {
@@ -113,12 +138,15 @@ export default function App() {
     <div className="flex flex-col h-screen w-screen bg-white overflow-hidden text-gray-800 select-none font-sans">
       <TopBar 
         onMenuClick={() => setGamePhase(GamePhase.MAIN_MENU)}
-        title="我的农场"
+        title={state.network.isConnected ? `[联机] 房间 ${state.network.roomId}` : "我的农场"}
         weather={state.environment.currentWeather}
         nextWeather={state.environment.nextWeather}
         resources={state.resources}
         season={state.environment.currentSeason}
         day={state.environment.seasonDay}
+        onlineCount={state.network.isConnected ? state.network.activePlayers.length : undefined}
+        players={state.network.activePlayers} 
+        strikes={state.network.turnState?.strikes}
       />
       
       <Ribbon
@@ -134,13 +162,22 @@ export default function App() {
         onUnlockTech={handleUnlockTech}
         onDevCheat={handleDevCheat}
         hasBase={state.hasBase}
-        onViewChange={setActiveView} 
-        activeView={activeView}
+        onViewChange={(view) => setActiveView(view === 'STAFF' ? 'STAFF' : 'MAP')} 
+        activeView={activeView === 'STAFF' ? 'STAFF' : 'MAP'} 
       />
 
       <div className="flex flex-1 overflow-hidden relative bg-[#f3f2f1]">
         
-        {activeView === 'MAP' ? (
+        {activeView === 'DASHBOARD' && (
+            <DashboardView 
+                resources={state.resources} 
+                environment={state.environment} 
+                day={state.day}
+                playerCount={state.network.activePlayers.length || 1}
+            />
+        )}
+
+        {activeView === 'MAP' && (
             <>
                 <GridMap
                   grid={state.grid}
@@ -151,10 +188,13 @@ export default function App() {
                   onSpawnSelect={handleSpawnSelect}
                   onBoxSelect={handleBoxSelect}
                   onJumpToCamp={handleJumpToCamp}
+                  onHoverCell={handleHoverCell} 
                   weather={state.environment.currentWeather}
                   zones={state.zones}
                   playerId={state.playerId}
                   activeEffects={state.activeEffects}
+                  onlinePlayers={state.network.activePlayers} 
+                  zoomLevel={zoomLevel} 
                 />
                 
                 <Sidebar
@@ -181,9 +221,11 @@ export default function App() {
                   onSetPreferredSeed={handleSetPreferredSeed}
                   playerId={state.playerId}
                   environment={state.environment}
+                  onlinePlayers={state.network.activePlayers} 
+                  onUpdateCollaborators={handleUpdateCollaborators} 
                 />
                 
-                {state.gamePhase === GamePhase.PLAYING && state.hasBase && (
+                {state.gamePhase === GamePhase.PLAYING && (
                     <Toolbar 
                       selectedTool={state.selectedTool}
                       selectedSeed={state.selectedSeed}
@@ -193,24 +235,51 @@ export default function App() {
                       hotbar={state.hotbar}
                       onSetHotbarSlot={handleSetHotbarSlot}
                       inventory={state.resources.inventory}
+                      networkState={state.network} 
+                      playerId={state.playerId} 
                     />
                 )}
             </>
-        ) : (
+        )}
+
+        {activeView === 'EXCHANGE' && (
+            <ExchangeView 
+                resources={state.resources}
+                onBuyItem={handleBuyItem}
+                onSellItem={handleSellItem}
+                networkRoomId={state.network.roomId}
+                playerId={state.playerId}
+                onPlaceOrder={handlePlaceOrder}
+                onFillOrder={handleFillOrder}
+                onCancelOrder={handleCancelOrder}
+            />
+        )}
+
+        {activeView === 'MANAGEMENT' && (
+            <AIAgentView 
+                workers={state.workers} 
+                resources={state.resources}
+                grid={state.grid}
+            />
+        )}
+
+        {activeView === 'STAFF' && (
             <StaffView 
                 workers={state.workers} 
                 resources={state.resources}
                 grid={state.grid}
                 onToggleFoodPolicy={handleToggleFoodPolicy}
-                onClose={() => setActiveView('MAP')}
                 onRenameWorker={handleRenameWorker}
                 onFireWorker={handleFireWorker}
                 onManualFeed={handleManualFeed}
                 onPraiseWorker={handlePraiseWorker}
+                onJumpToCell={(id: string) => {
+                    setActiveView('MAP');
+                    handleJumpToCell(id);
+                }}
             />
         )}
         
-        {/* Global ChatBox - Visible in both views if game is playing */}
         {state.gamePhase === GamePhase.PLAYING && (
             <ChatBox 
               logs={state.logs} 
@@ -223,6 +292,16 @@ export default function App() {
         )}
 
       </div>
+
+      <SheetTabs 
+          activeView={activeView === 'STAFF' ? 'MAP' : activeView} 
+          onViewChange={setActiveView}
+          networkState={state.network}
+          playerId={state.playerId}
+          onNextDay={handleNextDay}
+          zoomLevel={zoomLevel}
+          onZoomChange={setZoomLevel}
+      />
     </div>
   );
 }

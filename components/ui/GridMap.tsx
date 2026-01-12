@@ -1,8 +1,8 @@
 
 import React, { useState, useEffect, useRef } from 'react';
-import { CellData, GamePhase, VisibilityState, WeatherType, ZoneData, MapOverlay, EffectEvent } from '../../types';
+import { CellData, GamePhase, VisibilityState, WeatherType, ZoneData, MapOverlay, EffectEvent, OnlinePlayer } from '../../types';
 import { Cell } from './Cell';
-import { Layers, Sprout, Pickaxe, Map as MapIcon, Shield, ZoomIn, ZoomOut, Home } from 'lucide-react';
+import { Layers, Sprout, Pickaxe, Map as MapIcon, Shield, Home, MousePointer2 } from 'lucide-react';
 
 interface GridMapProps {
   grid: CellData[][];
@@ -12,19 +12,31 @@ interface GridMapProps {
   onCellClick: (x: number, y: number, isMultiSelect: boolean) => void;
   onSpawnSelect: (x: number, y: number) => void;
   onBoxSelect?: (start: {x: number, y: number}, end: {x: number, y: number}) => void; 
-  onJumpToCamp?: () => void; // New Prop
+  onJumpToCamp?: () => void; 
+  onHoverCell?: (x: number, y: number) => void; 
   weather?: WeatherType;
   zones?: ZoneData[];
   playerId?: string;
   activeEffects: EffectEvent[]; 
+  onlinePlayers?: OnlinePlayer[]; 
+  zoomLevel: number; // Controlled by Parent now
+}
+
+// Generate consistent color from string
+const stringToColor = (str: string) => {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = str.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  const c = (hash & 0x00ffffff).toString(16).toUpperCase();
+  return '#' + '00000'.substring(0, 6 - c.length) + c;
 }
 
 export const GridMap: React.FC<GridMapProps> = ({ 
-    grid, selectedCell, selectedCells = [], gamePhase, onCellClick, onSpawnSelect, onBoxSelect, onJumpToCamp, weather, zones = [], playerId = "PLAYER_1", activeEffects = []
+    grid, selectedCell, selectedCells = [], gamePhase, onCellClick, onSpawnSelect, onBoxSelect, onJumpToCamp, onHoverCell, weather, zones = [], playerId = "PLAYER_1", activeEffects = [], onlinePlayers = [], zoomLevel
 }) => {
   const [isCtrlPressed, setIsCtrlPressed] = useState(false);
   const [overlayMode, setOverlayMode] = useState<MapOverlay>(MapOverlay.NONE);
-  const [zoomLevel, setZoomLevel] = useState(1.0); // 0.5 to 1.5
   
   // Drag Selection State
   const [isDragging, setIsDragging] = useState(false);
@@ -95,6 +107,7 @@ export const GridMap: React.FC<GridMapProps> = ({
       if (isDragging) {
           setDragCurrent({x, y});
       }
+      if (onHoverCell) onHoverCell(x, y);
   };
 
   const handleMouseUp = (x: number, y: number, e: React.MouseEvent) => {
@@ -135,9 +148,6 @@ export const GridMap: React.FC<GridMapProps> = ({
 
   const finalSelectedCells = selectedCells.length > 0 ? selectedCells : (selectedCell ? [selectedCell] : []);
 
-  const handleZoomIn = () => setZoomLevel(prev => Math.min(1.5, prev + 0.1));
-  const handleZoomOut = () => setZoomLevel(prev => Math.max(0.5, prev - 0.1));
-
   return (
     <div className="flex-1 overflow-auto bg-[#e2e8f0] relative select-none shadow-inner cursor-cell" id="grid-container">
       
@@ -159,6 +169,13 @@ export const GridMap: React.FC<GridMapProps> = ({
                   const cellZone = cell.zoneId ? zones.find(z => z.id === cell.zoneId) : null;
                   const effects = activeEffects.filter(e => e.cellId === cell.id);
 
+                  // Ghost Cursors for this cell
+                  const activeGhosts = onlinePlayers.filter(p => 
+                      p.uid !== playerId && 
+                      p.cursorX === c && 
+                      p.cursorY === r
+                  );
+
                   return (
                     <div 
                         key={cell.id}
@@ -179,6 +196,19 @@ export const GridMap: React.FC<GridMapProps> = ({
                         playerId={playerId}
                         activeEffects={effects}
                       />
+                      
+                      {/* Ghost Cursors Layer */}
+                      {activeGhosts.map(ghost => {
+                          const color = stringToColor(ghost.uid);
+                          return (
+                              <div key={ghost.uid} className="absolute inset-0 z-50 pointer-events-none border-2 border-dashed flex flex-col items-end justify-end p-1 animate-pulse" style={{ borderColor: color }}>
+                                  <div className="flex items-center gap-1 bg-white/90 px-1 rounded shadow-sm scale-75 origin-bottom-right" style={{ color: color }}>
+                                      <MousePointer2 size={10} fill={color} />
+                                      <span className="text-[8px] font-bold whitespace-nowrap">{ghost.nickname}</span>
+                                  </div>
+                              </div>
+                          );
+                      })}
                     </div>
                   );
                 })}
@@ -187,15 +217,10 @@ export const GridMap: React.FC<GridMapProps> = ({
           </div>
       </div>
 
-      {/* Map Controls */}
-      <div className="fixed bottom-4 right-4 flex gap-2 z-50">
-           
+      {/* Map Controls (Overlay Switches Only, Zoom moved to Footer) */}
+      <div className="fixed bottom-12 right-4 flex gap-2 z-50">
            {/* Navigation Controls */}
            <div className="flex gap-1 bg-white/90 p-1 rounded-full shadow-lg border border-gray-200 backdrop-blur mr-2">
-               <button onClick={handleZoomOut} className="p-2 rounded-full hover:bg-gray-100 text-gray-600" title="缩小"><ZoomOut size={16}/></button>
-               <div className="flex items-center text-[10px] font-mono text-gray-400 w-8 justify-center">{(zoomLevel*100).toFixed(0)}%</div>
-               <button onClick={handleZoomIn} className="p-2 rounded-full hover:bg-gray-100 text-gray-600" title="放大"><ZoomIn size={16}/></button>
-               <div className="w-[1px] h-6 bg-gray-300 mx-1 self-center"></div>
                <button onClick={onJumpToCamp} className="p-2 rounded-full hover:bg-blue-100 text-blue-600" title="回到基地"><Home size={16}/></button>
            </div>
 

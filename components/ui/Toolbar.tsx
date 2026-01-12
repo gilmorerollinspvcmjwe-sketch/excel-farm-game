@@ -1,12 +1,14 @@
 
 import React, { useState, useEffect } from 'react';
-import { ToolType, ItemType, ItemCategory } from '../../types';
+import { ToolType, ItemType, ItemCategory, NetworkState } from '../../types';
 import { ITEMS } from '../../data/items';
 import { 
     MousePointer2, Hammer, Droplets, Sprout, Axe, ArrowRight, Hand, Cookie, 
-    ZapOff, FlaskConical, Pickaxe, HardHat, Anchor, Plus, X, Package, Trash2
+    ZapOff, FlaskConical, Pickaxe, HardHat, Anchor, Plus, X, Package, Trash2,
+    Check, Clock
 } from 'lucide-react';
 import { IconBarn, DynamicIcon } from '../Icons';
+import { useGameState } from '../../hooks/useGameState'; 
 
 interface ToolbarProps {
   selectedTool: ToolType;
@@ -17,13 +19,17 @@ interface ToolbarProps {
   hotbar: (string | null)[];
   onSetHotbarSlot: (index: number, itemId: string | null) => void;
   inventory: Partial<Record<ItemType, number>>;
+  isGuest?: boolean; // Legacy flag, we use networkState now for cleaner logic if available
+  networkState?: NetworkState; // NEW: To access voting data
+  playerId?: string; // NEW
 }
 
 export const Toolbar: React.FC<ToolbarProps> = ({ 
-    selectedTool, selectedSeed, onSelectTool, onSelectSeed, onNextDay, hotbar, onSetHotbarSlot, inventory 
+    selectedTool, selectedSeed, onSelectTool, onSelectSeed, onNextDay, hotbar, onSetHotbarSlot, inventory, isGuest = false, networkState, playerId
 }) => {
   const [editingSlot, setEditingSlot] = useState<number | null>(null);
   const [selectorTab, setSelectorTab] = useState<'TOOLS' | 'SEEDS' | 'CONSUMABLES'>('TOOLS');
+  const [timeLeft, setTimeLeft] = useState<number | null>(null);
 
   // Keyboard Shortcuts (1-8) with Input Safety
   useEffect(() => {
@@ -40,6 +46,22 @@ export const Toolbar: React.FC<ToolbarProps> = ({
       window.addEventListener('keydown', handleKeyDown);
       return () => window.removeEventListener('keydown', handleKeyDown);
   }, [hotbar]);
+
+  // Timer logic for force start
+  useEffect(() => {
+      if (networkState?.turnState?.forceTimerStart) {
+          const interval = setInterval(() => {
+              const start = new Date(networkState.turnState!.forceTimerStart!).getTime();
+              const end = start + 60000;
+              const remaining = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+              setTimeLeft(remaining);
+              if (remaining <= 0) clearInterval(interval);
+          }, 1000);
+          return () => clearInterval(interval);
+      } else {
+          setTimeLeft(null);
+      }
+  }, [networkState?.turnState?.forceTimerStart]);
 
   const getIconForId = (id: string, size = 18) => {
       // Tools
@@ -202,6 +224,43 @@ export const Toolbar: React.FC<ToolbarProps> = ({
       );
   };
 
+  const getNextDayButtonContent = () => {
+      // Single Player
+      if (!networkState || !networkState.isConnected) {
+          return <ArrowRight size={24} strokeWidth={3} />;
+      }
+
+      const votes = networkState.turnState?.votes || [];
+      const total = networkState.activePlayers.length;
+      const hasVoted = playerId && votes.includes(playerId);
+      const isTimerRunning = !!networkState.turnState?.forceTimerStart;
+
+      if (isTimerRunning && timeLeft !== null) {
+          return (
+              <div className="flex flex-col items-center">
+                  <Clock size={16} className="animate-pulse text-yellow-300"/>
+                  <span className="text-[9px] font-mono font-bold mt-0.5">{timeLeft}s</span>
+              </div>
+          );
+      }
+
+      if (hasVoted) {
+          return (
+              <div className="flex flex-col items-center">
+                  <Check size={20} className="text-green-200"/>
+                  <span className="text-[8px] font-bold">{votes.length}/{total}</span>
+              </div>
+          );
+      }
+
+      return (
+          <div className="flex flex-col items-center">
+              <ArrowRight size={20} />
+              <span className="text-[8px] font-bold">{votes.length}/{total}</span>
+          </div>
+      );
+  };
+
   return (
     <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 flex items-end gap-4 z-50 select-none">
         
@@ -271,13 +330,19 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             })}
         </div>
 
-        {/* Next Day Button (Separate) */}
+        {/* Next Day Button (Unified) */}
         <button 
             onClick={onNextDay}
-            className="flex flex-col items-center justify-center w-14 h-14 rounded-full bg-[#217346] text-white shadow-[0_4px_0_#1a5c38] hover:shadow-[0_2px_0_#1a5c38] hover:translate-y-[2px] active:translate-y-[4px] active:shadow-none transition-all border-2 border-[#1e6b41]"
-            title="结束这一天 (Space)"
+            className={`flex flex-col items-center justify-center w-14 h-14 rounded-full text-white shadow-[0_4px_0_#1a5c38] transition-all border-2 border-[#1e6b41]
+                ${playerId && networkState?.turnState?.votes.includes(playerId) 
+                    ? 'bg-[#1a5c38] border-[#13442a] translate-y-[2px] shadow-[0_2px_0_#13442a]' 
+                    : 'bg-[#217346] hover:shadow-[0_2px_0_#1a5c38] hover:translate-y-[2px] active:translate-y-[4px] active:shadow-none'
+                }
+                ${networkState?.turnState?.forceTimerStart ? 'animate-pulse' : ''}
+            `}
+            title={networkState?.isConnected ? "准备就绪 (Ready)" : "结束这一天 (Space)"}
         >
-            <ArrowRight size={24} strokeWidth={3} />
+            {getNextDayButtonContent()}
         </button>
     </div>
   );

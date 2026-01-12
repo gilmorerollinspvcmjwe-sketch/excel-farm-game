@@ -10,7 +10,8 @@ import {
     AIModPack, 
     VisibilityState,
     SeasonType,
-    AIProvider
+    AIProvider,
+    CellType
 } from '../types';
 import * as NetworkSystem from '../systems/networkSystem';
 import * as MapGenerator from '../systems/mapGenerator';
@@ -26,6 +27,20 @@ const defaultMapConfig: MapConfig = {
     mysteryFrequency: 2,
     hazardDensity: 5,
     seed: 'init_seed_' + Date.now()
+};
+
+// PERSISTENCE LOGIC
+const getPersistentPlayerId = () => {
+    try {
+        const stored = localStorage.getItem('EXCEL_FARM_PLAYER_ID');
+        if (stored) return stored;
+        
+        const newId = 'PLAYER_' + Math.random().toString(36).substr(2, 5).toUpperCase();
+        localStorage.setItem('EXCEL_FARM_PLAYER_ID', newId);
+        return newId;
+    } catch (e) {
+        return 'PLAYER_' + Math.random().toString(36).substr(2, 5).toUpperCase();
+    }
 };
 
 const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
@@ -49,7 +64,7 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
     day: 1,
     resourceHistory: [],
     gamePhase: GamePhase.MAIN_MENU,
-    playerId: "PLAYER_1",
+    playerId: getPersistentPlayerId(), 
     unlockedTechs: [],
     workers: [],
     candidates: [], 
@@ -60,6 +75,7 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
     hasBase: false,
     selectedTool: ToolType.CURSOR,
     selectedSeed: ItemType.WHEAT_SEED,
+    selectedBuilding: null, // INIT
     activeMods: [], 
     environment: {
         currentWeather: WeatherType.SUNNY,
@@ -75,13 +91,13 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
         ToolType.CURSOR,
         ToolType.HOE,
         ToolType.WATER,
-        ItemType.WHEAT_SEED, // Default Seed
+        ItemType.WHEAT_SEED, 
         ToolType.HARVEST,
         ToolType.GATHER,
         ToolType.BUILD,
         null 
     ],
-    aiProvider: AIProvider.DEEPSEEK // Default Model
+    aiProvider: AIProvider.DEEPSEEK 
 });
 
 export function useGameInit() {
@@ -91,11 +107,15 @@ export function useGameInit() {
     const setAIProvider = (provider: AIProvider) => setState(prev => ({ ...prev, aiProvider: provider }));
 
     const initializeGame = (config: MapConfig, activeMods: AIModPack[] = []) => {
-        const currentAI = state.aiProvider; // Preserve selected AI
+        const currentAI = state.aiProvider; 
+        const currentNetwork = state.network; 
+        const currentPlayerId = state.playerId; 
+
         const newState = getInitialState(config);
         newState.aiProvider = currentAI;
+        newState.network = currentNetwork;
+        newState.playerId = currentPlayerId;
         
-        // Register Mods
         activeMods.forEach(mod => {
             mod.items.forEach(i => registerItem(i));
             mod.buildings.forEach(b => registerBuilding(b));
@@ -110,18 +130,15 @@ export function useGameInit() {
 
         setState(newState);
 
-        // Async World Gen Simulation
         setTimeout(() => {
             const { grid, suggestedStart } = MapGenerator.generateWorld(config);
             const startX = suggestedStart.x;
             const startY = suggestedStart.y;
             
-            // OWNERSHIP LOGIC: Only center 3x3 is owned
-            // VISIBILITY LOGIC: Only owned area is visible initially (Fog of War)
             for(let ry = 0; ry < grid.length; ry++) {
                 for(let rx = 0; rx < grid[0].length; rx++) {
                     if (Math.abs(ry - startY) <= 1 && Math.abs(rx - startX) <= 1) {
-                         grid[ry][rx].ownerId = "PLAYER_1";
+                         grid[ry][rx].ownerId = currentPlayerId;
                          grid[ry][rx].visibility = VisibilityState.VISIBLE;
                     } else {
                          grid[ry][rx].ownerId = null; 
@@ -138,8 +155,8 @@ export function useGameInit() {
                     id: 'init',
                     timestamp: 'System',
                     message: activeMods.length > 0 
-                        ? `欢迎来到新表格。已加载 ${activeMods.length} 个自定义模组。按数字键 1-8 切换腰带工具。`
-                        : '欢迎来到新表格。按数字键 1-8 切换腰带工具。右键腰带槽位可更换物品。',
+                        ? `欢迎来到新表格。已加载 ${activeMods.length} 个自定义模组。`
+                        : '欢迎来到新表格。请点击下方“建设”或使用快捷键 7 建立你的农场。',
                     type: 'system'
                 }]
             }));

@@ -1,6 +1,6 @@
 
 import React, { useState } from 'react';
-import { CellData, VisibilityState, GamePhase, CellType, ItemType, ResourceState, ZoneData, WorkerData, EnvironmentState } from '../../types';
+import { CellData, VisibilityState, GamePhase, CellType, ItemType, ResourceState, ZoneData, WorkerData, EnvironmentState, OnlinePlayer } from '../../types';
 import { Info, ChevronRight, ChevronLeft, Pickaxe } from 'lucide-react';
 import { SidebarUnknown } from './sidebar/SidebarUnknown';
 import { SidebarUnowned } from './sidebar/SidebarUnowned';
@@ -29,16 +29,19 @@ interface SidebarProps {
   onUpdateZonePolicy: (id: string, policy: any) => void;
   onMergeBuildings: () => void;
   onBuyLand: (x: number, y: number) => void;
-  onBatchBuyLand?: (cells: {x: number, y: number}[]) => void; // New prop
+  onBatchBuyLand?: (cells: {x: number, y: number}[]) => void; 
   onSetPreferredSeed: (cellId: string, seed: ItemType | undefined) => void;
   playerId: string;
   environment?: EnvironmentState; 
+  onlinePlayers?: OnlinePlayer[]; // NEW
+  onUpdateCollaborators?: (cellId: string, collaborators: string[]) => void; // NEW
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ 
     selectedCell, selectedCells, grid, resources, workers, candidates = [], playerId, environment,
     onAssignWorker, onHireWorker, onBuyItem, onSellItem, onExplore, onDemolish,
-    onMergeBuildings, onBuyLand, onBatchBuyLand, onSetPreferredSeed
+    onMergeBuildings, onBuyLand, onBatchBuyLand, onSetPreferredSeed,
+    onlinePlayers = [], onUpdateCollaborators
 }) => {
   const [isCollapsed, setIsCollapsed] = useState(false);
 
@@ -161,6 +164,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onAssignWorker={onAssignWorker} 
               onDemolish={onDemolish} 
               onSetPreferredSeed={onSetPreferredSeed} 
+              playerId={playerId} // PASS
+              onlinePlayers={onlinePlayers} // PASS
+              onUpdateCollaborators={onUpdateCollaborators} // PASS
           />
       );
   };

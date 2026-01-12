@@ -14,7 +14,9 @@ export const processDayCycle = (
     currentResources: ResourceState, 
     environment: EnvironmentState | undefined,
     zones: any[] | undefined,
-    workers: WorkerData[] 
+    workers: WorkerData[],
+    playerId: string, // NEW: Current Player ID
+    isHost: boolean   // NEW: Is Host
 ): { newGrid: CellData[][], newResources: ResourceState, income: number, structuredLogs: StructuredLog[], updatedWorkers: WorkerData[], effects: EffectEvent[] } => {
     let income = 0; 
     let cycleStructuredLogs: StructuredLog[] = [];
@@ -27,6 +29,8 @@ export const processDayCycle = (
     const currentSeason = environment ? environment.currentSeason : SeasonType.SPRING;
 
     // --- 0. Weather Effects Pre-calculation ---
+    // Only process water logic for owned cells or if Host (for unowned)
+    // Actually, local visual update for water is fine for everyone, but let's stick to simulation rules.
     let tempGrid = grid.map(row => row.map(cell => {
         let c = { ...cell };
         if (currentWeather === WeatherType.RAIN && c.type === CellType.FARM && c.soilState === SoilState.TILLED) {
@@ -36,6 +40,7 @@ export const processDayCycle = (
     }));
 
     // --- 1. Worker Automation Phase ---
+    // Workers are local to the player (in current architecture), so always run.
     const automationResult = WorkerSystem.runWorkerAutomation(tempGrid, newRes);
     let newGrid = automationResult.newGrid;
     newRes = automationResult.newResources;
@@ -45,11 +50,24 @@ export const processDayCycle = (
     }
     
     // --- 2. Natural Growth & Construction Phase ---
+    // Update Fishing first (modifies grid)
     const fishingResult = FishingSystem.updateFishingCells(newGrid, currentWeather, currentSeason);
     newGrid = fishingResult.newGrid;
     fishingResult.logs.forEach(msg => cycleStructuredLogs.push({ message: msg, severity: 'normal' }));
 
     newGrid = newGrid.map(row => row.map(cell => {
+        // OWNERSHIP CHECK:
+        // If I own it -> Simulate it.
+        // If nobody owns it AND I am Host -> Simulate it (Wild growth, etc - though limited in current logic).
+        // If nobody owns it AND I am Guest -> Skip (Host handles wild stuff).
+        // If someone else owns it -> Skip.
+        const isMine = cell.ownerId === playerId;
+        const isUnowned = cell.ownerId === null;
+        
+        if (!isMine && !(isHost && isUnowned)) {
+            return cell; // Skip simulation for this cell
+        }
+
         let newCell = { ...cell };
         const bDef = BUILDINGS[newCell.type];
         
@@ -66,13 +84,7 @@ export const processDayCycle = (
                 newCell.type = targetType;
                 newCell.constructionData = undefined;
                 
-                // --- WORKER ASSIGNMENT LOGIC FIX ---
-                // If the new building needs workers (capacity > 0), keep the builder assigned as operator.
-                // If it's a passive building (House, Warehouse), free the builder.
                 if (targetDef.workerCapacity > 0) {
-                    // Keep worker assigned. 
-                    // workerId on cell remains same.
-                    // assignedCellId on worker remains same.
                     cycleStructuredLogs.push({ message: `${targetDef.name} 建造完成！工人自动转为运营。`, severity: 'success', cellId: newCell.id });
                 } else {
                     // Free worker
@@ -142,6 +154,7 @@ export const processDayCycle = (
     }));
 
     // --- 3. Worker Consumption Phase ---
+    // Workers are local, so we process them normally.
     const currentDay = environment ? environment.seasonDay + (environment.currentSeason === SeasonType.SUMMER ? 10 : environment.currentSeason === SeasonType.AUTUMN ? 20 : environment.currentSeason === SeasonType.WINTER ? 30 : 0) : 0; 
     
     const consumptionRes = WorkerSystem.processWorkerConsumption(newRes, newWorkers, currentDay, environment, newGrid);

@@ -1,5 +1,5 @@
 
-import { CellData, ResourceState, ToolType, ItemType, DisasterType } from '../../types';
+import { CellData, ResourceState, ToolType, ItemType, DisasterType, CellType } from '../../types';
 import { ToolResult, STAMINA_COSTS, deductStamina } from './utils';
 import * as FarmingActions from './farmingActions';
 import * as HarvestActions from './harvestActions';
@@ -9,9 +9,9 @@ import * as ConstructionActions from './constructionActions';
 export const handleToolAction = (
     cell: CellData, 
     tool: ToolType, 
-    selectedSeed: ItemType | null, 
+    targetId: string | null, // can be seed ID or building ID
     resources: ResourceState,
-    options: { ignoreStamina?: boolean } = {}
+    options: { ignoreStamina?: boolean, unlockedTechs?: string[] } = {}
 ): ToolResult => {
     const staminaCost = options.ignoreStamina ? 0 : (STAMINA_COSTS[tool] || 0);
     
@@ -19,8 +19,6 @@ export const handleToolAction = (
         return { success: false, newCell: cell, newResources: resources, actionLog: "体力不足！请等待明天恢复。" };
     }
 
-    // --- DISASTER HANDLING ---
-    // Some tools interact with disasters differently
     if (cell.disasterType && cell.disasterType !== DisasterType.NONE) {
         if (tool === ToolType.INTERACT || tool === ToolType.DESTROY || tool === ToolType.WATER) {
             const newCell = { ...cell };
@@ -55,7 +53,7 @@ export const handleToolAction = (
         case ToolType.FERTILIZE:
             return FarmingActions.handleFertilize(cell, resources, staminaCost);
         case ToolType.SEED:
-            return FarmingActions.handleSeed(cell, resources, staminaCost, selectedSeed);
+            return FarmingActions.handleSeed(cell, resources, staminaCost, targetId);
         case ToolType.GATHER:
             return HarvestActions.handleGather(cell, resources, staminaCost);
         case ToolType.HARVEST:
@@ -65,6 +63,10 @@ export const handleToolAction = (
         case ToolType.INTERACT:
             return InteractionActions.handleInteract(cell, resources, staminaCost);
         case ToolType.BUILD:
+            // Handle Start Construction if empty
+            if (cell.type === CellType.EMPTY && targetId) {
+                return ConstructionActions.handleStartConstruction(cell, targetId as CellType, resources, options.unlockedTechs || []);
+            }
             return ConstructionActions.handleBuildProgress(cell, resources, staminaCost);
         case ToolType.DESTROY:
             return ConstructionActions.handleDestroy(cell, resources, staminaCost);

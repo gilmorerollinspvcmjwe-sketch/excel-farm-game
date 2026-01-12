@@ -31,7 +31,8 @@ const getApiKey = (provider: AIProvider): string => {
     switch (provider) {
         case AIProvider.GEMINI:
             // Fallback chain for Gemini to maintain backward compatibility
-            return getEnvVar('VITE_GEMINI_API_KEY') || getEnvVar('VITE_API_KEY') || getEnvVar('API_KEY');
+            // GUIDELINE: The API key must be obtained exclusively from the environment variable process.env.API_KEY.
+            return process.env.API_KEY || '';
         case AIProvider.DEEPSEEK:
             return getEnvVar('VITE_DEEPSEEK_API_KEY');
         case AIProvider.QWEN:
@@ -106,18 +107,16 @@ const fetchOpenAICompatible = async (provider: AIProvider, prompt: string, jsonM
 const generateContent = async (prompt: string, provider: AIProvider = AIProvider.DEEPSEEK, jsonMode: boolean = false): Promise<string> => {
     // GEMINI
     if (provider === AIProvider.GEMINI) {
-        const apiKey = getApiKey(AIProvider.GEMINI);
-        if (!apiKey) {
-            console.warn("Missing Gemini API Key.");
-            return "";
-        }
+        // GUIDELINE: Always use const ai = new GoogleGenAI({apiKey: process.env.API_KEY});.
+        // GUIDELINE: The API key must be obtained exclusively from the environment variable process.env.API_KEY.
         try {
-            const ai = new GoogleGenAI({ apiKey });
+            const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
             const response = await ai.models.generateContent({
                 model: PROVIDERS[AIProvider.GEMINI].model!,
                 contents: prompt,
                 config: jsonMode ? { responseMimeType: "application/json" } : undefined
             });
+            // GUIDELINE: use the .text property directly (not as a method)
             return response.text || "";
         } catch (e) {
             console.error("Gemini API Error:", e);

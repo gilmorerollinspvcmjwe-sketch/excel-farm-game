@@ -3,6 +3,48 @@ import { CellData, CellType, ResourceState, DisasterType, HazardType } from '../
 import { BUILDINGS } from '../../data/gameData';
 import { ToolResult, deductStamina } from './utils';
 import * as FishingSystem from '../fishingSystem';
+import * as BuildingSystem from '../buildingSystem';
+
+export const handleStartConstruction = (cell: CellData, targetType: CellType, resources: ResourceState, unlockedTechs: string[]): ToolResult => {
+    const def = BUILDINGS[targetType];
+    if (!def) return { success: false, newCell: cell, newResources: resources, actionLog: "无效的建筑类型。" };
+
+    // 1. Check Affordability
+    if (!BuildingSystem.canAffordBuilding(targetType, resources)) {
+        return { success: false, newCell: cell, newResources: resources, actionLog: `资源不足！需要 $${def.cost.gold}, 🪵${def.cost.wood}` };
+    }
+
+    // 2. Check Placement
+    const check = BuildingSystem.canBuildOnCell(targetType, cell, unlockedTechs);
+    if (!check.allowed) {
+        return { success: false, newCell: cell, newResources: resources, actionLog: check.reason };
+    }
+
+    // 3. Start Construction
+    const newResources = BuildingSystem.deductResourcesForBuilding(targetType, resources);
+    const newCell: CellData = {
+        ...cell,
+        type: CellType.CONSTRUCTION,
+        constructionData: {
+            targetBuildingType: targetType,
+            currentProgress: 0,
+            totalDuration: def.buildTime || 1
+        }
+    };
+
+    // Special: Instant build for buildTime 0
+    if (newCell.constructionData!.totalDuration === 0) {
+        newCell.type = targetType;
+        newCell.constructionData = undefined;
+        if (targetType === CellType.CAMP) {
+            newResources.maxPopulation += 1;
+            newResources.storageCapacity += 50;
+        }
+        return { success: true, newCell, newResources, actionLog: `${def.name} 建造完成！` };
+    }
+
+    return { success: true, newCell, newResources: deductStamina(newResources, 0), actionLog: `已下达建造指令: ${def.name}` };
+};
 
 export const handleBuildProgress = (cell: CellData, resources: ResourceState, staminaCost: number): ToolResult => {
     const newCell = { ...cell };
@@ -22,7 +64,6 @@ export const handleBuildProgress = (cell: CellData, resources: ResourceState, st
             if (targetDef.type === CellType.HOUSE) newResources.maxPopulation += 2;
             if (targetDef.type === CellType.CAMP) newResources.maxPopulation += 1;
 
-            // INIT FISHING DATA if needed
             if (targetDef.type === CellType.FISHING_HUT) {
                 newCell.fishingData = FishingSystem.initializeFishingHut();
             }
@@ -38,7 +79,6 @@ export const handleBuildProgress = (cell: CellData, resources: ResourceState, st
 export const handleDestroy = (cell: CellData, resources: ResourceState, staminaCost: number): ToolResult => {
     const newCell = { ...cell };
     
-    // 1. Disaster Handling
     if (newCell.disasterType && newCell.disasterType !== DisasterType.NONE) {
          if (newCell.disasterType === DisasterType.PEST) {
              newCell.disasterType = DisasterType.NONE;
@@ -46,13 +86,11 @@ export const handleDestroy = (cell: CellData, resources: ResourceState, staminaC
          }
     }
 
-    // 2. Hazard Handling (Clearing Thorns/Obstacles)
     if (newCell.hazardType && newCell.hazardType !== HazardType.NONE) {
         newCell.hazardType = HazardType.NONE;
         return { success: true, newCell, newResources: deductStamina(resources, staminaCost), actionLog: "清理了环境障碍。" };
     }
 
-    // 3. Normal Structure/Item Destruction
     if (cell.item && !cell.readyToHarvest && !cell.productReady) {
         newCell.item = undefined;
         newCell.growth = 0;
@@ -63,10 +101,16 @@ export const handleDestroy = (cell: CellData, resources: ResourceState, staminaC
         return { success: true, newCell, newResources: deductStamina(resources, staminaCost), actionLog: "强制铲除了目标。" };
     }
     
-    // Destroy fishing bait
     if (cell.type === CellType.FISHING_HUT && cell.fishingData && cell.fishingData.isFishing) {
         newCell.fishingData = FishingSystem.initializeFishingHut();
         return { success: true, newCell, newResources: deductStamina(resources, staminaCost), actionLog: "清除了诱饵。" };
+    }
+
+    if (cell.type !== CellType.EMPTY && cell.type !== CellType.CAMP) {
+        newCell.type = CellType.EMPTY;
+        newCell.constructionData = undefined;
+        newCell.workerId = null;
+        return { success: true, newCell, newResources: deductStamina(resources, staminaCost), actionLog: "已拆除建筑。" };
     }
     
     return { success: false, newCell, newResources: resources };

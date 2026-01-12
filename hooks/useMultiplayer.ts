@@ -1,0 +1,198 @@
+
+import { useCallback, useEffect, useRef } from 'react';
+import { GameState, NetworkState, LogEntry, TurnState, GamePhase } from '../types';
+import * as NetworkSystem from '../systems/networkSystem';
+import * as EnvironmentSystem from '../systems/environmentSystem';
+
+export const useMultiplayer = (
+    state: GameState,
+    setState: React.Dispatch<React.SetStateAction<GameState>>,
+    addLog: (message: string, options?: Partial<LogEntry>) => void,
+    initializeGame: (config: any, mods: any[]) => void
+) => {
+    const lastCursorBroadcast = useRef<number>(0);
+    const votingCheckInterval = useRef<any>(null);
+
+    // --- 1. ROOM MANAGEMENT ---
+
+    const handleCreateRoom = async (nickname: string, password?: string) => {
+        addLog("正在创建房间...", { type: 'system' });
+        const playerAvatar = Math.floor(Math.random() * 39) + 1;
+        const res = await NetworkSystem.createRoom(state.playerId, password);
+        
+        if (res.success && res.roomId) {
+            const joinRes = await NetworkSystem.joinRoom(
+                res.roomId, 
+                { uid: state.playerId, nickname, avatarRef: playerAvatar },
+                (players) => setState(prev => ({ ...prev, network: { ...prev.network, activePlayers: players } })),
+                (event) => {
+                    if (event.type === 'CURSOR') {
+                        setState(prev => {
+                            const updatedPlayers = prev.network.activePlayers.map(p => 
+                                p.uid === event.uid ? { ...p, cursorX: event.x, cursorY: event.y } : p
+                            );
+                            return { ...prev, network: { ...prev.network, activePlayers: updatedPlayers } };
+                        });
+                    }
+                },
+                password
+            );
+
+            if (joinRes.success) {
+                setState(prev => ({
+                    ...prev,
+                    gamePhase: GamePhase.GAME_SETUP, // Host goes to setup
+                    network: {
+                        ...prev.network,
+                        isConnected: true,
+                        roomId: res.roomId || null,
+                        isHost: true,
+                        activePlayers: [{ uid: state.playerId, nickname, avatarRef: playerAvatar, isOnline: true, lastActive: new Date().toISOString() }]
+                    }
+                }));
+                addLog(`房间 ${res.roomId} 创建成功！`, { severity: 'success' });
+            }
+        } else {
+            addLog(`创建失败: ${res.error}`, { severity: 'warning' });
+        }
+    };
+
+    const handleJoinRoom = async (roomId: string, nickname: string, password?: string) => {
+        addLog(`正在加入房间 ${roomId}...`, { type: 'system' });
+        const playerAvatar = Math.floor(Math.random() * 39) + 1;
+        
+        const res = await NetworkSystem.joinRoom(
+            roomId, 
+            { uid: state.playerId, nickname, avatarRef: playerAvatar },
+            (players) => setState(prev => ({ ...prev, network: { ...prev.network, activePlayers: players } })),
+            (event) => {
+                if (event.type === 'CURSOR') {
+                    setState(prev => {
+                        const updatedPlayers = prev.network.activePlayers.map(p => 
+                            p.uid === event.uid ? { ...p, cursorX: event.x, cursorY: event.y } : p
+                        );
+                        return { ...prev, network: { ...prev.network, activePlayers: updatedPlayers } };
+                    });
+                }
+            },
+            password
+        );
+
+        if (res.success) {
+            const initialPlayers = await NetworkSystem.fetchInitialPlayers(roomId);
+            setState(prev => ({
+                ...prev,
+                gamePhase: GamePhase.LOBBY, // Guest waits in Lobby
+                network: {
+                    ...prev.network,
+                    isConnected: true,
+                    roomId,
+                    isHost: false,
+                    activePlayers: initialPlayers
+                }
+            }));
+            addLog(`成功加入房间 ${roomId}。`, { severity: 'success' });
+        } else {
+            addLog(`加入失败: ${res.error}`, { severity: 'warning' });
+        }
+    };
+
+    // --- 2. SOCIAL PRESENCE ---
+
+    const handleHoverCell = useCallback((x: number, y: number) => {
+        if (!state.network.isConnected || !state.network.roomId) return;
+        const now = Date.now();
+        if (now - lastCursorBroadcast.current > 100) { // 100ms throttle
+            NetworkSystem.broadcastCursor(state.network.roomId, x, y, state.playerId);
+            lastCursorBroadcast.current = now;
+        }
+    }, [state.network.isConnected, state.network.roomId, state.playerId]);
+
+    // --- 3. HOST AUTHORITY LOOP (Voting & Time) ---
+
+    // Function specifically for Host to calculate and broadcast next day
+    const executeNextDayForNetwork = useCallback(async () => {
+        if (!state.network.roomId) return;
+        
+        addLog("正在结算本回合...", { type: 'system' });
+        
+        // 1. Update Environment
+        const { newState: nextEnv } = EnvironmentSystem.updateEnvironment(state.environment);
+        await NetworkSystem.uploadEnvironment(state.network.roomId, nextEnv);
+
+        // 2. Reset Turn State
+        const nextTurn = (state.network.turnState?.turnNumber || 1) + 1;
+        
+        // Calculate strikes (Simplified: assume anyone who didn't vote gets a strike)
+        const votes = state.network.turnState?.votes || [];
+        const currentStrikes = { ...state.network.turnState?.strikes };
+        state.network.activePlayers.forEach(p => {
+            if (!votes.includes(p.uid) && p.isOnline) {
+                currentStrikes[p.uid] = (currentStrikes[p.uid] || 0) + 1;
+            } else {
+                currentStrikes[p.uid] = 0;
+            }
+        });
+
+        await NetworkSystem.updateTurnState(state.network.roomId, {
+            votes: [],
+            forceTimerStart: null,
+            strikes: currentStrikes,
+            turnNumber: nextTurn
+        });
+
+        // 3. Local simulation trigger is handled by useEffect on turnNumber change in useGameState
+    }, [state.network.roomId, state.environment, state.network.turnState, state.network.activePlayers, addLog]);
+
+    // Voting Monitor
+    useEffect(() => {
+        if (!state.network.isConnected || !state.network.isHost || !state.network.roomId) {
+            if (votingCheckInterval.current) {
+                clearInterval(votingCheckInterval.current);
+                votingCheckInterval.current = null;
+            }
+            return;
+        }
+
+        if (!votingCheckInterval.current) {
+            votingCheckInterval.current = setInterval(() => {
+                const ts = state.network.turnState;
+                if (!ts) return;
+
+                const activeCount = state.network.activePlayers.filter(p => p.isOnline).length || 1;
+                const voteCount = ts.votes.length;
+                const percent = voteCount / activeCount;
+
+                // Rule: If > 75% voted and timer not started, start 60s timer
+                if (percent >= 0.75 && !ts.forceTimerStart) {
+                    NetworkSystem.updateTurnState(state.network.roomId!, {
+                        ...ts,
+                        forceTimerStart: new Date().toISOString()
+                    });
+                    addLog("共识达成 > 75%。60秒后将强制进入下一天。", { severity: 'warning' });
+                }
+
+                // Rule: If timer expired, force execute
+                if (ts.forceTimerStart) {
+                    const deadline = new Date(ts.forceTimerStart).getTime() + 60000;
+                    if (Date.now() > deadline) {
+                        executeNextDayForNetwork();
+                    }
+                }
+            }, 1000);
+        }
+
+        return () => {
+            if (votingCheckInterval.current) {
+                clearInterval(votingCheckInterval.current);
+                votingCheckInterval.current = null;
+            }
+        };
+    }, [state.network.isConnected, state.network.isHost, state.network.roomId, state.network.turnState, state.network.activePlayers, executeNextDayForNetwork, addLog]);
+
+    return {
+        handleCreateRoom,
+        handleJoinRoom,
+        handleHoverCell
+    };
+};

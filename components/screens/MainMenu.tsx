@@ -9,9 +9,10 @@ interface MainMenuProps {
   version: string;
   aiProvider: AIProvider;
   setAIProvider: (p: AIProvider) => void;
+  onMultiplayer: () => void; // New prop
 }
 
-export const MainMenu: React.FC<MainMenuProps> = ({ onNewGame, version, aiProvider, setAIProvider }) => {
+export const MainMenu: React.FC<MainMenuProps> = ({ onNewGame, version, aiProvider, setAIProvider, onMultiplayer }) => {
   return (
     <div className="flex h-screen w-screen bg-[#f3f2f1] items-center justify-center font-sans">
       <div className="bg-white shadow-xl w-[800px] h-[500px] flex flex-col border border-gray-300 relative">
@@ -45,11 +46,11 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onNewGame, version, aiProvid
                 <div className="text-[10px] opacity-80">单人模式</div>
               </div>
             </button>
-            <button disabled className="w-full py-3 px-4 bg-white text-gray-500 rounded border border-gray-300 flex items-center gap-3 cursor-not-allowed">
-              <div className="p-1 bg-gray-100 rounded"><Users size={18} /></div>
+            <button onClick={onMultiplayer} className="w-full py-3 px-4 bg-white text-blue-600 rounded border border-gray-300 hover:bg-blue-50 flex items-center gap-3 shadow-sm transition-all">
+              <div className="p-1 bg-blue-100 rounded"><Users size={18} /></div>
               <div className="text-left">
                 <div className="text-sm font-bold">多人联机</div>
-                <div className="text-[10px] opacity-80">敬请期待</div>
+                <div className="text-[10px] opacity-80">协作摸鱼 (Alpha)</div>
               </div>
             </button>
             <div className="mt-auto pt-10 text-xs text-gray-400">
@@ -70,7 +71,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onNewGame, version, aiProvid
               </div>
               <div className="p-4 bg-gray-50 border border-gray-200 rounded">
                 <h3 className="font-bold text-gray-700 text-sm mb-1">游戏公告</h3>
-                <div className="text-xs text-gray-600">新增了绵羊、鸭子和猪。</div>
+                <div className="text-xs text-gray-600">新增了联机大厅功能！</div>
               </div>
             </div>
           </div>

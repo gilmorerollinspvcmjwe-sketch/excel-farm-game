@@ -171,7 +171,8 @@ export const GameSetup: React.FC<GameSetupProps> = ({ initialConfig, onStart, on
       onStart(setupConfig, modsList);
   }
 
-  const terrainTotal = Object.values(setupConfig.terrainRatios).reduce((a,b)=>a+b, 0);
+  // Fix: Explicitly cast values to number[] to avoid unknown type error during reduction
+  const terrainTotal = (Object.values(setupConfig.terrainRatios) as number[]).reduce((a,b)=>a+b, 0);
 
   const gridSizeOptions = [
       { w: 15, h: 15, label: "小型", desc: "15x15" },

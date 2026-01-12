@@ -1,0 +1,100 @@
+
+import React from 'react';
+import { NetworkState } from '../../types';
+import { ChevronLeft, ChevronRight, Plus, Check, Loader2, PieChart, LayoutGrid, ArrowRightLeft, Bot } from 'lucide-react';
+
+export type SheetView = 'DASHBOARD' | 'MAP' | 'EXCHANGE' | 'MANAGEMENT';
+
+interface SheetTabsProps {
+    activeView: SheetView;
+    onViewChange: (view: SheetView) => void;
+    networkState: NetworkState;
+    playerId?: string;
+    onNextDay: () => void;
+    zoomLevel: number;
+    onZoomChange: (level: number) => void;
+}
+
+export const SheetTabs: React.FC<SheetTabsProps> = ({ 
+    activeView, onViewChange, networkState, playerId, onNextDay, zoomLevel, onZoomChange 
+}) => {
+    // Determine Voting Status
+    const votes = networkState.turnState?.votes || [];
+    const total = networkState.activePlayers.length || 1; 
+    const hasVoted = playerId && votes.includes(playerId);
+    const isTimerRunning = !!networkState.turnState?.forceTimerStart;
+    
+    // Voting Tab Style
+    let votingTabClass = "text-gray-500 hover:text-gray-700 hover:bg-gray-100";
+    if (networkState.isConnected) {
+        if (hasVoted) {
+            votingTabClass = "bg-green-100 text-green-700 font-bold border-green-300";
+        } else {
+            votingTabClass = "bg-amber-100 text-amber-700 font-bold border-amber-300 animate-pulse";
+        }
+    }
+
+    const renderTab = (view: SheetView, label: string, icon: React.ReactNode, color: string) => (
+        <button 
+            onClick={() => onViewChange(view)}
+            className={`
+                px-4 py-1 text-xs rounded-t-md border-t border-x relative top-[1px] font-bold flex items-center gap-2 transition-colors
+                ${activeView === view 
+                    ? `bg-white border-gray-300 ${color} shadow-sm z-10` 
+                    : 'bg-transparent border-transparent text-gray-600 hover:bg-gray-200'
+                }
+            `}
+        >
+            {icon}
+            {label}
+        </button>
+    );
+
+    return (
+        <div className="h-8 bg-[#f3f2f1] border-t border-gray-300 flex items-center px-2 select-none relative z-50 shadow-[0_-2px_5px_rgba(0,0,0,0.05)]">
+            {/* Navigation Arrows (Visual) */}
+            <div className="flex items-center text-gray-400 mr-2">
+                <button className="hover:text-gray-600 disabled:opacity-30"><ChevronLeft size={14}/></button>
+                <button className="hover:text-gray-600 disabled:opacity-30"><ChevronRight size={14}/></button>
+            </div>
+
+            {/* Tabs Container */}
+            <div className="flex items-end gap-1 h-full pt-1">
+                {renderTab('DASHBOARD', 'Sheet1 (报表)', <PieChart size={12} />, 'text-blue-700')}
+                {renderTab('MAP', 'Sheet2 (世界)', <LayoutGrid size={12} />, 'text-[#217346]')}
+                {renderTab('EXCHANGE', 'Sheet3 (市场)', <ArrowRightLeft size={12} />, 'text-amber-700')}
+                {renderTab('MANAGEMENT', 'Sheet4 (智能体)', <Bot size={12} />, 'text-purple-700')}
+
+                {/* Multiplayer / Status Tab */}
+                {networkState.isConnected && (
+                    <button 
+                        onClick={onNextDay}
+                        className={`
+                            px-4 py-1 text-xs rounded-t-md border-t border-x relative top-[1px] flex items-center gap-2 transition-all ml-4
+                            ${votingTabClass}
+                        `}
+                        title="点击结束这一天 / 投票"
+                    >
+                        {hasVoted ? <Check size={12}/> : (isTimerRunning ? <Loader2 size={12} className="animate-spin"/> : null)}
+                        {hasVoted ? "已就绪" : "下一天"} 
+                        <span className="font-mono text-[10px] opacity-80">({votes.length}/{total})</span>
+                    </button>
+                )}
+
+                <button className="p-1 rounded-full hover:bg-gray-300 text-gray-500 ml-1">
+                    <Plus size={14}/>
+                </button>
+            </div>
+
+            {/* Spacer */}
+            <div className="flex-1"></div>
+
+            {/* Status Info */}
+            <div className="flex items-center gap-4 text-gray-500 px-2">
+                <div className="flex items-center gap-1 text-[10px] uppercase font-bold tracking-wider opacity-60">
+                    {networkState.isConnected ? 'Connected' : 'Local'}
+                </div>
+            </div>
+        </div>
+    );
+};

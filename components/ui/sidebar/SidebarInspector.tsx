@@ -1,9 +1,9 @@
 
-import React from 'react';
-import { CellData, CellType, ItemType, ResourceState, WorkerData, EnvironmentState, WeatherType, SeasonType, HazardType } from '../../../types';
+import React, { useState } from 'react';
+import { CellData, CellType, ItemType, ResourceState, WorkerData, EnvironmentState, WeatherType, SeasonType, HazardType, OnlinePlayer } from '../../../types';
 import { BUILDINGS, ITEMS, TERRAINS } from '../../../data/gameData';
 import { BAIT_STATS } from '../../../systems/fishingSystem';
-import { Maximize, Map, Trash2, Users, UserPlus, MinusCircle, Sprout, Pickaxe, Settings, Anchor, Clock, Fish, AlertTriangle, TrendingUp, Flame, CheckCircle, BarChart2, ZapOff } from 'lucide-react';
+import { Maximize, Map, Trash2, Users, UserPlus, MinusCircle, Sprout, Pickaxe, Settings, Anchor, Clock, Fish, AlertTriangle, TrendingUp, Flame, CheckCircle, BarChart2, ZapOff, Lock, Unlock, Shield } from 'lucide-react';
 
 interface SidebarInspectorProps {
     cell: CellData;
@@ -14,16 +14,24 @@ interface SidebarInspectorProps {
     onAssignWorker: (cellId: string) => void;
     onDemolish: () => void;
     onSetPreferredSeed: (cellId: string, seed: ItemType | undefined) => void;
+    playerId?: string;
+    onlinePlayers?: OnlinePlayer[];
+    onUpdateCollaborators?: (cellId: string, collaborators: string[]) => void;
 }
 
 export const SidebarInspector: React.FC<SidebarInspectorProps> = ({ 
-    cell, grid, workers, environment, onAssignWorker, onDemolish, onSetPreferredSeed 
+    cell, grid, workers, environment, onAssignWorker, onDemolish, onSetPreferredSeed, playerId, onlinePlayers = [], onUpdateCollaborators 
 }) => {
     const bDef = BUILDINGS[cell.type];
     const terrainName = TERRAINS[cell.terrain] ? TERRAINS[cell.terrain].name : cell.terrain;
     const itemDef = cell.item ? ITEMS[cell.item] : null;
     const label = bDef ? bDef.name : (itemDef ? itemDef.name : (cell.type === CellType.EMPTY ? '空地' : cell.type));
     const workerAssigned = workers.find(w => w.assignedCellId === cell.id);
+    const isOwner = playerId && cell.ownerId === playerId;
+
+    // --- PERMISSIONS STATE ---
+    const [isPermsOpen, setIsPermsOpen] = useState(false);
+    const [selectedCollab, setSelectedCollab] = useState<string>('');
 
     // Helpers
     const calculateGrowthModifiers = (c: CellData) => {
@@ -107,6 +115,21 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
         }
     };
 
+    const handleAddCollaborator = () => {
+        if (!onUpdateCollaborators || !selectedCollab) return;
+        const current = cell.collaborators || [];
+        if (!current.includes(selectedCollab)) {
+            onUpdateCollaborators(cell.id, [...current, selectedCollab]);
+        }
+        setSelectedCollab('');
+    };
+
+    const handleRemoveCollaborator = (uid: string) => {
+        if (!onUpdateCollaborators) return;
+        const current = cell.collaborators || [];
+        onUpdateCollaborators(cell.id, current.filter(id => id !== uid));
+    };
+
     return (
         <div className="text-xs space-y-4 p-4">
             {/* Header / Main Info */}
@@ -137,6 +160,60 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
                     </div>
                 )}
             </div>
+
+            {/* PERMISSIONS PANEL (Only for Owner) */}
+            {isOwner && onUpdateCollaborators && (
+                <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 shadow-sm">
+                    <button 
+                        onClick={() => setIsPermsOpen(!isPermsOpen)}
+                        className="w-full flex justify-between items-center text-gray-700 font-bold mb-2 text-xs"
+                    >
+                        <div className="flex items-center gap-2"><Shield size={14}/> 权限管理 (Collaborators)</div>
+                        {isPermsOpen ? <Unlock size={14}/> : <Lock size={14}/>}
+                    </button>
+                    
+                    {isPermsOpen && (
+                        <div className="space-y-3 pt-2 border-t border-gray-200 animate-in fade-in slide-in-from-top-1">
+                            <div className="text-[10px] text-gray-500 mb-2">允许以下玩家操作此地块：</div>
+                            
+                            {/* List */}
+                            <div className="space-y-1">
+                                {(cell.collaborators || []).length === 0 && <div className="text-gray-400 italic text-[10px]">仅限自己操作</div>}
+                                {(cell.collaborators || []).map(uid => {
+                                    const player = onlinePlayers.find(p => p.uid === uid);
+                                    return (
+                                        <div key={uid} className="flex justify-between items-center bg-white p-1.5 rounded border border-gray-200 text-[11px]">
+                                            <span className="font-bold text-blue-700">{player ? player.nickname : uid.substring(0,8)+'...'}</span>
+                                            <button onClick={() => handleRemoveCollaborator(uid)} className="text-red-500 hover:bg-red-50 p-0.5 rounded"><MinusCircle size={12}/></button>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+
+                            {/* Add */}
+                            <div className="flex gap-1 mt-2">
+                                <select 
+                                    className="flex-1 text-[10px] p-1 border border-gray-300 rounded"
+                                    value={selectedCollab}
+                                    onChange={(e) => setSelectedCollab(e.target.value)}
+                                >
+                                    <option value="">选择在线玩家...</option>
+                                    {onlinePlayers.filter(p => p.uid !== playerId && !(cell.collaborators || []).includes(p.uid)).map(p => (
+                                        <option key={p.uid} value={p.uid}>{p.nickname}</option>
+                                    ))}
+                                </select>
+                                <button 
+                                    onClick={handleAddCollaborator} 
+                                    disabled={!selectedCollab}
+                                    className="px-2 bg-blue-600 text-white rounded text-[10px] font-bold hover:bg-blue-700 disabled:opacity-50"
+                                >
+                                    添加
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            )}
 
             {/* HAZARD WARNING (NEW) */}
             {cell.hazardType && cell.hazardType !== HazardType.NONE && (
@@ -205,7 +282,7 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
 
             {/* Actions */}
             <div className="flex gap-2">
-                {cell.type !== CellType.EMPTY && cell.type !== CellType.CAMP && (
+                {cell.type !== CellType.EMPTY && cell.type !== CellType.CAMP && isOwner && (
                     <button onClick={onDemolish} className="flex-1 py-2 bg-red-50 text-red-600 border border-red-200 rounded hover:bg-red-100 flex items-center justify-center gap-1 font-bold transition-colors">
                         <Trash2 size={14}/> 拆除建筑
                     </button>

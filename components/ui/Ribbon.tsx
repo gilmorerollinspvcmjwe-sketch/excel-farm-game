@@ -23,8 +23,8 @@ interface RibbonProps {
   onUnlockTech: (id: string) => void;
   onDevCheat: () => void; 
   hasBase?: boolean;
-  onViewChange: (view: 'MAP' | 'STAFF') => void; // New Prop
-  activeView: 'MAP' | 'STAFF'; // New Prop
+  onViewChange: (view: 'MAP' | 'STAFF') => void;
+  activeView: 'MAP' | 'STAFF';
 }
 
 export const Ribbon: React.FC<RibbonProps> = ({ 
@@ -40,7 +40,7 @@ export const Ribbon: React.FC<RibbonProps> = ({
   }, [hasBase]);
 
   const handleTabClick = (tabId: 'home' | 'build' | 'stats' | 'tech') => {
-      onViewChange('MAP'); // Switch back to map if clicking these
+      onViewChange('MAP');
       setActiveTab(tabId);
       
       if (tabId === 'build') {
@@ -72,7 +72,7 @@ export const Ribbon: React.FC<RibbonProps> = ({
 
   const getCategoryNameCN = (cat: string) => {
       const map: Record<string, string> = {
-          [ItemCategory.CROP]: '农作物', // Priority
+          [ItemCategory.CROP]: '农作物',
           [ItemCategory.PRODUCT]: '副产品',
           [ItemCategory.FOOD]: '食物',
           [ItemCategory.MATERIAL]: '材料',
@@ -97,7 +97,7 @@ export const Ribbon: React.FC<RibbonProps> = ({
     if (activeView === 'STAFF') {
         return (
             <div className="flex items-center px-6 h-full text-gray-500 italic text-sm">
-                正在管理员工档案...
+                正在管理员工档案... (点击上方其他选项卡返回地图)
             </div>
         );
     }
@@ -112,7 +112,7 @@ export const Ribbon: React.FC<RibbonProps> = ({
     }
 
     switch (activeTab) {
-        case 'home': // Inventory / Overview
+        case 'home': 
             const groupedInventory: Record<string, {item: ItemType, count: number}[]> = {};
             
             Object.keys(resources.inventory).forEach(key => {
@@ -126,7 +126,7 @@ export const Ribbon: React.FC<RibbonProps> = ({
             });
 
             const categoryOrder: string[] = [
-                ItemCategory.ARTIFACT, // Priority
+                ItemCategory.ARTIFACT,
                 ItemCategory.CROP,
                 ItemCategory.PRODUCT,
                 ItemCategory.FOOD,
@@ -200,7 +200,7 @@ export const Ribbon: React.FC<RibbonProps> = ({
                 [BuildingCategory.RESOURCE]: "资源",
                 [BuildingCategory.INFRA]: "设施",
                 [BuildingCategory.COMMERCIAL]: "商业",
-                [BuildingCategory.CIVIC]: "文化" // Added CIVIC
+                [BuildingCategory.CIVIC]: "文化"
             };
             
             if (!hasBase) {
@@ -328,8 +328,7 @@ export const Ribbon: React.FC<RibbonProps> = ({
             {tab.label}
           </button>
         ))}
-        
-        {/* New Staff Tab */}
+
         <button
             onClick={() => onViewChange('STAFF')}
             className={`px-4 py-1 text-xs rounded-t transition-colors ml-4

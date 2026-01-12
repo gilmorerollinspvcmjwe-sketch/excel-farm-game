@@ -183,6 +183,7 @@ export enum VisibilityState {
 
 export enum GamePhase {
   MAIN_MENU = 'MAIN_MENU',
+  LOBBY = 'LOBBY',
   GAME_SETUP = 'GAME_SETUP',
   LOADING = 'LOADING',
   SPAWN_SELECTION = 'SPAWN_SELECTION',

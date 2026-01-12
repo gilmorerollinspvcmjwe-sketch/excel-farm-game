@@ -3,6 +3,18 @@ import { WeatherType, SeasonType, ItemType } from './enums';
 import { ResourceState, ItemDef } from './items';
 import { BuildingDef } from './buildings';
 
+export interface MarketOrder {
+    id: string;
+    room_code: string;
+    seller_id: string;
+    seller_name: string;
+    item_type: ItemType;
+    amount: number;
+    price_per_unit: number;
+    status: 'OPEN' | 'COMPLETED' | 'CANCELLED';
+    created_at: string;
+}
+
 export interface TraitDef {
     id: string;
     name: string;
@@ -79,11 +91,32 @@ export interface TechNode {
   prerequisites: string[];
 }
 
+export interface OnlinePlayer {
+    uid: string;
+    nickname: string;
+    avatarRef: number;
+    isOnline: boolean;
+    lastActive: string;
+    currentSheetId?: string; // For "Ghost Cursor" later
+    cursorX?: number;
+    cursorY?: number;
+    isAfk?: boolean; // New: AFK Flag
+}
+
+export interface TurnState {
+    votes: string[]; // Player IDs who are ready
+    forceTimerStart: string | null; // ISO Timestamp when 75% reached
+    strikes: Record<string, number>; // Consecutive forced turns count
+    turnNumber: number;
+}
+
 export interface NetworkState {
   isConnected: boolean;
   roomId: string | null;
-  playerCount: number;
+  isHost: boolean;
+  activePlayers: OnlinePlayer[];
   lastSyncTime: string | null;
+  turnState?: TurnState; 
 }
 
 export interface AIModPack {

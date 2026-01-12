@@ -80,9 +80,11 @@ export const SidebarMarket: React.FC<SidebarMarketProps> = ({ resources, onBuyIt
                         })
                     ) : (
                         sellableInventory.length > 0 ? (
-                          sellableInventory.map(([key, count]) => {
+                          sellableInventory.map(([key, countVal]) => {
+                              // Fix: Cast count to number as Object.entries value is unknown in this context
+                              const count = countVal as number;
                               const item = ITEMS[key as ItemType];
-                              const actualAmt = tradeAmount === 'MAX' ? count : Math.min(tradeAmount, count);
+                              const actualAmt = tradeAmount === 'MAX' ? count : Math.min(tradeAmount as number, count);
                               const totalValue = item.sellPrice * actualAmt;
 
                               return (
