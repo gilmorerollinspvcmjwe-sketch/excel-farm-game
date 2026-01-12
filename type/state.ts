@@ -1,5 +1,5 @@
 
-import { GamePhase, CellType, ToolType, ItemType } from './enums';
+import { GamePhase, CellType, ToolType, ItemType, AIProvider } from './enums';
 import { CellData, ZoneData } from './buildings';
 import { ResourceState } from './items';
 import { LogEntry, WorkerData, QuestData, NetworkState, AIModPack, EnvironmentState, EffectEvent } from './systems';
@@ -31,14 +31,15 @@ export interface GameState {
   mapConfig: MapConfig;
   hasBase: boolean; 
   workers: WorkerData[];
-  candidates: WorkerData[]; // New: Tavern candidates
-  lastTavernRefreshDay: number; // New
+  candidates: WorkerData[];
+  lastTavernRefreshDay: number;
   quests: QuestData[];
   network: NetworkState;
   activeMods: AIModPack[];
   environment: EnvironmentState;
   clipboard: ClipboardContent | null;
   zones: ZoneData[];
-  activeEffects: EffectEvent[]; // Visual effects bubbling on map
+  activeEffects: EffectEvent[];
   hotbar: (string | null)[]; // NEW: Stores ItemType or ToolType IDs for the belt (8 slots)
+  aiProvider: AIProvider; // NEW: Selected AI Model Provider
 }

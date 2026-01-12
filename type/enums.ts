@@ -231,3 +231,9 @@ export enum ZonePolicy {
     AGRICULTURE_SUPPORT = 'AGRICULTURE_SUPPORT',
     INDUSTRY_SUPPORT = 'INDUSTRY_SUPPORT'
 }
+
+export enum AIProvider {
+    GEMINI = 'GEMINI',
+    DEEPSEEK = 'DEEPSEEK',
+    QWEN = 'QWEN'
+}

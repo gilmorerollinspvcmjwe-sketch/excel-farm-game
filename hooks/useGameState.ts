@@ -22,7 +22,7 @@ import { useGridInteraction } from './useGridInteraction';
 import { useEconomy } from './useEconomy';
 
 export function useGameState() {
-    const { state, setState, initializeGame, setGamePhase } = useGameInit();
+    const { state, setState, initializeGame, setGamePhase, setAIProvider } = useGameInit();
 
     // 通用手动日志添加
     const addLog = useCallback((message: string, options: Partial<LogEntry> = {}) => {
@@ -427,6 +427,7 @@ export function useGameState() {
         handleRenameWorker, handleFireWorker, handleManualFeed, handleHireWorker,
         handlePraiseWorker, handleJumpToCell, 
         handleMergeBuildings, handleSetPreferredSeed, handleSetHotbarSlot,
-        handleBoxSelect, handleBatchBuyLand, handleJumpToCamp // Exported
+        handleBoxSelect, handleBatchBuyLand, handleJumpToCamp, 
+        setAIProvider // Exported
     };
 }

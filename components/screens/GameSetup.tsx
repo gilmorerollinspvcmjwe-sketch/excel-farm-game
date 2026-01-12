@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
-import { MapConfig, CellData, VisibilityState, TerrainRatios, AIModPack, TerrainType } from '../../types';
+import { MapConfig, CellData, VisibilityState, TerrainRatios, AIModPack, TerrainType, AIProvider } from '../../types';
 import { Dices, Eye, ArrowRight, Flag, Waves, Mountain, Sparkles, Download, CheckCircle, Loader2, Package, Trash2, Plus, AlertTriangle, Snowflake, Sun, Grid3X3, Zap } from 'lucide-react';
 import { generateWorld } from '../../systems/mapGenerator';
 import { Cell } from '../ui/Cell';
@@ -13,9 +13,10 @@ interface GameSetupProps {
   initialConfig: MapConfig;
   onStart: (config: MapConfig, activeMods: AIModPack[]) => void;
   onCancel: () => void;
+  aiProvider: AIProvider;
 }
 
-export const GameSetup: React.FC<GameSetupProps> = ({ initialConfig, onStart, onCancel }) => {
+export const GameSetup: React.FC<GameSetupProps> = ({ initialConfig, onStart, onCancel, aiProvider }) => {
   const [setupConfig, setSetupConfig] = useState<MapConfig>({
       ...initialConfig,
       width: 20,
@@ -142,7 +143,8 @@ export const GameSetup: React.FC<GameSetupProps> = ({ initialConfig, onStart, on
       setIsGenerating(true);
       setGeneratedPack(null);
 
-      const pack = await generateModPack(modPrompt);
+      // PASS PROVIDER HERE
+      const pack = await generateModPack(modPrompt, aiProvider);
       setGeneratedPack(pack);
       setIsGenerating(false);
   };
@@ -304,6 +306,11 @@ export const GameSetup: React.FC<GameSetupProps> = ({ initialConfig, onStart, on
                             />
                         </div>
                     </div>
+                </div>
+
+                {/* AI PROVIDER HINT */}
+                <div className="mt-4 text-[10px] text-gray-400 text-right">
+                    Using AI Provider: {aiProvider}
                 </div>
 
                 <div className="pt-4 border-t border-gray-200 flex justify-between items-center">

@@ -1,17 +1,38 @@
 
 import React from 'react';
 import { IconSheet } from '../Icons';
-import { Play, Users } from 'lucide-react';
+import { Play, Users, Cpu, Settings } from 'lucide-react';
+import { AIProvider } from '../../types';
 
 interface MainMenuProps {
   onNewGame: () => void;
   version: string;
+  aiProvider: AIProvider;
+  setAIProvider: (p: AIProvider) => void;
 }
 
-export const MainMenu: React.FC<MainMenuProps> = ({ onNewGame, version }) => {
+export const MainMenu: React.FC<MainMenuProps> = ({ onNewGame, version, aiProvider, setAIProvider }) => {
   return (
     <div className="flex h-screen w-screen bg-[#f3f2f1] items-center justify-center font-sans">
-      <div className="bg-white shadow-xl w-[800px] h-[500px] flex flex-col border border-gray-300">
+      <div className="bg-white shadow-xl w-[800px] h-[500px] flex flex-col border border-gray-300 relative">
+        {/* Model Switcher - Top Right */}
+        <div className="absolute top-0 right-0 p-2 z-50 flex items-center">
+            <div className="flex bg-white/10 backdrop-blur-sm rounded-lg p-1 border border-white/20 items-center gap-2">
+                <span className="text-[10px] font-bold text-white/80 flex items-center gap-1 uppercase">
+                    <Cpu size={12}/> AI Model:
+                </span>
+                <select 
+                    value={aiProvider} 
+                    onChange={(e) => setAIProvider(e.target.value as AIProvider)}
+                    className="text-xs bg-black/20 text-white border-none rounded focus:ring-0 cursor-pointer p-1 font-mono"
+                >
+                    <option value={AIProvider.DEEPSEEK}>DeepSeek V3 (Rec)</option>
+                    <option value={AIProvider.QWEN}>Qwen Plus (Aliyun)</option>
+                    <option value={AIProvider.GEMINI}>Google Gemini 2.0</option>
+                </select>
+            </div>
+        </div>
+
         <div className="bg-[#217346] h-12 flex items-center px-4 text-white font-bold gap-2">
           <IconSheet /> 摸鱼农场: 电子表格版
         </div>
@@ -32,7 +53,8 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onNewGame, version }) => {
               </div>
             </button>
             <div className="mt-auto pt-10 text-xs text-gray-400">
-              {version}<br />AI Model: Gemini 3 Flash
+              {version}<br />
+              Powered by: {aiProvider}
             </div>
           </div>
           <div className="w-2/3 p-10 flex flex-col justify-center items-start">

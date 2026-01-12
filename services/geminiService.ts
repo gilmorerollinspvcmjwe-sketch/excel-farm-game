@@ -5,12 +5,101 @@
 // - Use .text property for response.
 
 import { GoogleGenAI } from "@google/genai";
-import { ItemType, CellType, TerrainType, BiomeType, DiscoveryType, AIModPack } from '../types';
+import { ItemType, CellType, TerrainType, BiomeType, DiscoveryType, AIModPack, AIProvider } from '../types';
 
-// Initialize the Google GenAI client once using the environment variable.
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+// SAFE API KEY ACCESS
+// In Vite/Browser env, process might be undefined.
+const getApiKey = () => {
+    try {
+        if (typeof process !== 'undefined' && process.env) {
+            return process.env.API_KEY || '';
+        }
+        // Fallback for some build setups
+        // @ts-ignore
+        if (typeof import.meta !== 'undefined' && import.meta.env) {
+             // @ts-ignore
+             return import.meta.env.VITE_API_KEY || '';
+        }
+        return '';
+    } catch (e) {
+        return '';
+    }
+};
 
-const MODEL_NAME = 'gemini-3-flash-preview';
+const API_KEY = getApiKey();
+
+// PROVIDER CONFIGS
+const PROVIDERS = {
+    [AIProvider.GEMINI]: {
+        model: 'gemini-3-flash-preview',
+    },
+    [AIProvider.DEEPSEEK]: {
+        url: 'https://api.deepseek.com/chat/completions',
+        model: 'deepseek-chat'
+    },
+    [AIProvider.QWEN]: {
+        // Example Compatible Endpoint (Aliyun DashScope)
+        url: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
+        model: 'qwen-plus' 
+    }
+};
+
+// HELPER: Fetch for OpenAI-Compatible APIs (DeepSeek, Qwen)
+const fetchOpenAICompatible = async (provider: AIProvider, prompt: string, jsonMode: boolean = false): Promise<string> => {
+    const config = PROVIDERS[provider];
+    if (!config || !config.url) return "AI Configuration Error";
+
+    try {
+        const response = await fetch(config.url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${API_KEY}`
+            },
+            body: JSON.stringify({
+                model: config.model,
+                messages: [
+                    { role: "system", content: "You are a helpful assistant for a game." },
+                    { role: "user", content: prompt }
+                ],
+                response_format: jsonMode ? { type: "json_object" } : undefined
+            })
+        });
+
+        if (!response.ok) {
+            throw new Error(`API Error: ${response.status}`);
+        }
+
+        const data = await response.json();
+        return data.choices?.[0]?.message?.content || "";
+    } catch (error) {
+        console.error(`${provider} API call failed:`, error);
+        return "";
+    }
+};
+
+// HELPER: Unified Generation
+const generateContent = async (prompt: string, provider: AIProvider = AIProvider.DEEPSEEK, jsonMode: boolean = false): Promise<string> => {
+    // GEMINI
+    if (provider === AIProvider.GEMINI) {
+        try {
+            const ai = new GoogleGenAI({ apiKey: API_KEY });
+            const response = await ai.models.generateContent({
+                model: PROVIDERS[AIProvider.GEMINI].model!,
+                contents: prompt,
+                config: jsonMode ? { responseMimeType: "application/json" } : undefined
+            });
+            return response.text || "";
+        } catch (e) {
+            console.error("Gemini API Error:", e);
+            return "";
+        }
+    }
+    
+    // DEEPSEEK / QWEN
+    return fetchOpenAICompatible(provider, prompt, jsonMode);
+};
+
 
 const getItemNameCN = (item: string) => {
     const map: Record<string, string> = {
@@ -29,11 +118,9 @@ const getTerrainNameCN = (t: string) => {
     return map[t] || t;
 };
 
-export const generateHarvestDescription = async (item: string, amount: number): Promise<string> => {
+export const generateHarvestDescription = async (item: string, amount: number, provider: AIProvider = AIProvider.DEEPSEEK): Promise<string> => {
   const itemCN = getItemNameCN(item);
-
-  try {
-    const prompt = `
+  const prompt = `
       你是一个伪装成Excel表格的种田游戏的旁白。
       用户刚刚收获了 ${amount} 单位的 ${itemCN}。
       请用中文写一句非常简短、幽默或者带有企业风格（Corporate Style）的成功消息。
@@ -44,19 +131,11 @@ export const generateHarvestDescription = async (item: string, amount: number): 
       请保持在15个字以内。
     `;
 
-    const response = await ai.models.generateContent({
-      model: MODEL_NAME,
-      contents: prompt,
-    });
-
-    return response.text || `收获了 ${itemCN}。`;
-  } catch (error) {
-    return `收获了 ${amount} ${itemCN}。(AI 连接失败)`;
-  }
+  const text = await generateContent(prompt, provider);
+  return text.trim() || `收获了 ${amount} ${itemCN}。`;
 };
 
-export const generateRandomEvent = async (): Promise<{ title: string; effect: string }> => {
-  try {
+export const generateRandomEvent = async (provider: AIProvider = AIProvider.DEEPSEEK): Promise<{ title: string; effect: string }> => {
     const prompt = `
       为模拟经营游戏创建一个微小的随机事件。
       输出必须是包含 'title' (字符串) 和 'effect' (字符串) 的有效 JSON 对象。
@@ -66,64 +145,25 @@ export const generateRandomEvent = async (): Promise<{ title: string; effect: st
       例如：{ "title": "表格错误", "effect": "由于舍入误差，作物生长速度提高了2%。" }
     `;
 
-    const response = await ai.models.generateContent({
-      model: MODEL_NAME,
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json"
-      }
-    });
-
-    const text = response.text;
-    if (!text) throw new Error("No text returned");
-    
-    return JSON.parse(text);
-  } catch (error) {
-    return { title: "平静的一天", effect: "农场很宁静。" };
-  }
+    const text = await generateContent(prompt, provider, true);
+    try {
+        return JSON.parse(text);
+    } catch (e) {
+        return { title: "平静的一天", effect: "农场很宁静。" };
+    }
 };
 
-export const generateBuildDescription = async (structure: string): Promise<string> => {
+export const generateBuildDescription = async (structure: string, provider: AIProvider = AIProvider.DEEPSEEK): Promise<string> => {
     const structCN = getItemNameCN(structure);
-    
-    try {
-        const prompt = `
+    const prompt = `
           用户在游戏中建造了一个 ${structCN}。
           请用中文写一条简短的、听起来很专业的日志条目（10个字以内），描述这笔资本支出。
         `;
-        const response = await ai.models.generateContent({
-            model: MODEL_NAME,
-            contents: prompt,
-        });
-        return response.text || `建造了${structCN}。`;
-    } catch (e) {
-        return `建造了${structCN}。`;
-    }
+    const text = await generateContent(prompt, provider);
+    return text.trim() || `建造了${structCN}。`;
 }
 
-export const generateLandmarkDescription = async (terrain: TerrainType, biome: BiomeType): Promise<string> => {
-    const tName = getTerrainNameCN(terrain);
-    const bName = getTerrainNameCN(biome);
-
-    try {
-        const prompt = `
-            玩家在一个4X风格的游戏中发现了一块新的区域：${bName} ${tName}。
-            请为这个地点生成一段非常简短的（30字以内）“地块历史”或“传说”。
-            风格可以是神秘的，或者是带有讽刺意味的办公室职场隐喻。
-            例如：“这片森林曾是‘无限会议’的举办地，至今仍能听到回声。”
-            不需要标题，直接返回内容。
-        `;
-        const response = await ai.models.generateContent({
-            model: MODEL_NAME,
-            contents: prompt,
-        });
-        return response.text || `这片${bName}看起来很平静。`;
-    } catch(e) {
-        return `古老的${bName}。`;
-    }
-}
-
-export const generateDiscoveryLore = async (type: DiscoveryType, biome: BiomeType): Promise<{ name: string; desc: string }> => {
+export const generateDiscoveryLore = async (type: DiscoveryType, biome: BiomeType, provider: AIProvider = AIProvider.DEEPSEEK): Promise<{ name: string; desc: string }> => {
     const typeMap: Record<string, string> = {
         'RUIN': '古代办公室废墟/打卡机遗迹',
         'WONDER': '自然奇观/数据流瀑布',
@@ -134,30 +174,24 @@ export const generateDiscoveryLore = async (type: DiscoveryType, biome: BiomeTyp
     const targetType = typeMap[type] || '神秘地点';
     const biomeName = getTerrainNameCN(biome);
 
-    try {
-        const prompt = `
+    const prompt = `
             玩家在电子表格风格的策略游戏中，在${biomeName}发现了一个${targetType}。
             请生成一个有趣的 JSON 对象，包含 'name' (名称) 和 'desc' (描述)。
             风格要求：结合自然探险和企业职场黑话（如：KPI神庙、无限循环沙漠）。
             描述限制在40字以内。
             例如：{ "name": "404 纪念碑", "desc": "一座从未被找到的石碑，上面刻着上个季度的未完成目标。" }
-        `;
+    `;
         
-        const response = await ai.models.generateContent({
-            model: MODEL_NAME,
-            contents: prompt,
-            config: { responseMimeType: "application/json" }
-        });
-        
-        return JSON.parse(response.text || '{}');
+    const text = await generateContent(prompt, provider, true);
+    try {
+        return JSON.parse(text);
     } catch(e) {
         return { name: "未知地点", desc: "迷雾中隐约可见的轮廓。" };
     }
 }
 
-export const generateModPack = async (userPrompt: string): Promise<AIModPack | null> => {
-    try {
-        const prompt = `
+export const generateModPack = async (userPrompt: string, provider: AIProvider = AIProvider.DEEPSEEK): Promise<AIModPack | null> => {
+    const prompt = `
             You are a Game Designer for a resource management game.
             The user wants to add a new content pack based on this theme: "${userPrompt}".
             
@@ -203,27 +237,19 @@ export const generateModPack = async (userPrompt: string): Promise<AIModPack | n
             - Limit to max 3 items, 2 buildings, 1 tech.
         `;
 
-        const response = await ai.models.generateContent({
-            model: "gemini-3-flash-preview",
-            contents: prompt,
-            config: {
-                responseMimeType: "application/json"
-            }
-        });
-
-        const text = response.text;
-        if (!text) return null;
-        return JSON.parse(text) as AIModPack;
-
+    const text = await generateContent(prompt, provider, true);
+    try {
+        // DeepSeek/Qwen might return markdown code block even in json mode sometimes
+        const cleanText = text.replace(/```json/g, '').replace(/```/g, '').trim();
+        return JSON.parse(cleanText) as AIModPack;
     } catch (error) {
         console.error("Failed to generate mod pack:", error);
         return null;
     }
 };
 
-export const generateWorkerDialogue = async (name: string, personality: string = "普通", context: string = ""): Promise<string> => {
-    try {
-        const prompt = `
+export const generateWorkerDialogue = async (name: string, personality: string = "普通", context: string = "", provider: AIProvider = AIProvider.DEEPSEEK): Promise<string> => {
+    const prompt = `
             你是一个RPG游戏中的NPC工人。
             名字：${name}
             性格：${personality}
@@ -235,13 +261,6 @@ export const generateWorkerDialogue = async (name: string, personality: string =
             直接返回内容，不要引号。
         `;
 
-        const response = await ai.models.generateContent({
-            model: MODEL_NAME,
-            contents: prompt,
-        });
-
-        return response.text?.trim() || "干活干活...";
-    } catch (e) {
-        return "干活干活...";
-    }
+    const text = await generateContent(prompt, provider);
+    return text.trim() || "干活干活...";
 };

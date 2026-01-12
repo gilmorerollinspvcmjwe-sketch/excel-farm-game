@@ -1,5 +1,5 @@
 
-import { GamePhase, CellType, ToolType, ItemType } from './enums';
+import { GamePhase, CellType, ToolType, ItemType, AIProvider } from './enums';
 import { CellData, ZoneData } from './buildings';
 import { ResourceState } from './items';
 import { LogEntry, WorkerData, QuestData, NetworkState, AIModPack, EnvironmentState, EffectEvent } from './systems';
@@ -41,4 +41,5 @@ export interface GameState {
   zones: ZoneData[];
   activeEffects: EffectEvent[];
   hotbar: (string | null)[]; // NEW: Stores ItemType or ToolType IDs for the belt (8 slots)
+  aiProvider: AIProvider; // NEW: Selected AI Model Provider
 }

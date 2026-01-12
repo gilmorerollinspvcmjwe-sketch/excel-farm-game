@@ -9,7 +9,8 @@ import {
     WeatherType, 
     AIModPack, 
     VisibilityState,
-    SeasonType
+    SeasonType,
+    AIProvider
 } from '../types';
 import * as NetworkSystem from '../systems/networkSystem';
 import * as MapGenerator from '../systems/mapGenerator';
@@ -79,16 +80,20 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
         ToolType.GATHER,
         ToolType.BUILD,
         null 
-    ]
+    ],
+    aiProvider: AIProvider.DEEPSEEK // Default Model
 });
 
 export function useGameInit() {
     const [state, setState] = useState<GameState>(getInitialState());
 
     const setGamePhase = (phase: GamePhase) => setState(prev => ({ ...prev, gamePhase: phase }));
+    const setAIProvider = (provider: AIProvider) => setState(prev => ({ ...prev, aiProvider: provider }));
 
     const initializeGame = (config: MapConfig, activeMods: AIModPack[] = []) => {
+        const currentAI = state.aiProvider; // Preserve selected AI
         const newState = getInitialState(config);
+        newState.aiProvider = currentAI;
         
         // Register Mods
         activeMods.forEach(mod => {
@@ -145,6 +150,7 @@ export function useGameInit() {
         state,
         setState,
         initializeGame,
-        setGamePhase
+        setGamePhase,
+        setAIProvider
     };
 }

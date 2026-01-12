@@ -1,3 +1,4 @@
+
 import React from 'react';
 import { GameState, GamePhase, ToolType, VisibilityState, CellType, DiscoveryType, LogEntry, CellData, ResourceState } from '../types';
 import * as FarmingSystem from '../systems/farmingSystem';
@@ -194,7 +195,8 @@ export function useGridInteraction(
         // Post-state update logic for AI
         const cell = grid[y][x]; 
         if (cell.discoveryType !== DiscoveryType.NONE && !cell.isDiscoveryRevealed) {
-             GeminiService.generateDiscoveryLore(cell.discoveryType, cell.biome).then(lore => {
+             // Pass AI Provider from state
+             GeminiService.generateDiscoveryLore(cell.discoveryType, cell.biome, state.aiProvider).then(lore => {
                 addLog(`[探索] 发现了 ${lore.name}: ${lore.desc}`, 'event');
                 setState(curr => {
                     const g = [...curr.grid];

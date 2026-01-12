@@ -21,6 +21,7 @@ export default function App() {
     state,
     initializeGame,
     setGamePhase,
+    setAIProvider, // Exported
     handleCellClick,
     handleBuild,
     handlePlant,
@@ -41,7 +42,7 @@ export default function App() {
     handleUpdateZonePolicy,
     handleMergeBuildings,
     handleBuyLand,
-    handleBatchBuyLand, // New Hook Export
+    handleBatchBuyLand, 
     handleSetPreferredSeed,
     handleToggleFoodPolicy,
     handleRenameWorker, 
@@ -52,7 +53,7 @@ export default function App() {
     handleSetHotbarSlot,
     handleJumpToCell,
     handleBoxSelect,
-    handleJumpToCamp // New Hook
+    handleJumpToCamp 
   } = useGameState();
 
   const [activeView, setActiveView] = useState<'MAP' | 'STAFF'>('MAP');
@@ -87,13 +88,21 @@ export default function App() {
   }
 
   if (state.gamePhase === GamePhase.MAIN_MENU) {
-    return <MainMenu onNewGame={() => setGamePhase(GamePhase.GAME_SETUP)} version="v1.0.0 (Dashboard Update)" />;
+    return (
+        <MainMenu 
+            onNewGame={() => setGamePhase(GamePhase.GAME_SETUP)} 
+            version="v1.0.1 (Model Update)" 
+            aiProvider={state.aiProvider}
+            setAIProvider={setAIProvider}
+        />
+    );
   }
 
   if (state.gamePhase === GamePhase.GAME_SETUP) {
     return (
       <GameSetup
         initialConfig={state.mapConfig}
+        aiProvider={state.aiProvider}
         onStart={(config, mods) => initializeGame(config, mods)}
         onCancel={() => setGamePhase(GamePhase.MAIN_MENU)}
       />
