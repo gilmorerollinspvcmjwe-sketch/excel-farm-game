@@ -1,9 +1,9 @@
 
 import React from 'react';
-import { CellData, CellType, ItemType, ResourceState, WorkerData, EnvironmentState, WeatherType, SeasonType } from '../../../types';
+import { CellData, CellType, ItemType, ResourceState, WorkerData, EnvironmentState, WeatherType, SeasonType, HazardType } from '../../../types';
 import { BUILDINGS, ITEMS, TERRAINS } from '../../../data/gameData';
 import { BAIT_STATS } from '../../../systems/fishingSystem';
-import { Maximize, Map, Trash2, Users, UserPlus, MinusCircle, Sprout, Pickaxe, Settings, Anchor, Clock, Fish, AlertTriangle, TrendingUp, Flame, CheckCircle } from 'lucide-react';
+import { Maximize, Map, Trash2, Users, UserPlus, MinusCircle, Sprout, Pickaxe, Settings, Anchor, Clock, Fish, AlertTriangle, TrendingUp, Flame, CheckCircle, BarChart2, ZapOff } from 'lucide-react';
 
 interface SidebarInspectorProps {
     cell: CellData;
@@ -97,6 +97,16 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
         return count;
     };
 
+    const getHazardName = (t: HazardType) => {
+        switch(t) {
+            case HazardType.THORNS: return "荆棘丛 (Thorns)";
+            case HazardType.BOULDER: return "巨石 (Boulder)";
+            case HazardType.QUICKSAND: return "流沙 (Quicksand)";
+            case HazardType.FROST: return "永冻冰层 (Frost)";
+            default: return "";
+        }
+    };
+
     return (
         <div className="text-xs space-y-4 p-4">
             {/* Header / Main Info */}
@@ -126,6 +136,71 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
                         <div className="text-[10px]">强度: {cell.disasterDurability || 1} (需连续处理)</div>
                     </div>
                 )}
+            </div>
+
+            {/* HAZARD WARNING (NEW) */}
+            {cell.hazardType && cell.hazardType !== HazardType.NONE && (
+                <div className="bg-purple-50 border border-purple-200 p-3 rounded-lg text-purple-900 shadow-sm animate-in fade-in slide-in-from-right-4">
+                    <div className="font-bold flex items-center gap-2 mb-2">
+                        <AlertTriangle size={16} className="text-purple-600 fill-purple-100"/> 
+                        环境危机: {getHazardName(cell.hazardType)}
+                    </div>
+                    <div className="text-[11px] leading-relaxed opacity-90 mb-3 text-purple-800">
+                        该地块目前被自然障碍物覆盖，无法进行建设或耕作。
+                    </div>
+                    <div className="flex items-center gap-2 text-[10px] font-bold text-purple-700 bg-white/60 p-2 rounded border border-purple-100">
+                        <ZapOff size={14} className="text-purple-600"/> 解决方案: 请使用 [铲除/Destroy] 工具清理。
+                    </div>
+                </div>
+            )}
+
+            {/* Land Analysis Section (New) */}
+            <div className="bg-stone-50 rounded-lg p-3 shadow-sm border border-stone-200">
+                <div className="font-bold text-stone-700 flex items-center gap-2 mb-3 border-b border-stone-200 pb-1">
+                    <BarChart2 size={14}/> 地块分析报告
+                </div>
+                
+                <div className="space-y-3">
+                    {/* Fertility Bar */}
+                    <div>
+                        <div className="flex justify-between text-[10px] mb-1">
+                            <span className="text-stone-600">土壤肥力</span>
+                            <span className="font-mono font-bold text-stone-800">{(cell.fertility * 100).toFixed(0)}%</span>
+                        </div>
+                        <div className="w-full h-2 bg-stone-200 rounded-full overflow-hidden">
+                            <div 
+                                className={`h-full transition-all ${cell.fertility > 1.0 ? 'bg-emerald-500' : (cell.fertility > 0.5 ? 'bg-green-500' : 'bg-red-400')}`} 
+                                style={{width: `${Math.min(100, cell.fertility * 50)}%`}}
+                            ></div>
+                        </div>
+                    </div>
+
+                    {/* Richness Bar */}
+                    <div>
+                        <div className="flex justify-between text-[10px] mb-1">
+                            <span className="text-stone-600">矿藏丰富度</span>
+                            <span className="font-mono font-bold text-stone-800">{cell.resourceValue}</span>
+                        </div>
+                        <div className="w-full h-2 bg-stone-200 rounded-full overflow-hidden">
+                            <div 
+                                className="h-full bg-amber-500 transition-all" 
+                                style={{width: `${Math.min(100, (cell.resourceValue / 200) * 100)}%`}}
+                            ></div>
+                        </div>
+                    </div>
+
+                    {/* Meta Info */}
+                    <div className="grid grid-cols-2 gap-2 mt-2 pt-2 border-t border-stone-200">
+                        <div className="text-[10px]">
+                            <span className="text-stone-500 block">坐标</span>
+                            <span className="font-mono font-bold">{cell.x}, {cell.y}</span>
+                        </div>
+                        <div className="text-[10px]">
+                            <span className="text-stone-500 block">所属区域</span>
+                            <span className="font-bold text-indigo-700">{cell.zoneId ? "自定义区" : "未规划"}</span>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             {/* Actions */}
@@ -165,9 +240,9 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
                     ) : (
                         <button 
                             onClick={() => onAssignWorker(cell.id)}
-                            disabled={workers.filter(w => !w.assignedCellId).length === 0}
+                            disabled={workers.filter(w => !w.assignedCellId).length === 0 || (cell.hazardType && cell.hazardType !== HazardType.NONE)}
                             className={`w-full py-2 rounded text-[11px] border flex justify-center items-center gap-2 font-bold transition-all
-                                ${workers.filter(w => !w.assignedCellId).length > 0 ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-md' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}
+                                ${workers.filter(w => !w.assignedCellId).length > 0 && (!cell.hazardType || cell.hazardType === HazardType.NONE) ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-md' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}
                             `}
                         >
                             <UserPlus size={14}/> 分配空闲员工 ({workers.filter(w => !w.assignedCellId).length})
@@ -236,7 +311,6 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
                                 <div key={bid} className="bg-gray-50 p-1 rounded border border-gray-100">
                                     <div className="font-bold text-gray-700">{ITEMS[bid].name}</div>
                                     <div className="text-gray-400">{stat.duration}天</div>
-                                    {/* Show highest prob catch */}
                                     <div className="text-blue-500 truncate">
                                         {ITEMS[Object.entries(stat.catchRates).sort((a,b)=>b[1]-a[1])[0][0]]?.name || '垃圾'}
                                     </div>

@@ -1,4 +1,5 @@
-import { CellType, ResourceState, TerrainType } from '../types';
+
+import { CellType, ResourceState, TerrainType, CellData, HazardType } from '../types';
 import { BUILDINGS } from '../data/gameData';
 
 /**
@@ -13,9 +14,14 @@ export const canAffordBuilding = (type: CellType, resources: ResourceState): boo
 /**
  * Checks if terrain and tech allow building.
  */
-export const canBuildOnCell = (type: CellType, terrain: TerrainType, unlockedTechs: string[]): { allowed: boolean; reason?: string } => {
+export const canBuildOnCell = (type: CellType, cell: CellData, unlockedTechs: string[]): { allowed: boolean; reason?: string } => {
     const def = BUILDINGS[type];
     if (!def) return { allowed: false, reason: "未知建筑" };
+
+    // Hazard Check (New)
+    if (cell.hazardType && cell.hazardType !== HazardType.NONE) {
+        return { allowed: false, reason: "地块存在环境危机，需先清除" };
+    }
 
     // Tech Check
     if (def.requiredTech && !unlockedTechs.includes(def.requiredTech)) {
@@ -23,10 +29,10 @@ export const canBuildOnCell = (type: CellType, terrain: TerrainType, unlockedTec
     }
 
     // Terrain Check
-    if (def.allowedTerrains && !def.allowedTerrains.includes(terrain)) {
+    if (def.allowedTerrains && !def.allowedTerrains.includes(cell.terrain)) {
         return { allowed: false, reason: "地形不适宜" };
     }
-    if (def.forbiddenTerrains && def.forbiddenTerrains.includes(terrain)) {
+    if (def.forbiddenTerrains && def.forbiddenTerrains.includes(cell.terrain)) {
         return { allowed: false, reason: "该地形无法建造此设施" };
     }
 

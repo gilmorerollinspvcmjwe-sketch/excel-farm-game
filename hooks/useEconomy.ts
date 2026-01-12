@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { GameState, ItemType, LogEntry } from '../types';
+import { GameState, ItemType, LogEntry, CellType, VisibilityState } from '../types';
 import { ITEMS } from '../data/items';
 import * as TechSystem from '../systems/techSystem';
 
@@ -57,22 +57,76 @@ export function useEconomy(
     };
 
     const handleBuyLand = (x: number, y: number) => {
-        const LAND_COST = 100;
-        if (state.resources.gold < LAND_COST) {
-            addLog("资金不足购买土地。", 'system');
-            return;
-        }
+        handleBatchBuyLand([{x, y}]);
+    };
 
+    const handleBatchBuyLand = (cells: {x: number, y: number}[]) => {
+        const LAND_COST = 100;
+        
         setState(prev => {
+            let currentGold = prev.resources.gold;
             const newGrid = prev.grid.map(row => row.map(c => ({...c})));
-            newGrid[y][x].ownerId = prev.playerId;
-            return {
-                ...prev,
-                grid: newGrid,
-                resources: { ...prev.resources, gold: prev.resources.gold - LAND_COST }
-            };
+            let boughtCount = 0;
+            
+            // Sort cells by distance to center or simply iterate multiple times to handle chains
+            // Simple approach: Sort by x/y to have deterministic order, but chain buying 
+            // works best if we check adjacency dynamically.
+            
+            // We'll try to buy as many as possible. 
+            // In a batch, some might be valid only AFTER others are bought.
+            // A simple multi-pass loop resolves this.
+            
+            let changed = true;
+            const pendingCells = [...cells]; // Copy
+            
+            while(changed && pendingCells.length > 0) {
+                changed = false;
+                for (let i = pendingCells.length - 1; i >= 0; i--) {
+                    const target = pendingCells[i];
+                    const cell = newGrid[target.y][target.x];
+                    
+                    if (cell.ownerId === prev.playerId) {
+                        pendingCells.splice(i, 1); // Already owned (shouldn't happen but safety)
+                        continue;
+                    }
+
+                    // Check adjacency in NEW GRID state
+                    const neighbors = [{dx:0, dy:1}, {dx:0, dy:-1}, {dx:1, dy:0}, {dx:-1, dy:0}];
+                    let hasOwnedNeighbor = false;
+                    for (const n of neighbors) {
+                        const ny = target.y + n.dy;
+                        const nx = target.x + n.dx;
+                        if (newGrid[ny] && newGrid[ny][nx] && newGrid[ny][nx].ownerId === prev.playerId) {
+                            hasOwnedNeighbor = true;
+                            break;
+                        }
+                    }
+
+                    if (hasOwnedNeighbor) {
+                        if (currentGold >= LAND_COST) {
+                            newGrid[target.y][target.x].ownerId = prev.playerId;
+                            newGrid[target.y][target.x].visibility = VisibilityState.VISIBLE; // Make visible immediately upon purchase
+                            currentGold -= LAND_COST;
+                            boughtCount++;
+                            pendingCells.splice(i, 1);
+                            changed = true; // Something changed, re-evaluate remaining list
+                        }
+                    }
+                }
+            }
+
+            if (boughtCount > 0) {
+                addLog(`购买了 ${boughtCount} 块新土地。`, 'system');
+                return {
+                    ...prev,
+                    grid: newGrid,
+                    resources: { ...prev.resources, gold: currentGold }
+                };
+            } else {
+                if (cells.length === 1) addLog("无法购买：资金不足或必须与领地相邻。", 'system');
+                return prev;
+            }
         });
-        addLog(`购买了土地 (${x}, ${y})。`, 'system');
     };
 
     const handleUnlockTech = (techId: string) => {
@@ -99,6 +153,7 @@ export function useEconomy(
         handleBuyItem,
         handleSellItem,
         handleBuyLand,
+        handleBatchBuyLand, // Exported
         handleUnlockTech,
         handleToggleFoodPolicy
     };

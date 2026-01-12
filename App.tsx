@@ -41,6 +41,7 @@ export default function App() {
     handleUpdateZonePolicy,
     handleMergeBuildings,
     handleBuyLand,
+    handleBatchBuyLand, // New Hook Export
     handleSetPreferredSeed,
     handleToggleFoodPolicy,
     handleRenameWorker, 
@@ -49,7 +50,9 @@ export default function App() {
     handleHireWorker,
     handlePraiseWorker,
     handleSetHotbarSlot,
-    handleJumpToCell
+    handleJumpToCell,
+    handleBoxSelect,
+    handleJumpToCamp // New Hook
   } = useGameState();
 
   const [activeView, setActiveView] = useState<'MAP' | 'STAFF'>('MAP');
@@ -137,6 +140,8 @@ export default function App() {
                   gamePhase={state.gamePhase}
                   onCellClick={handleCellClick}
                   onSpawnSelect={handleSpawnSelect}
+                  onBoxSelect={handleBoxSelect}
+                  onJumpToCamp={handleJumpToCamp}
                   weather={state.environment.currentWeather}
                   zones={state.zones}
                   playerId={state.playerId}
@@ -171,6 +176,7 @@ export default function App() {
                   onUpdateZonePolicy={handleUpdateZonePolicy}
                   onMergeBuildings={handleMergeBuildings}
                   onBuyLand={handleBuyLand}
+                  onBatchBuyLand={handleBatchBuyLand}
                   onSetPreferredSeed={handleSetPreferredSeed}
                   playerId={state.playerId}
                   environment={state.environment}

@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { WorkerData, ResourceState, ItemType, ItemCategory, GameState } from '../../types';
 import { ITEMS } from '../../data/items';
 import { TRAITS } from '../../data/traits';
@@ -10,7 +10,6 @@ import { HUNGER_THRESHOLD } from '../../systems/workerSystem';
 
 // --- Avatar Component ---
 const WorkerAvatar: React.FC<{ worker: WorkerData, size?: number, className?: string }> = ({ worker, size = 48, className = "" }) => {
-    // UPDATED: User renamed files in Supabase to remove parentheses (e.g. "10.jpg" instead of "(10).jpg").
     const avatarUrl = worker.avatarRef 
         ? `https://xskonglfdjygjopypipe.supabase.co/storage/v1/object/public/Excel/${worker.avatarRef}.jpg` 
         : null;
@@ -23,7 +22,6 @@ const WorkerAvatar: React.FC<{ worker: WorkerData, size?: number, className?: st
                 className={`object-cover rounded-lg border-2 border-gray-100 ${className}`}
                 style={{ width: size, height: size }}
                 onError={(e) => { 
-                    // Fallback if image fails to load
                     (e.target as HTMLImageElement).style.display = 'none'; 
                     const fallback = (e.target as HTMLImageElement).parentElement?.querySelector('.fallback-icon');
                     if (fallback) fallback.classList.remove('hidden');
@@ -46,6 +44,12 @@ export const StaffView: React.FC<any> = ({ workers, resources, grid, onToggleFoo
   const [selectedWorkerId, setSelectedWorkerId] = useState<string | null>(workers.length > 0 ? workers[0].id : null);
   const [actionMode, setActionMode] = useState<'POLICY' | 'FEED'>('POLICY'); 
   
+  // Layout State
+  const [leftPanelWidth, setLeftPanelWidth] = useState(300); // px
+  const [bottomPanelHeight, setBottomPanelHeight] = useState(200); // px
+  const [isResizingLeft, setIsResizingLeft] = useState(false);
+  const [isResizingBottom, setIsResizingBottom] = useState(false);
+
   // Edit State
   const [isEditingName, setIsEditingName] = useState(false);
   const [editNameValue, setEditNameValue] = useState("");
@@ -55,6 +59,51 @@ export const StaffView: React.FC<any> = ({ workers, resources, grid, onToggleFoo
   const [tooltip, setTooltip] = useState<{text: string, x: number, y: number} | null>(null);
 
   const selectedWorker = workers.find(w => w.id === selectedWorkerId);
+
+  // --- RESIZING HANDLERS ---
+  useEffect(() => {
+      const handleMouseMove = (e: MouseEvent) => {
+          if (isResizingLeft) {
+              const newWidth = e.clientX - 16; // Offset by outer padding
+              if (newWidth > 200 && newWidth < 600) setLeftPanelWidth(newWidth);
+          }
+          if (isResizingBottom) {
+              // Height = Total Window Height - Mouse Y - Bottom Padding (16)
+              // This is a bit tricky due to absolute positioning.
+              // Easier: Mouse Y is top of bottom panel.
+              // Total Height of Container ~ Window Height - Top Bar - Ribbon.
+              // Let's assume the container is roughly the window size minus margins.
+              const containerH = document.getElementById('staff-view-container')?.getBoundingClientRect().height || 600;
+              const newHeight = containerH - (e.clientY - 130); // 130 is rough offset of TopBar+Ribbon
+              // Alternatively, stick to simple delta if possible, but absolute coords are more robust here.
+              // Let's rely on Flexbox: Bottom Height is fixed, Top part takes remainder.
+              // Actually, e.clientY is absolute. The bottom edge of container is window.innerHeight - 16.
+              const bottomEdge = window.innerHeight - 16;
+              const newH = bottomEdge - e.clientY;
+              if (newH > 100 && newH < 500) setBottomPanelHeight(newH);
+          }
+      };
+
+      const handleMouseUp = () => {
+          setIsResizingLeft(false);
+          setIsResizingBottom(false);
+      };
+
+      if (isResizingLeft || isResizingBottom) {
+          window.addEventListener('mousemove', handleMouseMove);
+          window.addEventListener('mouseup', handleMouseUp);
+          document.body.style.cursor = isResizingLeft ? 'col-resize' : 'row-resize';
+      } else {
+          document.body.style.cursor = 'default';
+      }
+
+      return () => {
+          window.removeEventListener('mousemove', handleMouseMove);
+          window.removeEventListener('mouseup', handleMouseUp);
+          document.body.style.cursor = 'default';
+      };
+  }, [isResizingLeft, isResizingBottom]);
+
 
   // Helper to get job name
   const getJobName = (worker: WorkerData) => {
@@ -114,16 +163,12 @@ export const StaffView: React.FC<any> = ({ workers, resources, grid, onToggleFoo
 
   const confirmFire = () => {
       if (!selectedWorker) return;
-      
-      // Pre-calculate next selection index
       const idx = workers.findIndex(w => w.id === selectedWorker.id);
       let nextId = null;
       if (workers.length > 1) {
-          // Try to select next, or previous if at end
           const nextIdx = idx === workers.length - 1 ? idx - 1 : idx + 1;
           if (workers[nextIdx]) nextId = workers[nextIdx].id;
       }
-      
       onFireWorker(selectedWorker.id);
       setSelectedWorkerId(nextId);
       setShowFireConfirm(false);
@@ -151,11 +196,14 @@ export const StaffView: React.FC<any> = ({ workers, resources, grid, onToggleFoo
   const allMedicines = Object.values(ITEMS).filter(i => i.category === ItemCategory.MEDICINE);
 
   return (
-    <div className="flex flex-1 h-full bg-[#f3f2f1] overflow-hidden relative">
+    <div className="flex flex-1 h-full bg-[#f3f2f1] overflow-hidden relative" id="staff-view-container">
         <div className="absolute inset-4 bg-white shadow-lg border border-gray-300 flex rounded-sm overflow-hidden">
             
             {/* LEFT: ROSTER LIST */}
-            <div className="w-1/3 border-r border-gray-200 flex flex-col bg-gray-50">
+            <div 
+                className="border-r border-gray-200 flex flex-col bg-gray-50 relative flex-shrink-0"
+                style={{ width: leftPanelWidth }}
+            >
                 <div className="p-3 border-b border-gray-200 bg-gray-100 font-bold text-gray-700 text-sm flex justify-between items-center">
                     <span>员工名册 ({workers.length})</span>
                 </div>
@@ -171,11 +219,9 @@ export const StaffView: React.FC<any> = ({ workers, resources, grid, onToggleFoo
                             <div className="flex items-center gap-3 overflow-hidden">
                                 <div className="flex-shrink-0 relative w-[36px] h-[36px]">
                                     <WorkerAvatar worker={worker} size={36} className="bg-white" />
-                                    {/* Fallback Icon (Hidden by default, shown on error) */}
                                     <div className="fallback-icon hidden absolute inset-0 bg-gray-100 rounded-lg flex items-center justify-center border-2 border-gray-200">
                                          <User size={20} className="text-gray-400" />
                                     </div>
-
                                     {worker.status !== 'ACTIVE' && (
                                         <div className="absolute inset-0 bg-black/50 flex items-center justify-center rounded-lg z-10">
                                             <Thermometer size={16} className="text-white"/>
@@ -192,8 +238,6 @@ export const StaffView: React.FC<any> = ({ workers, resources, grid, onToggleFoo
                                     </div>
                                 </div>
                             </div>
-                            
-                            {/* Improved Progress Bars with Icons */}
                             <div className="flex flex-col items-end gap-1 w-16 flex-shrink-0">
                                 <div className="w-full flex items-center gap-1" title={`健康: ${worker.health.toFixed(0)}`}>
                                     <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
@@ -211,14 +255,21 @@ export const StaffView: React.FC<any> = ({ workers, resources, grid, onToggleFoo
                         </div>
                     ))}
                 </div>
+                
+                {/* Drag Handle Right */}
+                <div 
+                    className="absolute top-0 right-0 w-1 h-full cursor-col-resize hover:bg-blue-400 transition-colors z-10"
+                    onMouseDown={(e) => { e.preventDefault(); setIsResizingLeft(true); }}
+                ></div>
             </div>
 
             {/* RIGHT: DETAILS & PANTRY */}
-            <div className="w-2/3 flex flex-col bg-white">
+            <div className="flex-1 flex flex-col bg-white overflow-hidden">
                 {selectedWorker ? (
-                    <div className="flex flex-col h-full">
+                    <div className="flex flex-col h-full overflow-hidden">
                         {/* Profile Header */}
-                        <div className="p-6 border-b border-gray-200 flex gap-6 items-start bg-gradient-to-r from-gray-50 to-white relative">
+                        <div className="p-6 border-b border-gray-200 flex gap-6 items-start bg-gradient-to-r from-gray-50 to-white relative flex-shrink-0">
+                            {/* ... (Existing Profile Header Content) ... */}
                             <div className="relative group w-[96px] h-[96px]">
                                 <WorkerAvatar worker={selectedWorker} size={96} className="bg-white shadow-sm" />
                                 <div className="fallback-icon hidden absolute inset-0 bg-gray-100 rounded-lg flex items-center justify-center border-2 border-gray-200">
@@ -273,7 +324,6 @@ export const StaffView: React.FC<any> = ({ workers, resources, grid, onToggleFoo
                                     </div>
                                 </div>
                                 
-                                {/* Bio Row */}
                                 <div className="text-xs text-gray-500 mt-2 flex gap-4 items-center">
                                     <span className="flex items-center gap-1 bg-gray-100 px-2 py-1 rounded" title="性别"><User size={12}/> {selectedWorker.gender}</span>
                                     <span className="flex items-center gap-1 bg-gray-100 px-2 py-1 rounded" title="身高"><Ruler size={12}/> {selectedWorker.height}cm</span>
@@ -281,13 +331,11 @@ export const StaffView: React.FC<any> = ({ workers, resources, grid, onToggleFoo
                                     <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-gray-400 inline-block"/> 发色: {selectedWorker.hairColor}</span>
                                 </div>
 
-                                {/* Personality & Fav */}
                                 <div className="text-sm text-gray-600 mt-3 flex gap-4 items-center">
                                     <span className="flex items-center gap-1 font-bold text-blue-800 bg-blue-50 px-2 py-1 rounded border border-blue-100" title="员工性格"><Smile size={14}/> {selectedWorker.personality}</span>
                                     <span className="flex items-center gap-1 text-red-600 bg-red-50 px-2 py-1 rounded border border-red-100"><Heart size={14} className="fill-red-100"/> 最爱: {ITEMS[selectedWorker.favoriteFood]?.name || "无"}</span>
                                 </div>
 
-                                {/* Traits Badges */}
                                 {selectedWorker.traits && selectedWorker.traits.length > 0 && (
                                     <div className="mt-3 flex gap-2">
                                         {selectedWorker.traits.map(tid => {
@@ -308,12 +356,10 @@ export const StaffView: React.FC<any> = ({ workers, resources, grid, onToggleFoo
                             </div>
                         </div>
 
-                        {/* Status & Stats Grid */}
-                        <div className="grid grid-cols-2 gap-4 p-4 bg-gray-50 border-b border-gray-200">
-                             
-                             {/* Col 1: Bio Bars */}
+                        {/* Stats Grid */}
+                        <div className="grid grid-cols-2 gap-4 p-4 bg-gray-50 border-b border-gray-200 flex-shrink-0">
                              <div className="bg-white p-3 border border-gray-200 rounded shadow-sm space-y-4">
-                                {/* Health */}
+                                {/* ... Stats Bars ... */}
                                 <div>
                                     <div className="text-xs text-gray-500 mb-1 flex justify-between font-bold">
                                         <span className="flex items-center gap-1"><Heart size={12} className="text-red-500"/> 健康 (Health)</span>
@@ -323,7 +369,6 @@ export const StaffView: React.FC<any> = ({ workers, resources, grid, onToggleFoo
                                         <div className={`h-full transition-all duration-500 ${getBarColor(selectedWorker.health, selectedWorker.maxHealth||100)}`} style={{width: `${(selectedWorker.health/(selectedWorker.maxHealth||100))*100}%`}}></div>
                                     </div>
                                 </div>
-                                {/* Mood */}
                                 <div>
                                     <div className="text-xs text-gray-500 mb-1 flex justify-between font-bold">
                                         <span className="flex items-center gap-1"><Smile size={12} className="text-yellow-500"/> 心情 (Mood)</span>
@@ -333,7 +378,6 @@ export const StaffView: React.FC<any> = ({ workers, resources, grid, onToggleFoo
                                         <div className={`h-full transition-all duration-500 ${getBarColor(selectedWorker.mood, 100)}`} style={{width: `${selectedWorker.mood}%`}}></div>
                                     </div>
                                 </div>
-                                {/* Satiety */}
                                 <div>
                                     <div className="text-xs text-gray-500 mb-1 flex justify-between font-bold">
                                         <span className="flex items-center gap-1"><Utensils size={12} className="text-orange-500"/> 饱食 (Satiety)</span>
@@ -346,7 +390,6 @@ export const StaffView: React.FC<any> = ({ workers, resources, grid, onToggleFoo
                                 </div>
                             </div>
 
-                            {/* Col 2: Work Status */}
                             <div className="bg-white p-3 border border-gray-200 rounded shadow-sm flex flex-col justify-between">
                                 <div>
                                     <div className="text-xs text-gray-400 mb-1 uppercase font-bold tracking-wider">当前状态</div>
@@ -396,7 +439,16 @@ export const StaffView: React.FC<any> = ({ workers, resources, grid, onToggleFoo
                 )}
             
                 {/* BOTTOM: ACTION AREA (Pantry vs Feeding) */}
-                <div className="h-48 border-t border-gray-300 bg-gray-50 p-4 flex flex-col">
+                <div 
+                    className="border-t border-gray-300 bg-gray-50 p-4 flex flex-col relative flex-shrink-0"
+                    style={{ height: bottomPanelHeight }}
+                >
+                    {/* Resizer Handle Top */}
+                    <div 
+                        className="absolute top-0 left-0 w-full h-1 cursor-row-resize hover:bg-blue-400 transition-colors z-10"
+                        onMouseDown={(e) => { e.preventDefault(); setIsResizingBottom(true); }}
+                    ></div>
+
                     <div className="flex justify-between items-center mb-2">
                         <div className="flex items-center bg-gray-200 rounded-full p-0.5">
                             <button 

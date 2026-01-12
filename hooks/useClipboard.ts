@@ -90,7 +90,7 @@ export function useClipboard(
             const def = BuildingSystem.BUILDING_REGISTRY[clipCell.type];
             if (!def) continue;
 
-            const buildCheck = BuildingSystem.canBuildOnCell(clipCell.type, targetCell.terrain, state.unlockedTechs);
+            const buildCheck = BuildingSystem.canBuildOnCell(clipCell.type, targetCell, state.unlockedTechs);
             if (!buildCheck.allowed) continue;
 
             totalCostGold += def.cost.gold;

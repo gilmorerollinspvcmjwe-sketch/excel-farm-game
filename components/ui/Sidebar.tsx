@@ -29,6 +29,7 @@ interface SidebarProps {
   onUpdateZonePolicy: (id: string, policy: any) => void;
   onMergeBuildings: () => void;
   onBuyLand: (x: number, y: number) => void;
+  onBatchBuyLand?: (cells: {x: number, y: number}[]) => void; // New prop
   onSetPreferredSeed: (cellId: string, seed: ItemType | undefined) => void;
   playerId: string;
   environment?: EnvironmentState; 
@@ -37,7 +38,7 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({ 
     selectedCell, selectedCells, grid, resources, workers, candidates = [], playerId, environment,
     onAssignWorker, onHireWorker, onBuyItem, onSellItem, onExplore, onDemolish,
-    onMergeBuildings, onBuyLand, onSetPreferredSeed
+    onMergeBuildings, onBuyLand, onBatchBuyLand, onSetPreferredSeed
 }) => {
   const [isCollapsed, setIsCollapsed] = useState(false);
 
@@ -52,8 +53,30 @@ export const Sidebar: React.FC<SidebarProps> = ({
   }
 
   const renderContent = () => {
-      // 1. Multi-Select
+      // 1. Multi-Select Handling
       if (selectedCells.length > 1) {
+          // Check if ALL selected cells are UNOWNED and EMPTY (Potential Batch Buy)
+          const allUnowned = selectedCells.every(pos => {
+              const c = grid[pos.y][pos.x];
+              return c.ownerId !== playerId && c.type === CellType.EMPTY && c.visibility === VisibilityState.VISIBLE;
+          });
+
+          if (allUnowned) {
+              const firstCell = grid[selectedCells[0].y][selectedCells[0].x];
+              return (
+                  <SidebarUnowned 
+                      cell={firstCell} 
+                      grid={grid} 
+                      resources={resources} 
+                      playerId={playerId} 
+                      onBuyLand={onBuyLand}
+                      selectedCount={selectedCells.length}
+                      onBatchBuy={() => onBatchBuyLand && onBatchBuyLand(selectedCells)}
+                  />
+              );
+          }
+
+          // Otherwise show generic Multi-Select actions
           return (
               <SidebarMultiSelect 
                   selectedCount={selectedCells.length} 

@@ -57,9 +57,39 @@ export function useGameState() {
             }
             return prev;
         });
-        const el = document.getElementById(`cell-${cellId}`);
-        if(el) el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+        // Allow a render frame for selection update, then scroll
+        setTimeout(() => {
+            const el = document.getElementById(`cell-${cellId}`);
+            if(el) el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+        }, 50);
     }, [setState]);
+
+    const handleJumpToCamp = useCallback(() => {
+        const grid = state.grid;
+        let targetCell = null;
+        for(let r=0; r<grid.length; r++){
+            for(let c=0; c<grid[0].length; c++){
+                if(grid[r][c].type === CellType.CAMP && grid[r][c].ownerId === state.playerId){
+                    targetCell = grid[r][c];
+                    break;
+                }
+            }
+            if (targetCell) break;
+        }
+
+        if (targetCell) {
+            const cellId = targetCell.id;
+            setState(prev => ({ ...prev, selectedCells: [{x: targetCell.x, y: targetCell.y}] }));
+            setTimeout(() => {
+                const el = document.getElementById(`cell-${cellId}`);
+                if (el) {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+                }
+            }, 50);
+        } else {
+            addLog("未找到主基地。", {severity: 'warning'});
+        }
+    }, [state.grid, state.playerId, setState, addLog]);
 
     // 自动为员工分配头像索引
     useEffect(() => {
@@ -90,8 +120,8 @@ export function useGameState() {
     }, [setState]);
 
     const { handleCopy, handlePaste } = useClipboard(state, setState, (msg) => addLog(msg));
-    const { handleCellClick, handleSpawnSelect, handleExplore } = useGridInteraction(state, setState, (msg, type) => addLog(msg, {type: type as any}));
-    const { handleBuyItem, handleSellItem, handleBuyLand, handleUnlockTech, handleToggleFoodPolicy } = useEconomy(state, setState, (msg) => addLog(msg));
+    const { handleCellClick, handleSpawnSelect, handleExplore, handleBoxSelect } = useGridInteraction(state, setState, (msg, type) => addLog(msg, {type: type as any}));
+    const { handleBuyItem, handleSellItem, handleBuyLand, handleBatchBuyLand, handleUnlockTech, handleToggleFoodPolicy } = useEconomy(state, setState, (msg) => addLog(msg));
 
     // 核心修复：单次状态更新处理所有逻辑，防止日志因 React 调度冲突而丢失
     const handleNextDay = () => {
@@ -237,6 +267,18 @@ export function useGameState() {
         const { selectedCells, resources, grid, unlockedTechs, hasBase, playerId, workers } = state;
         if (selectedCells.length === 0) return;
         
+        // 1. Camp Constraints
+        if (type === CellType.CAMP) {
+            if (hasBase) {
+                addLog("你已经拥有了农场主小屋（基地），不可重复建造。", {severity: 'warning'});
+                return;
+            }
+            if (selectedCells.length > 1) {
+                addLog("农场主小屋（基地）只能建造一个，不能批量建造。", {severity: 'warning'});
+                return;
+            }
+        }
+
         let currentRes = { ...resources };
         let builtCount = 0;
         let failReason = "";
@@ -246,10 +288,27 @@ export function useGameState() {
 
         for (const cellPos of selectedCells) {
             const currentCell = newGrid[cellPos.y][cellPos.x];
+            
+            // Ownership & Empty check
             if (currentCell.ownerId !== playerId) continue;
-            const buildCheck = BuildingSystem.canBuildOnCell(type, currentCell.terrain, unlockedTechs);
-            if (!buildCheck.allowed) continue;
-            if (!BuildingSystem.canAffordBuilding(type, currentRes)) { failReason = "资源不足"; break; }
+            
+            // Prevent overwriting existing buildings
+            if (currentCell.type !== CellType.EMPTY && currentCell.type !== CellType.CONSTRUCTION) {
+                // If it's single selection, show specific error
+                if (selectedCells.length === 1) failReason = "该地块已有建筑，请先拆除。";
+                continue; 
+            }
+
+            const buildCheck = BuildingSystem.canBuildOnCell(type, currentCell, unlockedTechs);
+            if (!buildCheck.allowed) {
+                if (selectedCells.length === 1) failReason = buildCheck.reason || "条件不满足";
+                continue;
+            }
+            
+            if (!BuildingSystem.canAffordBuilding(type, currentRes)) { 
+                failReason = "资源不足"; 
+                break; 
+            }
 
             const idleWorkerIndex = newWorkers.findIndex(w => w.assignedCellId === null);
             const def = BuildingSystem.BUILDING_REGISTRY[type];
@@ -260,7 +319,9 @@ export function useGameState() {
                 const assignedWorker = newWorkers[idleWorkerIndex];
                 newWorkers[idleWorkerIndex] = { ...assignedWorker, assignedCellId: currentCell.id };
                 workerId = assignedWorker.id;
-            } else { newHasBase = true; }
+            } else { 
+                if (type === CellType.CAMP) newHasBase = true; 
+            }
 
             newGrid[cellPos.y][cellPos.x] = {
                 ...currentCell,
@@ -275,7 +336,7 @@ export function useGameState() {
             setState(prev => ({ ...prev, resources: currentRes, grid: newGrid, hasBase: newHasBase, workers: newWorkers }));
             addLog(`开始建造 ${builtCount} 个项目。`, {severity: 'success'});
         } else {
-            addLog(failReason || "建造失败。", {severity: 'warning'});
+            addLog(failReason || "建造失败：无有效空地或条件不满足。", {severity: 'warning'});
         }
     };
 
@@ -284,15 +345,29 @@ export function useGameState() {
         if (selectedCells.length === 0) return;
         const newGrid = grid.map(row => row.map(c => ({...c})));
         let newWorkers = [...workers];
+        let failCount = 0;
+
         selectedCells.forEach(c => {
             const cell = newGrid[c.y][c.x];
             if (cell.ownerId !== state.playerId) return;
+            
+            // Prevent demolishing Camp
+            if (cell.type === CellType.CAMP) {
+                failCount++;
+                return;
+            }
+
             if (cell.workerId) {
                 const wIndex = newWorkers.findIndex(w => w.id === cell.workerId);
                 if (wIndex !== -1) newWorkers[wIndex] = { ...newWorkers[wIndex], assignedCellId: null };
             }
             newGrid[c.y][c.x] = { ...cell, type: CellType.EMPTY, workerId: null, constructionData: undefined };
         });
+
+        if (failCount > 0) {
+            addLog("农场主小屋不可拆除！", {severity: 'warning'});
+        }
+
         setState(prev => ({ ...prev, grid: newGrid, workers: newWorkers }));
     };
     
@@ -351,6 +426,7 @@ export function useGameState() {
         handleUpdateZonePolicy, handleBuyLand, handleToggleFoodPolicy,
         handleRenameWorker, handleFireWorker, handleManualFeed, handleHireWorker,
         handlePraiseWorker, handleJumpToCell, 
-        handleMergeBuildings, handleSetPreferredSeed, handleSetHotbarSlot 
+        handleMergeBuildings, handleSetPreferredSeed, handleSetHotbarSlot,
+        handleBoxSelect, handleBatchBuyLand, handleJumpToCamp // Exported
     };
 }

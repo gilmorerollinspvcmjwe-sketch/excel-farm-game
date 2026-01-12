@@ -311,10 +311,12 @@ export const generateWorld = (config: MapConfig): GeneratorOutput => {
   }
 
   // --- Start Location Algorithm ---
-  // Find best Plains spot
+  // Find best Plains spot, BIASED towards center
   let bestScore = -Infinity;
-  let bestX = Math.floor(width / 2);
-  let bestY = Math.floor(height / 2);
+  const centerX = Math.floor(width / 2);
+  const centerY = Math.floor(height / 2);
+  let bestX = centerX;
+  let bestY = centerY;
 
   for (let r = 1; r < height - 1; r++) {
       for (let c = 1; c < width - 1; c++) {
@@ -325,6 +327,11 @@ export const generateWorld = (config: MapConfig): GeneratorOutput => {
           let totalFertility = 0;
           let blockedNeighbors = 0;
 
+          // Calculate distance from center (Max dist approx sqrt((w/2)^2 + (h/2)^2))
+          const dist = Math.sqrt(Math.pow(c - centerX, 2) + Math.pow(r - centerY, 2));
+          // Center bias penalty
+          const distancePenalty = dist * 20; 
+
           for (let nr = r - 1; nr <= r + 1; nr++) {
               for (let nc = c - 1; nc <= c + 1; nc++) {
                   const neighbor = grid[nr][nc];
@@ -334,7 +341,7 @@ export const generateWorld = (config: MapConfig): GeneratorOutput => {
                   }
               }
           }
-          const score = (totalFertility * 100) - (blockedNeighbors * 50);
+          const score = (totalFertility * 100) - (blockedNeighbors * 50) - distancePenalty;
 
           if (score > bestScore) {
               bestScore = score;

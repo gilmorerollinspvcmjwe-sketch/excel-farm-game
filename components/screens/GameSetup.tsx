@@ -294,11 +294,11 @@ export const GameSetup: React.FC<GameSetupProps> = ({ initialConfig, onStart, on
                         <div>
                             <div className="flex justify-between text-[10px] text-gray-600 mb-1 font-bold">
                                 <span>环境危机密度</span>
-                                <span className="text-red-600">{setupConfig.hazardDensity || 5}</span>
+                                <span className="text-red-600">{setupConfig.hazardDensity ?? 5}</span>
                             </div>
                             <input
                                 type="range" min="0" max="10"
-                                value={setupConfig.hazardDensity || 5}
+                                value={setupConfig.hazardDensity ?? 5}
                                 onChange={(e) => setSetupConfig({ ...setupConfig, hazardDensity: parseInt(e.target.value) })}
                                 className="w-full accent-red-600 h-1.5 bg-gray-200 rounded-lg appearance-none"
                             />

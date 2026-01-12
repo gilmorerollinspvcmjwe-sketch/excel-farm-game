@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { LogEntry } from '../../types';
-import { Bell, ChevronDown, ChevronUp, AlertTriangle, Info, Sparkles, Navigation2 } from 'lucide-react';
+import { Bell, ChevronDown, ChevronUp, AlertTriangle, Info, Sparkles, Navigation2, GripHorizontal } from 'lucide-react';
 
 interface ChatBoxProps {
     logs: LogEntry[];
@@ -11,7 +11,39 @@ interface ChatBoxProps {
 
 export const ChatBox: React.FC<ChatBoxProps> = ({ logs, onJumpToCell, onJumpToWorker }) => {
     const [isCollapsed, setIsCollapsed] = useState(false);
+    const [height, setHeight] = useState(250);
+    const [isResizing, setIsResizing] = useState(false);
+    
     const scrollRef = useRef<HTMLDivElement>(null);
+    const containerRef = useRef<HTMLDivElement>(null);
+
+    // Resizing Logic
+    useEffect(() => {
+        const handleMouseMove = (e: MouseEvent) => {
+            if (isResizing && containerRef.current) {
+                // Calculate new height: Window Height - Mouse Y (since it's anchored to bottom)
+                // Need to offset by container bottom relative to viewport, but since it's bottom:0 fixed, it's easier.
+                const newHeight = window.innerHeight - e.clientY;
+                if (newHeight > 100 && newHeight < 600) {
+                    setHeight(newHeight);
+                }
+            }
+        };
+
+        const handleMouseUp = () => {
+            setIsResizing(false);
+        };
+
+        if (isResizing) {
+            window.addEventListener('mousemove', handleMouseMove);
+            window.addEventListener('mouseup', handleMouseUp);
+        }
+
+        return () => {
+            window.removeEventListener('mousemove', handleMouseMove);
+            window.removeEventListener('mouseup', handleMouseUp);
+        };
+    }, [isResizing]);
 
     // 计算置顶日志和普通日志
     const { stickyLogs, normalLogs } = useMemo(() => {
@@ -57,14 +89,29 @@ export const ChatBox: React.FC<ChatBoxProps> = ({ logs, onJumpToCell, onJumpToWo
 
     return (
         <div 
-            className={`absolute bottom-0 left-0 border-t border-r border-gray-300 shadow-2xl z-50 font-sans transition-all duration-300 ease-in-out flex flex-col
-                ${isCollapsed ? 'w-[300px] h-10' : 'w-[420px] h-[250px] rounded-tr-xl'}
-                ${isCollapsed && criticalCount > 0 ? 'ring-2 ring-red-500 ring-inset animate-pulse' : 'bg-white'}
+            ref={containerRef}
+            className={`absolute bottom-0 left-0 border-t border-r border-gray-300 shadow-2xl z-50 font-sans transition-all duration-75 ease-linear flex flex-col bg-white
+                ${isCollapsed ? 'w-[300px] h-10' : 'w-[420px] rounded-tr-xl'}
+                ${isCollapsed && criticalCount > 0 ? 'ring-2 ring-red-500 ring-inset animate-pulse' : ''}
             `}
+            style={{ height: isCollapsed ? 40 : height }}
         >
+            {/* Resizer Handle */}
+            {!isCollapsed && (
+                <div 
+                    className="absolute -top-3 left-0 w-full h-4 flex justify-center items-center cursor-row-resize group z-50"
+                    onMouseDown={(e) => { e.preventDefault(); setIsResizing(true); }}
+                >
+                    <div className="w-10 h-1.5 bg-gray-300 rounded-full group-hover:bg-blue-400 transition-colors shadow-sm border border-white"></div>
+                </div>
+            )}
+
             {/* Header / Collapse Bar */}
             <div 
-                className={`flex justify-between items-center px-3 py-1 cursor-pointer hover:bg-gray-200 select-none h-10 ${isCollapsed && criticalCount > 0 ? 'bg-red-500 text-white' : 'bg-gray-100'}`}
+                className={`flex justify-between items-center px-3 py-1 cursor-pointer hover:bg-gray-200 select-none h-10 flex-shrink-0
+                    ${isCollapsed && criticalCount > 0 ? 'bg-red-500 text-white' : 'bg-gray-100'}
+                    ${!isCollapsed ? 'rounded-tr-xl' : ''}
+                `}
                 onClick={() => setIsCollapsed(!isCollapsed)}
             >
                 <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider">
@@ -79,10 +126,10 @@ export const ChatBox: React.FC<ChatBoxProps> = ({ logs, onJumpToCell, onJumpToWo
 
             {/* Content */}
             {!isCollapsed && (
-                <div className="flex-1 overflow-hidden flex flex-col bg-gray-50">
+                <div className="flex-1 overflow-hidden flex flex-col bg-gray-50 h-full">
                     {/* Sticky / Critical Area */}
                     {stickyLogs.length > 0 && (
-                        <div className="bg-red-50/50 border-b border-red-100 max-h-[100px] overflow-y-auto custom-scrollbar shadow-inner">
+                        <div className="bg-red-50/50 border-b border-red-100 max-h-[30%] overflow-y-auto custom-scrollbar shadow-inner flex-shrink-0">
                             <div className="px-2 py-1 text-[9px] font-bold text-red-400 uppercase tracking-tighter">待办事项 / 置顶</div>
                             {stickyLogs.map(log => (
                                 <div 
