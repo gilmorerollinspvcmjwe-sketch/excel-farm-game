@@ -82,13 +82,20 @@ export const useMultiplayer = (
                     { uid: state.playerId, nickname, avatarRef: playerAvatar },
                     (players) => setState(prev => ({ ...prev, network: { ...prev.network, activePlayers: players } })),
                     (event) => {
-                        if (event.type === 'CURSOR') {
+                        if (event.opCode === 'CURSOR') {
+                            const { uid, x, y } = event.data;
                             setState(prev => {
                                 const updatedPlayers = prev.network.activePlayers.map(p => 
-                                    p.uid === event.uid ? { ...p, cursorX: event.x, cursorY: event.y } : p
+                                    p.uid === uid ? { ...p, cursorX: x, cursorY: y } : p
                                 );
                                 return { ...prev, network: { ...prev.network, activePlayers: updatedPlayers } };
                             });
+                        }
+                        if (event.opCode === 'EFFECT') {
+                            setState(prev => ({
+                                ...prev,
+                                activeEffects: [...prev.activeEffects, event.data]
+                            }));
                         }
                     },
                     password
@@ -138,13 +145,20 @@ export const useMultiplayer = (
                 { uid: state.playerId, nickname, avatarRef: playerAvatar },
                 (players) => setState(prev => ({ ...prev, network: { ...prev.network, activePlayers: players } })),
                 (event) => {
-                    if (event.type === 'CURSOR') {
+                    if (event.opCode === 'CURSOR') {
+                        const { uid, x, y } = event.data;
                         setState(prev => {
                             const updatedPlayers = prev.network.activePlayers.map(p => 
-                                p.uid === event.uid ? { ...p, cursorX: event.x, cursorY: event.y } : p
+                                p.uid === uid ? { ...p, cursorX: x, cursorY: y } : p
                             );
                             return { ...prev, network: { ...prev.network, activePlayers: updatedPlayers } };
                         });
+                    }
+                    if (event.opCode === 'EFFECT') {
+                        setState(prev => ({
+                            ...prev,
+                            activeEffects: [...prev.activeEffects, event.data]
+                        }));
                     }
                 },
                 password

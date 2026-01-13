@@ -1,6 +1,6 @@
 
 import { supabase } from '../services/supabaseClient';
-import { NetworkState, OnlinePlayer, MapConfig, CellData, EnvironmentState, TurnState, MarketOrder, RoomListing } from '../types';
+import { NetworkState, OnlinePlayer, MapConfig, CellData, EnvironmentState, TurnState, MarketOrder, RoomListing, WorkerData, EffectEvent } from '../types';
 
 let roomChannel: any = null;
 let gameSubscription: any = null;
@@ -24,13 +24,9 @@ const generateRoomCode = () => {
 export const createRoom = async (hostId: string, name: string, password?: string): Promise<{ success: boolean, roomId?: string, error?: string }> => {
     const roomId = generateRoomCode();
     
-    // Check if 'room_name' column exists by trying to insert.
-    // NOTE: For this to work fully, you need to add `room_name` (text) column to your `rooms` table in Supabase.
-    // If it doesn't exist, this might throw, so we default to a safe insert if needed or assume user migrates DB.
-    
     const { error } = await supabase.from('rooms').insert({
         room_code: roomId,
-        room_name: name || "未命名房间", // Ensure this column exists in DB
+        room_name: name || "未命名房间", 
         host_id: hostId,
         password: password || null, 
         global_config: null, 
@@ -47,8 +43,6 @@ export const createRoom = async (hostId: string, name: string, password?: string
 };
 
 export const fetchPublicRooms = async (): Promise<RoomListing[]> => {
-    // Fetches recent 20 rooms. 
-    // Ideally, filter by `password` is null for public rooms if you want strictly public.
     const { data, error } = await supabase
         .from('rooms')
         .select('room_code, room_name, host_id, created_at')
@@ -115,8 +109,6 @@ export const createMarketOrder = async (order: Omit<MarketOrder, 'id' | 'status'
 };
 
 export const fillMarketOrder = async (orderId: string, buyerId: string) => {
-    // 简单的原子化更新模拟：将状态改为 COMPLETED
-    // 在真实生产环境会使用 RPC (PostgreSQL Function) 来保证金币同步
     const { data, error } = await supabase
         .from('market_orders')
         .update({ status: 'COMPLETED' })
@@ -135,13 +127,48 @@ export const cancelMarketOrder = async (orderId: string, sellerId: string) => {
         .eq('seller_id', sellerId);
 };
 
+// --- WORKER SYNC (New) ---
+
+export const syncWorker = async (roomId: string, worker: WorkerData, ownerId: string) => {
+    const { error } = await supabase.from('room_workers').upsert({
+        id: worker.id,
+        room_code: roomId,
+        owner_id: ownerId,
+        data: worker,
+        updated_at: new Date().toISOString()
+    });
+    if (error) console.error("Worker Sync Failed:", error);
+};
+
+export const deleteWorker = async (roomId: string, workerId: string) => {
+    await supabase.from('room_workers').delete().eq('room_code', roomId).eq('id', workerId);
+};
+
+export const fetchWorkers = async (roomId: string): Promise<WorkerData[]> => {
+    const { data, error } = await supabase.from('room_workers').select('data').eq('room_code', roomId);
+    if (error || !data) return [];
+    return data.map((row: any) => row.data as WorkerData);
+};
+
+// --- REALTIME BROADCAST (Effects) ---
+
+export const broadcastEffect = async (roomId: string, effect: EffectEvent) => {
+    if (roomChannel) {
+        await roomChannel.send({
+            type: 'broadcast',
+            event: 'EFFECT',
+            payload: effect
+        });
+    }
+};
+
 // --- PRESENCE & LOBBY ---
 
 export const joinRoom = async (
     roomId: string, 
     player: { uid: string, nickname: string, avatarRef: number },
     onPresenceUpdate: (players: OnlinePlayer[]) => void,
-    onGameEvent?: (event: any) => void,
+    onGameEvent?: (event: { opCode: string, data: any }) => void, // Changed signature
     password?: string
 ): Promise<{ success: boolean, error?: string, roomName?: string, hostId?: string }> => {
     
@@ -191,10 +218,16 @@ export const joinRoom = async (
             }
         })
         .on('broadcast', { event: 'GAME_EVENT' }, (payload: any) => {
-            if (onGameEvent) onGameEvent(payload.payload);
+            // General Game Events (optional expansion)
+            if (onGameEvent) onGameEvent({ opCode: 'GAME_EVENT', data: payload.payload });
         })
         .on('broadcast', { event: 'CURSOR' }, (payload: any) => {
-            if (onGameEvent) onGameEvent({ type: 'CURSOR', ...payload.payload });
+            // Cursor Update
+            if (onGameEvent) onGameEvent({ opCode: 'CURSOR', data: payload.payload });
+        })
+        .on('broadcast', { event: 'EFFECT' }, (payload: any) => {
+            // Visual Effect
+            if (onGameEvent) onGameEvent({ opCode: 'EFFECT', data: payload.payload });
         })
         .subscribe(async (status: string) => {
             if (status === 'SUBSCRIBED') {
@@ -282,28 +315,30 @@ export const subscribeToGame = (
     onCellUpdate: (cellData: any) => void,
     onTurnStateUpdate?: (turnState: TurnState) => void,
     onEnvironmentUpdate?: (env: EnvironmentState) => void,
-    onHostUpdate?: (newHostId: string) => void // New Callback
+    onHostUpdate?: (newHostId: string) => void,
+    onWorkerUpdate?: (worker: WorkerData) => void, 
+    onWorkerDelete?: (workerId: string) => void    
 ) => {
     if (gameSubscription) supabase.removeChannel(gameSubscription);
 
     gameSubscription = supabase.channel(`game_sync:${roomId}`)
+        // Room Metadata Changes
         .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rooms', filter: `room_code=eq.${roomId}` }, (payload) => {
-            if (payload.new.global_config) {
-                onConfigUpdate(payload.new.global_config);
-            }
-            if (payload.new.turn_state && onTurnStateUpdate) {
-                onTurnStateUpdate(payload.new.turn_state);
-            }
-            if (payload.new.environment_state && onEnvironmentUpdate) {
-                onEnvironmentUpdate(payload.new.environment_state);
-            }
-            if (payload.new.host_id && onHostUpdate) {
-                onHostUpdate(payload.new.host_id);
-            }
+            if (payload.new.global_config) onConfigUpdate(payload.new.global_config);
+            if (payload.new.turn_state && onTurnStateUpdate) onTurnStateUpdate(payload.new.turn_state);
+            if (payload.new.environment_state && onEnvironmentUpdate) onEnvironmentUpdate(payload.new.environment_state);
+            if (payload.new.host_id && onHostUpdate) onHostUpdate(payload.new.host_id);
         })
+        // World Cell Changes
         .on('postgres_changes', { event: '*', schema: 'public', table: 'world_cells', filter: `room_code=eq.${roomId}` }, (payload) => {
-            if (payload.eventType !== 'DELETE') {
-                onCellUpdate(payload.new);
+            if (payload.eventType !== 'DELETE') onCellUpdate(payload.new);
+        })
+        // Worker Changes 
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'room_workers', filter: `room_code=eq.${roomId}` }, (payload) => {
+            if (payload.eventType === 'DELETE') {
+                if (onWorkerDelete) onWorkerDelete(payload.old.id);
+            } else {
+                if (onWorkerUpdate && payload.new.data) onWorkerUpdate(payload.new.data);
             }
         })
         .subscribe();
@@ -323,6 +358,11 @@ const serializeCell = (cell: CellData) => {
         fishingData: cell.fishingData,
         zoneId: cell.zoneId,
         collaborators: cell.collaborators || [], 
+        // Add specific volatile fields that affect simulation
+        fertilizerTurns: cell.fertilizerTurns,
+        happiness: cell.happiness,
+        fedToday: cell.fedToday,
+        manureCount: cell.manureCount
     };
 };
 

@@ -10,7 +10,9 @@ import {
     MapConfig,
     EnvironmentState,
     TurnState,
-    GameState
+    GameState,
+    WorkerData,
+    EffectEvent
 } from '../types';
 import * as BuildingSystem from '../systems/buildingSystem';
 import * as FarmingSystem from '../systems/farmingSystem';
@@ -62,6 +64,12 @@ export function useGameState() {
         }
     }, [state.network.isConnected, state.network.roomId]);
 
+    const syncNetworkWorker = useCallback((worker: WorkerData) => {
+        if (state.network.isConnected && state.network.roomId) {
+            NetworkSystem.syncWorker(state.network.roomId, worker, state.playerId);
+        }
+    }, [state.network.isConnected, state.network.roomId, state.playerId]);
+
     // --- AFK & EXIT PERSISTENCE ---
     useEffect(() => {
         if (state.gamePhase !== GamePhase.PLAYING && state.gamePhase !== GamePhase.LOBBY) return;
@@ -78,9 +86,6 @@ export function useGameState() {
 
         const handleBeforeUnload = () => {
             if (state.network.isHost && state.network.roomId) {
-                // Attempt a last-second save. Note: async calls in beforeunload are unreliable.
-                // Using navigator.sendBeacon would be better but requires an API endpoint, not Supabase client directly easily.
-                // We rely on the regular syncing here, but we trigger a final update promise without awaiting.
                 NetworkSystem.uploadEnvironment(state.network.roomId, state.environment);
             }
         };
@@ -103,6 +108,15 @@ export function useGameState() {
     // --- NETWORK: SYNC ---
     useEffect(() => {
         if (state.network.isConnected && state.network.roomId) {
+            
+            // 1. Initial Data Fetch
+            const fetchData = async () => {
+                const workers = await NetworkSystem.fetchWorkers(state.network.roomId!);
+                setState(prev => ({ ...prev, workers }));
+            };
+            fetchData();
+
+            // 2. Subscriptions
             const onConfigUpdate = (config: MapConfig) => {
                 if (state.gamePhase === GamePhase.LOBBY && !state.network.isHost) {
                     initializeGame(config);
@@ -129,6 +143,23 @@ export function useGameState() {
                     return prev;
                 });
             };
+            const onWorkerUpdate = (worker: WorkerData) => {
+                setState(prev => {
+                    const idx = prev.workers.findIndex(w => w.id === worker.id);
+                    if (idx >= 0) {
+                        const newWorkers = [...prev.workers];
+                        newWorkers[idx] = worker;
+                        return { ...prev, workers: newWorkers };
+                    }
+                    return { ...prev, workers: [...prev.workers, worker] };
+                });
+            };
+            const onWorkerDelete = (workerId: string) => {
+                setState(prev => ({
+                    ...prev,
+                    workers: prev.workers.filter(w => w.id !== workerId)
+                }));
+            };
             const onTurnStateUpdate = (turnState: TurnState) => {
                 setState(prev => ({ ...prev, network: { ...prev.network, turnState } }));
             };
@@ -144,8 +175,6 @@ export function useGameState() {
                         isHost: newHostId === prev.playerId 
                     } 
                 }));
-                // Visual feedback handled in useMultiplayer logic via claimHost logging, 
-                // but we can log here too if it changed remotely
                 if (newHostId === state.playerId && !state.network.isHost) {
                     addLog("你已接管房间主机权限。", { severity: 'success' });
                 }
@@ -157,8 +186,20 @@ export function useGameState() {
                 onCellUpdate, 
                 onTurnStateUpdate,
                 onEnvironmentUpdate,
-                onHostUpdate
+                onHostUpdate,
+                onWorkerUpdate,
+                onWorkerDelete
             );
+
+            // Handle Ephemeral Broadcasts via JoinRoom callback hook
+            // NOTE: joinRoom is called once in useMultiplayer, but we need to hook into the callback again here or in the listener.
+            // NetworkSystem handles the subscription internals. We need to ensure we passed `onGameEvent` correctly.
+            // Since `subscribeToGame` handles DB, let's ensure Realtime (Broadcast) is handled by the joinRoom setup in `useMultiplayer`.
+            // However, we need to update state from there. 
+            // `useMultiplayer` exposes `handleJoinRoom` but the `onGameEvent` is defined *inside* that function.
+            // We'll update useMultiplayer to propagate `EFFECT` events to us via setState.
+            // FOR NOW: Let's assume onGameEvent in `useMultiplayer` handles EFFECT.
+            // Actually, looking at `useMultiplayer`, `onGameEvent` handles CURSOR. We need to add EFFECT there.
         }
     }, [state.network.isConnected, state.network.roomId, state.gamePhase, initializeGame, setState]);
 
@@ -169,9 +210,20 @@ export function useGameState() {
             const nextDay = currentDay + 1;
             const hasAuthority = prev.network.isConnected ? prev.network.isHost : true;
             
+            // Only Host calculates worker stats changes in Multiplayer
+            // But we need the simulation function to run to calculate Grid changes.
+            // The simulation function returns `updatedWorkers`.
+            // If Host -> We take `updatedWorkers` and sync them to DB.
+            // If Guest -> We IGNORE `updatedWorkers` from simulation and rely on DB sync.
+            
             const { newGrid, newResources, structuredLogs, updatedWorkers, effects } = FarmingSystem.processDayCycle(
                 prev.grid, prev.resources, environmentState, prev.zones, prev.workers, prev.playerId, hasAuthority 
             );
+
+            // Host Logic: Sync Workers
+            if (prev.network.isConnected && prev.network.isHost && prev.network.roomId) {
+                updatedWorkers.forEach(w => NetworkSystem.syncWorker(prev.network.roomId!, w, prev.playerId));
+            }
 
             const newDayLogs: LogEntry[] = [{
                 id: `header-${currentDay}-${Date.now()}`,
@@ -213,13 +265,14 @@ export function useGameState() {
                 ...prev,
                 grid: newGrid,
                 resources: { ...newResources, stamina: newResources.maxStamina },
-                workers: updatedWorkers,
+                // If connected and NOT host, keep previous workers (wait for DB sync), otherwise use updated
+                workers: (prev.network.isConnected && !prev.network.isHost) ? prev.workers : updatedWorkers,
                 candidates: newCandidates,
                 lastTavernRefreshDay: newLastRefreshDay,
                 day: nextDay,
                 environment: environmentState,
                 logs: [...newDayLogs, ...prev.logs].slice(0, 100),
-                resourceHistory: [...prev.resourceHistory, { tick: currentDay, gold: newResources.gold, wood: newResources.wood, pop: updatedWorkers.length }].slice(-50),
+                resourceHistory: [...prev.resourceHistory, { tick: currentDay, gold: newResources.gold, wood: newResources.wood, pop: prev.workers.length }].slice(-50),
                 activeEffects: [...prev.activeEffects, ...effects],
                 hasBase: hasBase
             };
@@ -288,16 +341,21 @@ export function useGameState() {
         if (result.success) {
             setState(result.newState);
             addLog(result.message, { severity: 'success' });
+            
+            // SYNC GRID & WORKER
             const allCells = result.newState.grid?.flat() || [];
             const cellX = allCells.find(c => c.id === cellId);
             if (cellX) syncNetworkCell(cellX);
+            
+            // Find modified worker
+            const worker = result.newState.workers.find(w => w.assignedCellId === cellId || (state.workers.find(oldW => oldW.assignedCellId === cellId)?.id === w.id));
+            if (worker) syncNetworkWorker(worker);
         } else {
             addLog(result.message, { severity: 'warning' });
         }
     };
 
     const handleRecruitWorker = () => {
-        // Feature: Spend Gold to refresh Tavern immediately
         const REFRESH_COST = 50;
         if (state.resources.gold >= REFRESH_COST) {
             const newCandidates = WorkerSystem.generateCandidates(3, state.day);
@@ -317,6 +375,9 @@ export function useGameState() {
         if (result.success) {
             setState(result.newState);
             addLog(result.message, { severity: 'success' });
+            // Sync new worker
+            const newWorker = result.newState.workers[result.newState.workers.length - 1];
+            syncNetworkWorker(newWorker);
         } else {
             addLog(result.message, { severity: 'warning' });
         }
@@ -327,6 +388,9 @@ export function useGameState() {
         if (result.success) {
             setState(result.newState);
             addLog(result.message, { severity: 'success' });
+            // Sync
+            const worker = result.newState.workers.find(w => w.id === workerId);
+            if (worker) syncNetworkWorker(worker);
         } else {
             addLog(result.message, { severity: 'warning' });
         }
@@ -337,14 +401,44 @@ export function useGameState() {
         if (result.success) {
             setState(result.newState);
             addLog(result.message, { severity: 'success' });
+            // Sync
+            const worker = result.newState.workers.find(w => w.id === workerId);
+            if (worker) syncNetworkWorker(worker);
         } else {
             addLog(result.message, { severity: 'warning' });
         }
     };
 
+    const handleRenameWorker = (id: string, name: string) => {
+        const res = WorkerSystem.renameWorker(state, id, name);
+        if(res.success) {
+            setState(res.newState);
+            const worker = res.newState.workers.find(w => w.id === id);
+            if (worker) syncNetworkWorker(worker);
+        }
+    }
+
+    const handleFireWorker = (id: string) => {
+        const res = WorkerSystem.dismissWorker(state, id);
+        setState(res.newState);
+        addLog(res.message);
+        if (state.network.isConnected && state.network.roomId) {
+            NetworkSystem.deleteWorker(state.network.roomId, id);
+        }
+    }
+
     const onActionSuccess = useCallback((update: GameState | ((prev: GameState) => GameState)) => {
         setState(prev => {
             const next = typeof update === 'function' ? update(prev) : update;
+            
+            // BROADCAST EFFECTS
+            if (next.activeEffects.length > prev.activeEffects.length && next.network.isConnected && next.network.roomId) {
+                const newEffects = next.activeEffects.slice(prev.activeEffects.length);
+                newEffects.forEach(eff => {
+                    NetworkSystem.broadcastEffect(next.network.roomId!, eff);
+                });
+            }
+
             if (!next || !next.grid) return next;
             const flatGrid = next.grid.flat();
             const hasBase = flatGrid.some(c => c.type === CellType.CAMP);
@@ -402,13 +496,7 @@ export function useGameState() {
         selectSeed: (s: any) => setState(prev => ({ ...prev, selectedSeed: s })),
         handleDevCheat, handleExplore, handleDemolish: () => {}, handleCreateZone: () => {},
         handleUpdateZonePolicy: () => {}, handleBuyLand, handleToggleFoodPolicy,
-        handleRenameWorker: (id: any, n: any) => setState(prev => WorkerSystem.renameWorker(prev, id, n).newState),
-        handleFireWorker: (id: any) => {
-            const res = WorkerSystem.dismissWorker(state, id);
-            setState(res.newState);
-            addLog(res.message);
-        }, 
-        handleManualFeed, handleHireWorker, 
+        handleRenameWorker, handleFireWorker, handleManualFeed, handleHireWorker, 
         handlePraiseWorker, handleJumpToCell: (id: any) => {
              const element = document.getElementById(`cell-${id}`);
              if (element) element.scrollIntoView({ behavior: 'smooth', block: 'center' });
