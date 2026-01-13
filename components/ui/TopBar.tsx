@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { IconSheet } from '../Icons';
 import { WeatherType, ResourceState, SeasonType, OnlinePlayer } from '../../types';
-import { Minus, Square, X, Calendar, Sun, Cloud, CloudRain, CloudSnow, Flame, Users, Wifi, Crown } from 'lucide-react';
+import { Minus, Square, X, Calendar, Sun, Cloud, CloudRain, CloudSnow, Flame, Users, Wifi, Crown, Save } from 'lucide-react';
 import { getWeatherName, getSeasonName, SEASON_DURATION } from '../../systems/environmentSystem';
 
 interface TopBarProps {
@@ -14,13 +14,25 @@ interface TopBarProps {
   season?: SeasonType;
   day?: number;
   onlineCount?: number; 
-  players?: OnlinePlayer[]; // New prop
-  strikes?: Record<string, number>; // Added strikes prop
-  hostId?: string | null; // NEW: Explicit Host ID
+  players?: OnlinePlayer[]; 
+  strikes?: Record<string, number>; 
+  hostId?: string | null; 
+  onManualSave?: () => void; // New
+  isConnected?: boolean; // New
+  userEmail?: string | null; // New
 }
 
-export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title, weather, season, day, onlineCount, players = [], strikes, hostId }) => {
+export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title, weather, season, day, onlineCount, players = [], strikes, hostId, onManualSave, isConnected, userEmail }) => {
   const [showRoster, setShowRoster] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const handleSaveClick = async () => {
+      if (onManualSave) {
+          setIsSaving(true);
+          await onManualSave();
+          setTimeout(() => setIsSaving(false), 1000);
+      }
+  };
 
   const getWeatherIcon = (w?: WeatherType) => {
       switch(w) {
@@ -49,7 +61,16 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title, weather, sea
       <div className="flex items-center space-x-4">
          <div className="flex items-center gap-2">
             <IconSheet />
-            <span className="font-semibold text-xs tracking-wide">自动保存已开启</span>
+            <span className="font-semibold text-xs tracking-wide">Excel Farm</span>
+            {!isConnected && userEmail && (
+                <button 
+                    onClick={handleSaveClick}
+                    className="ml-2 hover:bg-white/20 p-1 rounded transition-colors"
+                    title="手动保存到云端"
+                >
+                    <Save size={14} className={isSaving ? "animate-spin" : ""}/>
+                </button>
+            )}
          </div>
       </div>
 

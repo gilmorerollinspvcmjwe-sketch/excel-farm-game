@@ -124,6 +124,7 @@ export function useGameInit() {
     const setGamePhase = (phase: GamePhase) => setState(prev => ({ ...prev, gamePhase: phase }));
     const setAIProvider = (provider: AIProvider) => setState(prev => ({ ...prev, aiProvider: provider }));
 
+    // Used for New Game
     const initializeGame = (config: MapConfig, activeMods: AIModPack[] = []) => {
         const currentAI = state.aiProvider; 
         const currentNetwork = state.network; 
@@ -133,7 +134,7 @@ export function useGameInit() {
         const newState = getInitialState(config);
         newState.aiProvider = currentAI;
         newState.network = currentNetwork;
-        newState.playerId = currentPlayerId; // Keep ID (whether Guest or Auth)
+        newState.playerId = currentPlayerId; 
         newState.userEmail = currentUserEmail;
         
         activeMods.forEach(mod => {
@@ -183,10 +184,40 @@ export function useGameInit() {
         }, 1000);
     };
 
+    // Used for Loading Save
+    const hydrateGame = (saveData: any) => {
+        // We merge the save data into the initial state to ensure structure integrity
+        const base = getInitialState(saveData.mapConfig || defaultMapConfig);
+        
+        const restoredState: GameState = {
+            ...base,
+            ...saveData,
+            gamePhase: GamePhase.PLAYING,
+            network: state.network, // Keep network state
+            playerId: state.playerId, // Keep current auth ID
+            userEmail: state.userEmail,
+            aiProvider: state.aiProvider,
+            activeEffects: [] // Clear visual effects
+        };
+
+        // Re-register Mods if saved (simplified, assumes default items for now or we save mod list)
+        // Ideally we save activeMods in save data
+        if (saveData.activeMods) {
+             saveData.activeMods.forEach((mod: AIModPack) => {
+                mod.items.forEach(i => registerItem(i));
+                mod.buildings.forEach(b => registerBuilding(b));
+                mod.techs.forEach(t => registerTech(t));
+            });
+        }
+
+        setState(restoredState);
+    };
+
     return {
         state,
         setState,
         initializeGame,
+        hydrateGame,
         setGamePhase,
         setAIProvider
     };

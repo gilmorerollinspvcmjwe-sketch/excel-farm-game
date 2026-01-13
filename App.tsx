@@ -25,6 +25,7 @@ export default function App() {
   const {
     state,
     initializeGame,
+    hydrateGame,
     setGamePhase,
     setAIProvider, 
     handleCellClick,
@@ -66,6 +67,7 @@ export default function App() {
     handlePlaceOrder,
     handleFillOrder,
     handleCancelOrder,
+    handleManualSave,
     fetchRooms,
     publicRooms,
     lastSession,
@@ -129,11 +131,13 @@ export default function App() {
     return (
         <MainMenu 
             onNewGame={() => setGamePhase(GamePhase.GAME_SETUP)} 
+            onLoadGame={hydrateGame}
             version="v1.2.0 (Auth Beta)" 
             aiProvider={state.aiProvider}
             setAIProvider={setAIProvider}
             onMultiplayer={() => setGamePhase(GamePhase.LOBBY)} 
-            userEmail={state.userEmail} // Pass to menu
+            userEmail={state.userEmail} 
+            userId={state.playerId}
         />
     );
   }
@@ -178,7 +182,10 @@ export default function App() {
         onlineCount={state.network.isConnected ? state.network.activePlayers.length : undefined}
         players={state.network.activePlayers} 
         strikes={state.network.turnState?.strikes}
-        hostId={state.network.hostId} // Passed down
+        hostId={state.network.hostId} 
+        onManualSave={handleManualSave}
+        isConnected={state.network.isConnected}
+        userEmail={state.userEmail}
       />
       
       <Ribbon

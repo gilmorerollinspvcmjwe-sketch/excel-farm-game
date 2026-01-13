@@ -19,6 +19,7 @@ import * as FarmingSystem from '../systems/farmingSystem';
 import * as WorkerSystem from '../systems/workerSystem';
 import * as EnvironmentSystem from '../systems/environmentSystem';
 import * as NetworkSystem from '../systems/networkSystem';
+import * as SaveService from '../services/saveService';
 import { TECHS } from '../data/gameData';
 import { useGameInit } from './useGameInit';
 import { useGridInteraction } from './useGridInteraction';
@@ -26,7 +27,7 @@ import { useEconomy } from './useEconomy';
 import { useMultiplayer } from './useMultiplayer'; 
 
 export function useGameState() {
-    const { state, setState, initializeGame, setGamePhase, setAIProvider } = useGameInit();
+    const { state, setState, initializeGame, hydrateGame, setGamePhase, setAIProvider } = useGameInit();
     const afkTimer = useRef<any>(null);
     const prevTurnNumberRef = useRef<number>(1);
 
@@ -233,12 +234,6 @@ export function useGameState() {
             const nextDay = currentDay + 1;
             const hasAuthority = prev.network.isConnected ? prev.network.isHost : true;
             
-            // Only Host calculates worker stats changes in Multiplayer
-            // But we need the simulation function to run to calculate Grid changes.
-            // The simulation function returns `updatedWorkers`.
-            // If Host -> We take `updatedWorkers` and sync them to DB.
-            // If Guest -> We IGNORE `updatedWorkers` from simulation and rely on DB sync.
-            
             const { newGrid, newResources, structuredLogs, updatedWorkers, effects } = FarmingSystem.processDayCycle(
                 prev.grid, prev.resources, environmentState, prev.zones, prev.workers, prev.playerId, hasAuthority 
             );
@@ -282,14 +277,12 @@ export function useGameState() {
             }
 
             const flatGrid = newGrid?.flat() || [];
-            // FIX: Check if *I* have a base
             const hasBase = flatGrid.some(c => c.type === CellType.CAMP && c.ownerId === prev.playerId);
 
-            return {
+            const nextState: GameState = {
                 ...prev,
                 grid: newGrid,
                 resources: { ...newResources, stamina: newResources.maxStamina },
-                // If connected and NOT host, keep previous workers (wait for DB sync), otherwise use updated
                 workers: (prev.network.isConnected && !prev.network.isHost) ? prev.workers : updatedWorkers,
                 candidates: newCandidates,
                 lastTavernRefreshDay: newLastRefreshDay,
@@ -300,7 +293,27 @@ export function useGameState() {
                 activeEffects: [...prev.activeEffects, ...effects],
                 hasBase: hasBase
             };
+
+            // AUTO SAVE (Single Player Only & Logged In)
+            if (!prev.network.isConnected && prev.userEmail) {
+                SaveService.saveGameToCloud(prev.playerId, nextState).then(res => {
+                    if (!res.success) console.error("Auto-save failed", res.error);
+                });
+            }
+
+            return nextState;
         });
+    };
+
+    // --- MANUAL SAVE ---
+    const handleManualSave = async () => {
+        if (!state.userEmail || state.network.isConnected) return;
+        const res = await SaveService.saveGameToCloud(state.playerId, state);
+        if (res.success) {
+            addLog("已手动保存至云端。", { type: 'system', severity: 'success' });
+        } else {
+            addLog(`保存失败: ${res.error}`, { severity: 'critical' });
+        }
     };
 
     // --- NEXT DAY HANDLER ---
@@ -320,10 +333,7 @@ export function useGameState() {
             if (currentTs.votes.includes(state.playerId)) return; // Already voted
             
             const newVotes = [...currentTs.votes, state.playerId];
-            // Optimistic update
             setState(prev => ({ ...prev, network: { ...prev.network, turnState: { ...currentTs, votes: newVotes } } }));
-            
-            // Send to DB
             NetworkSystem.updateTurnState(roomId, { ...currentTs, votes: newVotes });
             addLog("已投下一天，等待其他人...", { type: 'system' });
         }
@@ -333,7 +343,6 @@ export function useGameState() {
     useEffect(() => {
         if (state.network.isConnected && state.network.turnState) {
             const currentTurn = state.network.turnState.turnNumber;
-            // If turn number increased, it means Host executed the turn
             if (currentTurn > prevTurnNumberRef.current) {
                 prevTurnNumberRef.current = currentTurn;
                 runSimulation(state.environment); 
@@ -366,12 +375,10 @@ export function useGameState() {
             setState(result.newState);
             addLog(result.message, { severity: 'success' });
             
-            // SYNC GRID & WORKER
             const allCells = result.newState.grid?.flat() || [];
             const cellX = allCells.find(c => c.id === cellId);
             if (cellX) syncNetworkCell(cellX);
             
-            // Find modified worker
             const worker = result.newState.workers.find(w => w.assignedCellId === cellId || (state.workers.find(oldW => oldW.assignedCellId === cellId)?.id === w.id));
             if (worker) syncNetworkWorker(worker);
         } else {
@@ -399,7 +406,6 @@ export function useGameState() {
         if (result.success) {
             setState(result.newState);
             addLog(result.message, { severity: 'success' });
-            // Sync new worker
             const newWorker = result.newState.workers[result.newState.workers.length - 1];
             syncNetworkWorker(newWorker);
         } else {
@@ -412,7 +418,6 @@ export function useGameState() {
         if (result.success) {
             setState(result.newState);
             addLog(result.message, { severity: 'success' });
-            // Sync
             const worker = result.newState.workers.find(w => w.id === workerId);
             if (worker) syncNetworkWorker(worker);
         } else {
@@ -425,7 +430,6 @@ export function useGameState() {
         if (result.success) {
             setState(result.newState);
             addLog(result.message, { severity: 'success' });
-            // Sync
             const worker = result.newState.workers.find(w => w.id === workerId);
             if (worker) syncNetworkWorker(worker);
         } else {
@@ -455,7 +459,6 @@ export function useGameState() {
         setState(prev => {
             const next = typeof update === 'function' ? update(prev) : update;
             
-            // BROADCAST EFFECTS
             if (next.activeEffects.length > prev.activeEffects.length && next.network.isConnected && next.network.roomId) {
                 const newEffects = next.activeEffects.slice(prev.activeEffects.length);
                 newEffects.forEach(eff => {
@@ -465,7 +468,6 @@ export function useGameState() {
 
             if (!next || !next.grid) return next;
             const flatGrid = next.grid.flat();
-            // FIX: Check own base
             const hasBase = flatGrid.some(c => c.type === CellType.CAMP && c.ownerId === next.playerId);
             if (hasBase !== next.hasBase) {
                 return { ...next, hasBase };
@@ -486,7 +488,6 @@ export function useGameState() {
                     stamina: prev.resources.maxStamina
                 },
                 unlockedTechs: Array.from(new Set([...prev.unlockedTechs, ...allTechIds])),
-                // Don't force hasBase=true here, let grid logic handle it or user needs to build one
             };
         });
         addLog("DEBUG: 已启用开发者权限。获得 $10,000, 🪵5,000 并解锁全部科技。", { severity: 'success', isSticky: true });
@@ -513,7 +514,7 @@ export function useGameState() {
     );
 
     return {
-        state, initializeGame, setGamePhase, handleCellClick, handleBuild, 
+        state, initializeGame, hydrateGame, setGamePhase, handleCellClick, handleBuild, 
         handlePlant: () => setState(prev => ({ ...prev, selectedTool: ToolType.SEED })),
         handleHarvest: () => setState(prev => ({ ...prev, selectedTool: ToolType.HARVEST })),
         handleUnlockTech, handleAssignWorker, handleRecruitWorker, handleNextDay,
@@ -537,7 +538,6 @@ export function useGameState() {
         }, 
         handleSetHotbarSlot, handleBoxSelect, handleBatchBuyLand, handleJumpToCamp: () => {
             const flatGrid = state.grid?.flat() || [];
-            // FIX: Jump to MY camp
             const camp = flatGrid.find(c => c.type === CellType.CAMP && c.ownerId === state.playerId);
             if (camp) {
                 const element = document.getElementById(`cell-${camp.id}`);
@@ -546,8 +546,8 @@ export function useGameState() {
         }, 
         setAIProvider, handleCreateRoom, handleJoinRoom, handleLeaveRoom, 
         handleHoverCell, fetchRooms, publicRooms, lastSession,
-        // Market Functions are now connected
         handlePlaceOrder, handleFillOrder, handleCancelOrder, handleClaimEarnings,
-        setState // Exposed for direct state manipulation
+        handleManualSave, 
+        setState 
     };
 }
