@@ -61,11 +61,15 @@ export default function App() {
     handleJumpToCamp,
     handleCreateRoom, 
     handleJoinRoom,
+    handleLeaveRoom, 
     handleHoverCell,
     handleUpdateCollaborators,
     handlePlaceOrder,
     handleFillOrder,
     handleCancelOrder,
+    fetchRooms,
+    publicRooms,
+    lastSession,
     setState // Need this to update playerId on auth change
   } = useGameState();
 
@@ -141,8 +145,11 @@ export default function App() {
               networkState={state.network}
               onCreateRoom={handleCreateRoom}
               onJoinRoom={handleJoinRoom}
-              onBack={() => setGamePhase(GamePhase.MAIN_MENU)}
+              onBack={handleLeaveRoom}
               onStartGame={() => setGamePhase(GamePhase.GAME_SETUP)}
+              publicRooms={publicRooms}
+              fetchRooms={fetchRooms}
+              lastSession={lastSession}
           />
       );
   }

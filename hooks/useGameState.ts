@@ -49,7 +49,7 @@ export function useGameState() {
     }, [setState]);
 
     // --- INTEGRATE MULTIPLAYER HOOK ---
-    const { handleCreateRoom, handleJoinRoom, handleHoverCell } = useMultiplayer(
+    const { handleCreateRoom, handleJoinRoom, handleHoverCell, handleLeaveRoom, fetchRooms, publicRooms, lastSession } = useMultiplayer(
         state,
         setState,
         addLog,
@@ -403,8 +403,8 @@ export function useGameState() {
                 if (element) element.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
         }, 
-        setAIProvider, handleCreateRoom, handleJoinRoom,
-        handleHoverCell, 
+        setAIProvider, handleCreateRoom, handleJoinRoom, handleLeaveRoom, 
+        handleHoverCell, fetchRooms, publicRooms, lastSession,
         handleUpdateCollaborators: (id: any, c: any) => {
             setState(prev => {
                 const newGrid = prev.grid.map(r => r.map(cell => cell.id === id ? { ...cell, collaborators: c } : cell));
