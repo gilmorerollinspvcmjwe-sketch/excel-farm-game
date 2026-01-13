@@ -249,7 +249,8 @@ export function useGameState() {
             }
 
             const flatGrid = newGrid?.flat() || [];
-            const hasBase = flatGrid.some(c => c.type === CellType.CAMP);
+            // FIX: Check if *I* have a base
+            const hasBase = flatGrid.some(c => c.type === CellType.CAMP && c.ownerId === prev.playerId);
 
             return {
                 ...prev,
@@ -431,7 +432,8 @@ export function useGameState() {
 
             if (!next || !next.grid) return next;
             const flatGrid = next.grid.flat();
-            const hasBase = flatGrid.some(c => c.type === CellType.CAMP);
+            // FIX: Check own base
+            const hasBase = flatGrid.some(c => c.type === CellType.CAMP && c.ownerId === next.playerId);
             if (hasBase !== next.hasBase) {
                 return { ...next, hasBase };
             }
@@ -451,7 +453,7 @@ export function useGameState() {
                     stamina: prev.resources.maxStamina
                 },
                 unlockedTechs: Array.from(new Set([...prev.unlockedTechs, ...allTechIds])),
-                hasBase: true 
+                // Don't force hasBase=true here, let grid logic handle it or user needs to build one
             };
         });
         addLog("DEBUG: 已启用开发者权限。获得 $10,000, 🪵5,000 并解锁全部科技。", { severity: 'success', isSticky: true });
@@ -502,7 +504,8 @@ export function useGameState() {
         }, 
         handleSetHotbarSlot, handleBoxSelect, handleBatchBuyLand, handleJumpToCamp: () => {
             const flatGrid = state.grid?.flat() || [];
-            const camp = flatGrid.find(c => c.type === CellType.CAMP);
+            // FIX: Jump to MY camp
+            const camp = flatGrid.find(c => c.type === CellType.CAMP && c.ownerId === state.playerId);
             if (camp) {
                 const element = document.getElementById(`cell-${camp.id}`);
                 if (element) element.scrollIntoView({ behavior: 'smooth', block: 'center' });

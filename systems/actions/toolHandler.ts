@@ -11,7 +11,7 @@ export const handleToolAction = (
     tool: ToolType, 
     targetId: string | null, // can be seed ID or building ID
     resources: ResourceState,
-    options: { ignoreStamina?: boolean, unlockedTechs?: string[] } = {}
+    options: { ignoreStamina?: boolean, unlockedTechs?: string[], hasBase?: boolean, playerId?: string } = {}
 ): ToolResult => {
     const staminaCost = options.ignoreStamina ? 0 : (STAMINA_COSTS[tool] || 0);
     
@@ -65,7 +65,7 @@ export const handleToolAction = (
         case ToolType.BUILD:
             // Handle Start Construction if empty
             if (cell.type === CellType.EMPTY && targetId) {
-                return ConstructionActions.handleStartConstruction(cell, targetId as CellType, resources, options.unlockedTechs || []);
+                return ConstructionActions.handleStartConstruction(cell, targetId as CellType, resources, options.unlockedTechs || [], options.hasBase, options.playerId);
             }
             return ConstructionActions.handleBuildProgress(cell, resources, staminaCost);
         case ToolType.DESTROY:

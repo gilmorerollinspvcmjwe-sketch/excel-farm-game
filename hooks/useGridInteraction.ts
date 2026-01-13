@@ -25,7 +25,7 @@ export function useGridInteraction(
     };
 
     const handleCellClick = (x: number, y: number, isMultiSelect: boolean) => {
-        const { grid, selectedTool, selectedSeed, selectedBuilding, resources, gamePhase, playerId, selectedCells, unlockedTechs } = state;
+        const { grid, selectedTool, selectedSeed, selectedBuilding, resources, gamePhase, playerId, selectedCells, unlockedTechs, hasBase } = state;
         
         const isActionTool = selectedTool !== ToolType.CURSOR;
         const clickedInSelection = selectedCells.some(c => c.x === x && c.y === y);
@@ -51,12 +51,14 @@ export function useGridInteraction(
         const cell = grid[y][x];
         
         // STRICT OWNERSHIP CHECK FOR "SHARED WORLD" MODE
-        // Users can only modify their own cells.
-        if (cell.ownerId !== playerId) {
+        // Exception: Building a CAMP on unowned land (Claiming initial spot)
+        const isClaimingBase = selectedTool === ToolType.BUILD && selectedBuilding === CellType.CAMP && !hasBase;
+        
+        if (cell.ownerId !== playerId && !isClaimingBase) {
             if (cell.ownerId) {
                 addLog("权限限制：这是其他玩家的领地，仅限查看。", 'system');
             } else {
-                addLog("请先购买这块土地。", 'system');
+                addLog("请先购买这块土地 (如果是建立首个基地，请直接点击空地)。", 'system');
             }
             return;
         }
@@ -74,15 +76,20 @@ export function useGridInteraction(
             for (const pos of targetCells) {
                 const targetCell = currentGrid[pos.y][pos.x];
                 
-                // Double check ownership for batch operations
-                if (targetCell.ownerId !== playerId) continue;
+                // Double check ownership for batch operations (Exception applied for claiming)
+                if (targetCell.ownerId !== playerId && !isClaimingBase) continue;
 
                 // Determine target ID based on tool
                 let targetId: string | null = null;
                 if (selectedTool === ToolType.SEED) targetId = selectedSeed;
                 if (selectedTool === ToolType.BUILD) targetId = selectedBuilding;
 
-                const result = FarmingSystem.handleToolAction(targetCell, selectedTool, targetId, currentRes, { unlockedTechs });
+                const result = FarmingSystem.handleToolAction(targetCell, selectedTool, targetId, currentRes, { 
+                    unlockedTechs,
+                    hasBase, // Pass hasBase to control Camp limit
+                    playerId // Pass player ID for claiming
+                });
+                
                 if (result.success) {
                     if (currentGrid[pos.y] === grid[pos.y]) currentGrid[pos.y] = [...grid[pos.y]];
                     currentGrid[pos.y][pos.x] = result.newCell;
@@ -93,7 +100,8 @@ export function useGridInteraction(
                     successCount++;
                     
                     // If building started, don't continue batch to avoid over-spending
-                    if (selectedTool === ToolType.BUILD && targetCell.type === CellType.EMPTY) break;
+                    // Or if claiming base (only 1 allow)
+                    if (selectedTool === ToolType.BUILD && (targetCell.type === CellType.EMPTY || isClaimingBase)) break;
                 }
             }
 

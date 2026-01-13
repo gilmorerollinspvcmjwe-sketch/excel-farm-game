@@ -277,6 +277,12 @@ export const StaffView: React.FC<any> = ({ workers = [], resources, grid, onTogg
                                     <div className="text-gray-500 mb-0.5 flex justify-between font-bold"><span>饱食</span><span>{selectedWorker.satiety.toFixed(1)} / {selectedWorker.maxSatiety}</span></div>
                                     <div className="relative w-full h-1.5 bg-gray-100 rounded-full overflow-hidden border border-gray-200 shadow-inner"><div className="absolute top-0 bottom-0 w-[1px] bg-red-400 z-10" style={{left: `${(HUNGER_THRESHOLD / selectedWorker.maxSatiety) * 100}%`}}/><div className={`h-full transition-all duration-500 ${getBarColor(selectedWorker.satiety, selectedWorker.maxSatiety)}`} style={{width: `${(selectedWorker.satiety/selectedWorker.maxSatiety)*100}%`}}></div></div>
                                 </div>
+                                <div>
+                                    <div className="text-gray-500 mb-0.5 flex justify-between font-bold"><span>心情</span><span>{selectedWorker.mood.toFixed(0)} / 100</span></div>
+                                    <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden border border-gray-200 shadow-inner">
+                                        <div className={`h-full transition-all duration-500 ${selectedWorker.mood > 70 ? 'bg-purple-500' : (selectedWorker.mood > 30 ? 'bg-blue-400' : 'bg-gray-400')}`} style={{width: `${selectedWorker.mood}%`}}></div>
+                                    </div>
+                                </div>
                             </div>
                             <div className="bg-white p-2 border border-gray-200 rounded shadow-sm flex flex-col justify-between text-[10px]">
                                 <div>

@@ -5,9 +5,14 @@ import { ToolResult, deductStamina } from './utils';
 import * as FishingSystem from '../fishingSystem';
 import * as BuildingSystem from '../buildingSystem';
 
-export const handleStartConstruction = (cell: CellData, targetType: CellType, resources: ResourceState, unlockedTechs: string[]): ToolResult => {
+export const handleStartConstruction = (cell: CellData, targetType: CellType, resources: ResourceState, unlockedTechs: string[], hasBase?: boolean, playerId?: string): ToolResult => {
     const def = BUILDINGS[targetType];
     if (!def) return { success: false, newCell: cell, newResources: resources, actionLog: "无效的建筑类型。" };
+
+    // ONE CAMP LIMIT
+    if (targetType === CellType.CAMP && hasBase) {
+        return { success: false, newCell: cell, newResources: resources, actionLog: "你只能拥有一个农场主小屋（基地）。" };
+    }
 
     // 1. Check Affordability
     if (!BuildingSystem.canAffordBuilding(targetType, resources)) {
@@ -31,6 +36,11 @@ export const handleStartConstruction = (cell: CellData, targetType: CellType, re
             totalDuration: def.buildTime || 1
         }
     };
+
+    // Special Logic: If building CAMP (initial spawn), CLAIM the land if unowned
+    if (targetType === CellType.CAMP && !cell.ownerId && playerId) {
+        newCell.ownerId = playerId;
+    }
 
     // Special: Instant build for buildTime 0
     if (newCell.constructionData!.totalDuration === 0) {
@@ -79,6 +89,11 @@ export const handleBuildProgress = (cell: CellData, resources: ResourceState, st
 export const handleDestroy = (cell: CellData, resources: ResourceState, staminaCost: number): ToolResult => {
     const newCell = { ...cell };
     
+    // PROTECT CAMP
+    if (newCell.type === CellType.CAMP) {
+        return { success: false, newCell, newResources: resources, actionLog: "无法拆除主基地！" };
+    }
+
     if (newCell.disasterType && newCell.disasterType !== DisasterType.NONE) {
          if (newCell.disasterType === DisasterType.PEST) {
              newCell.disasterType = DisasterType.NONE;
@@ -106,7 +121,7 @@ export const handleDestroy = (cell: CellData, resources: ResourceState, staminaC
         return { success: true, newCell, newResources: deductStamina(resources, staminaCost), actionLog: "清除了诱饵。" };
     }
 
-    if (cell.type !== CellType.EMPTY && cell.type !== CellType.CAMP) {
+    if (cell.type !== CellType.EMPTY) {
         newCell.type = CellType.EMPTY;
         newCell.constructionData = undefined;
         newCell.workerId = null;

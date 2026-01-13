@@ -269,7 +269,15 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         {/* Belt Container */}
         <div className="flex bg-white/95 backdrop-blur-md border border-gray-400 shadow-2xl rounded-xl p-1.5 gap-1.5 items-end relative ring-1 ring-black/5">
             {hotbar.map((slotId, index) => {
-                const isSelected = slotId === selectedTool || (slotId && selectedSeed === slotId);
+                let isSelected = false;
+                if (slotId === selectedTool) {
+                    isSelected = true;
+                } else if (selectedTool === ToolType.SEED && slotId === selectedSeed) {
+                    isSelected = true;
+                } else if ((selectedTool === ToolType.FEED || selectedTool === ToolType.FERTILIZE) && slotId === selectedSeed) {
+                    isSelected = true;
+                }
+
                 const count = (slotId && ITEMS[slotId]) ? (inventory[slotId as ItemType] || 0) : null;
                 const isOutOfStock = count !== null && count === 0;
 
