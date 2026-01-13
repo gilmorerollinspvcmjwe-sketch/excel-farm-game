@@ -43,12 +43,15 @@ export const createRoom = async (hostId: string, name: string, password?: string
     return { success: true, roomId };
 };
 
-export const fetchPublicRooms = async (): Promise<RoomListing[]> => {
+export const fetchPublicRooms = async (page: number = 0, limit: number = 20): Promise<RoomListing[]> => {
+    const from = page * limit;
+    const to = from + limit - 1;
+    
     const { data, error } = await supabase
         .from('rooms')
         .select('room_code, room_name, host_id, created_at')
         .order('created_at', { ascending: false })
-        .limit(20);
+        .range(from, to);
 
     if (error) return [];
     
@@ -58,6 +61,28 @@ export const fetchPublicRooms = async (): Promise<RoomListing[]> => {
         host_id: r.host_id,
         created_at: r.created_at
     }));
+};
+
+export const fetchHostedRooms = async (userId: string): Promise<RoomListing[]> => {
+    const { data, error } = await supabase
+        .from('rooms')
+        .select('room_code, room_name, host_id, created_at')
+        .eq('host_id', userId)
+        .order('created_at', { ascending: false });
+
+    if (error || !data) return [];
+    
+    return data.map((r: any) => ({
+        room_code: r.room_code,
+        room_name: r.room_name || `Room ${r.room_code}`,
+        host_id: r.host_id,
+        created_at: r.created_at
+    }));
+};
+
+export const deleteRoom = async (roomId: string) => {
+    const { error } = await supabase.from('rooms').delete().eq('room_code', roomId);
+    return { success: !error, error };
 };
 
 export const checkRoomExists = async (roomId: string): Promise<{exists: boolean, name?: string, hostId?: string}> => {

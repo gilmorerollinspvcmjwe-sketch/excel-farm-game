@@ -149,6 +149,7 @@ export default function App() {
               publicRooms={publicRooms}
               fetchRooms={fetchRooms}
               lastSession={lastSession}
+              playerId={state.playerId}
           />
       );
   }

@@ -2,7 +2,8 @@
 import React, { useState, useEffect } from 'react';
 import { IconSheet } from '../Icons';
 import { NetworkState, RoomListing } from '../../types';
-import { ArrowLeft, Users, Plus, LogIn, Loader2, Copy, Check, ArrowRight, Lock, AlertCircle, Play, Globe, RotateCcw, RefreshCcw } from 'lucide-react';
+import { ArrowLeft, Users, Plus, LogIn, Loader2, Copy, Check, ArrowRight, Lock, AlertCircle, Play, Globe, RotateCcw, RefreshCcw, Crown, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
+import * as NetworkSystem from '../../systems/networkSystem';
 
 interface LobbyScreenProps {
     networkState: NetworkState;
@@ -10,29 +11,63 @@ interface LobbyScreenProps {
     onJoinRoom: (roomId: string, nickname: string, password?: string) => Promise<{ success: boolean; message?: string }>;
     onBack: () => void;
     onStartGame: () => void;
-    // New props from hook
-    publicRooms?: RoomListing[];
+    publicRooms?: RoomListing[]; // Legacy default prop
     fetchRooms?: () => Promise<void>;
     lastSession?: { roomId: string, roomName: string } | null;
+    playerId?: string;
 }
 
-export const LobbyScreen: React.FC<LobbyScreenProps> = ({ networkState, onCreateRoom, onJoinRoom, onBack, onStartGame, publicRooms = [], fetchRooms, lastSession }) => {
+export const LobbyScreen: React.FC<LobbyScreenProps> = ({ networkState, onCreateRoom, onJoinRoom, onBack, onStartGame, publicRooms = [], fetchRooms, lastSession, playerId }) => {
     const [nickname, setNickname] = useState('农场主' + Math.floor(Math.random()*1000));
     const [roomName, setRoomName] = useState('摸鱼大队 ' + Math.floor(Math.random()*100));
     const [roomCode, setRoomCode] = useState('');
     const [password, setPassword] = useState('');
     
-    // TABBED INTERFACE: LIST | ID_INPUT | CREATE
-    const [activeTab, setActiveTab] = useState<'LIST' | 'ID' | 'CREATE'>('LIST');
+    // TABBED INTERFACE: LIST | ID_INPUT | CREATE | MY_ROOMS
+    const [activeTab, setActiveTab] = useState<'LIST' | 'ID' | 'CREATE' | 'MY_ROOMS'>('LIST');
+    
+    // Pagination & Data
+    const [roomsList, setRoomsList] = useState<RoomListing[]>(publicRooms);
+    const [page, setPage] = useState(0);
+    const [limit] = useState(10);
     
     const [isCopied, setIsCopied] = useState(false);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(false);
 
-    // Initial Fetch
+    // Initial Fetch & Tab Switch Logic
     useEffect(() => {
-        if (fetchRooms) fetchRooms();
-    }, []);
+        loadRooms();
+    }, [activeTab, page]);
+
+    const loadRooms = async () => {
+        setIsLoading(true);
+        try {
+            let data: RoomListing[] = [];
+            if (activeTab === 'LIST') {
+                data = await NetworkSystem.fetchPublicRooms(page, limit);
+            } else if (activeTab === 'MY_ROOMS' && playerId) {
+                data = await NetworkSystem.fetchHostedRooms(playerId);
+            }
+            setRoomsList(data);
+        } catch (e) {
+            console.error("Failed to load rooms", e);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const handleDeleteRoom = async (roomId: string) => {
+        if (!confirm("确定要删除这个房间吗？所有数据将丢失。")) return;
+        setIsLoading(true);
+        const res = await NetworkSystem.deleteRoom(roomId);
+        if (res.success) {
+            loadRooms(); // Refresh
+        } else {
+            setErrorMsg("删除失败");
+        }
+        setIsLoading(false);
+    };
 
     const handleAction = async (action: () => Promise<{ success: boolean; message?: string }>, prefix: string) => {
         setIsLoading(true);
@@ -130,7 +165,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({ networkState, onCreate
     // Server Browser / Main Menu
     return (
         <div className="flex h-screen w-screen bg-[#f3f2f1] items-center justify-center font-sans">
-            <div className="bg-white shadow-xl w-[700px] h-[500px] flex flex-col border border-gray-300 rounded-lg overflow-hidden relative">
+            <div className="bg-white shadow-xl w-[700px] h-[550px] flex flex-col border border-gray-300 rounded-lg overflow-hidden relative">
                 {/* Header */}
                 <div className="flex items-center justify-between p-4 border-b border-gray-200 bg-gray-50">
                     <button onClick={onBack} className="text-gray-500 hover:bg-gray-200 p-2 rounded transition-colors"><ArrowLeft size={20}/></button>
@@ -145,11 +180,19 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({ networkState, onCreate
                     {/* Sidebar Tabs */}
                     <div className="w-[160px] bg-gray-100 border-r border-gray-200 flex flex-col p-2 space-y-2">
                         <button 
-                            onClick={() => setActiveTab('LIST')} 
+                            onClick={() => { setActiveTab('LIST'); setPage(0); }} 
                             className={`p-2 rounded text-xs font-bold text-left flex items-center gap-2 ${activeTab === 'LIST' ? 'bg-white shadow text-blue-600' : 'text-gray-500 hover:bg-gray-200'}`}
                         >
                             <Users size={14}/> 公开房间列表
                         </button>
+                        
+                        <button 
+                            onClick={() => { setActiveTab('MY_ROOMS'); setPage(0); }} 
+                            className={`p-2 rounded text-xs font-bold text-left flex items-center gap-2 ${activeTab === 'MY_ROOMS' ? 'bg-amber-50 shadow text-amber-600 border border-amber-200' : 'text-gray-500 hover:bg-gray-200'}`}
+                        >
+                            <Crown size={14} className={activeTab === 'MY_ROOMS' ? 'fill-amber-600' : ''}/> 我的产业
+                        </button>
+
                         <button 
                             onClick={() => setActiveTab('ID')} 
                             className={`p-2 rounded text-xs font-bold text-left flex items-center gap-2 ${activeTab === 'ID' ? 'bg-white shadow text-purple-600' : 'text-gray-500 hover:bg-gray-200'}`}
@@ -204,40 +247,79 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({ networkState, onCreate
                             </div>
                         )}
 
-                        {/* --- LIST VIEW --- */}
-                        {activeTab === 'LIST' && (
+                        {/* --- LIST VIEWS (PUBLIC or MY_ROOMS) --- */}
+                        {(activeTab === 'LIST' || activeTab === 'MY_ROOMS') && (
                             <div className="flex flex-col h-full">
                                 <div className="flex justify-between items-center mb-2">
-                                    <h3 className="font-bold text-gray-700 text-sm">在线房间</h3>
-                                    <button onClick={() => fetchRooms && fetchRooms()} className="p-1 hover:bg-gray-100 rounded text-gray-500"><RefreshCcw size={14}/></button>
+                                    <h3 className="font-bold text-gray-700 text-sm flex items-center gap-2">
+                                        {activeTab === 'LIST' ? '在线房间' : '我的房间列表'}
+                                        {isLoading && <Loader2 size={12} className="animate-spin text-gray-400"/>}
+                                    </h3>
+                                    <button onClick={loadRooms} className="p-1 hover:bg-gray-100 rounded text-gray-500"><RefreshCcw size={14}/></button>
                                 </div>
-                                <div className="flex-1 border border-gray-200 rounded-lg overflow-hidden bg-gray-50">
+                                <div className="flex-1 border border-gray-200 rounded-lg overflow-hidden bg-gray-50 flex flex-col">
                                     <div className="grid grid-cols-4 bg-gray-100 p-2 text-[10px] font-bold text-gray-500 uppercase border-b border-gray-200">
                                         <div className="col-span-2">房间名称</div>
-                                        <div>房主</div>
+                                        <div>{activeTab === 'LIST' ? '房主ID' : '创建时间'}</div>
                                         <div className="text-right">操作</div>
                                     </div>
-                                    <div className="overflow-y-auto h-[300px] custom-scrollbar">
-                                        {publicRooms.length > 0 ? (
-                                            publicRooms.map(room => (
-                                                <div key={room.room_code} className="grid grid-cols-4 p-2 text-xs border-b border-gray-200 items-center hover:bg-white transition-colors">
-                                                    <div className="col-span-2 font-bold text-gray-700">{room.room_name}</div>
-                                                    <div className="text-gray-500 truncate text-[10px] font-mono">{room.host_id.substring(0,6)}...</div>
-                                                    <div className="text-right">
+                                    <div className="overflow-y-auto flex-1 custom-scrollbar">
+                                        {roomsList.length > 0 ? (
+                                            roomsList.map(room => (
+                                                <div key={room.room_code} className="grid grid-cols-4 p-2 text-xs border-b border-gray-200 items-center hover:bg-white transition-colors group">
+                                                    <div className="col-span-2 font-bold text-gray-700">
+                                                        {room.room_name}
+                                                        {room.host_id === playerId && <span className="ml-2 text-[9px] bg-amber-100 text-amber-700 px-1 rounded border border-amber-200">我</span>}
+                                                    </div>
+                                                    <div className="text-gray-500 truncate text-[10px] font-mono">
+                                                        {activeTab === 'LIST' 
+                                                            ? room.host_id.substring(0,6) + '...'
+                                                            : new Date(room.created_at).toLocaleDateString()
+                                                        }
+                                                    </div>
+                                                    <div className="text-right flex justify-end gap-2">
                                                         <button 
                                                             onClick={() => handleJoin(room.room_code)}
                                                             className="px-2 py-1 bg-white border border-gray-300 rounded text-[10px] font-bold hover:bg-green-50 hover:text-green-600 hover:border-green-200 transition-colors"
                                                         >
-                                                            加入
+                                                            进入
                                                         </button>
+                                                        {activeTab === 'MY_ROOMS' && (
+                                                            <button 
+                                                                onClick={() => handleDeleteRoom(room.room_code)}
+                                                                className="px-2 py-1 bg-white border border-gray-300 rounded text-[10px] font-bold hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition-colors"
+                                                                title="删除房间"
+                                                            >
+                                                                <Trash2 size={12}/>
+                                                            </button>
+                                                        )}
                                                     </div>
                                                 </div>
                                             ))
                                         ) : (
                                             <div className="p-10 text-center text-gray-400 italic text-xs">
-                                                暂无公开房间
+                                                {activeTab === 'LIST' ? "暂无公开房间" : "你还没有创建过任何房间"}
                                             </div>
                                         )}
+                                    </div>
+                                    
+                                    {/* Pagination Controls */}
+                                    <div className="p-2 border-t border-gray-200 bg-gray-50 flex justify-between items-center text-xs">
+                                        <button 
+                                            onClick={() => setPage(Math.max(0, page - 1))}
+                                            disabled={page === 0}
+                                            className="p-1 rounded hover:bg-gray-200 disabled:opacity-30"
+                                        >
+                                            <ChevronLeft size={16}/>
+                                        </button>
+                                        <span className="font-mono text-gray-500">Page {page + 1}</span>
+                                        <button 
+                                            onClick={() => setPage(page + 1)}
+                                            disabled={roomsList.length < limit}
+                                            className="p-1 rounded hover:bg-gray-200 disabled:opacity-30"
+                                        >
+                                            <ChevronRight size={16}/>
+                                        </button>
                                     </div>
                                 </div>
                             </div>
