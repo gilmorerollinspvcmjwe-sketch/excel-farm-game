@@ -1,7 +1,7 @@
 
 import React from 'react';
 import { NetworkState } from '../../types';
-import { ChevronLeft, ChevronRight, Plus, Check, Loader2, PieChart, LayoutGrid, ArrowRightLeft, Bot } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Check, Loader2, PieChart, LayoutGrid, ArrowRightLeft, Bot, ZoomIn, ZoomOut, Minus } from 'lucide-react';
 
 export type SheetView = 'DASHBOARD' | 'MAP' | 'EXCHANGE' | 'MANAGEMENT';
 
@@ -88,6 +88,33 @@ export const SheetTabs: React.FC<SheetTabsProps> = ({
 
             {/* Spacer */}
             <div className="flex-1"></div>
+
+            {/* Zoom Controls */}
+            <div className="flex items-center gap-2 mr-4 bg-gray-200/50 px-2 py-0.5 rounded-full">
+                <button 
+                    onClick={() => onZoomChange(Math.max(0.5, zoomLevel - 0.1))} 
+                    className="p-0.5 hover:bg-gray-300 rounded text-gray-600"
+                    title="缩小"
+                >
+                    <Minus size={12} />
+                </button>
+                <div className="w-16 h-1 bg-gray-300 rounded-full mx-1 relative flex items-center">
+                    <div 
+                        className="w-2 h-2 bg-gray-500 rounded-full absolute"
+                        style={{ left: `${((zoomLevel - 0.5) / 1.0) * 100}%` }}
+                    ></div>
+                </div>
+                <button 
+                    onClick={() => onZoomChange(Math.min(1.5, zoomLevel + 0.1))} 
+                    className="p-0.5 hover:bg-gray-300 rounded text-gray-600"
+                    title="放大"
+                >
+                    <Plus size={12} />
+                </button>
+                <span className="text-[10px] font-mono text-gray-600 min-w-[32px] text-right">
+                    {(zoomLevel * 100).toFixed(0)}%
+                </span>
+            </div>
 
             {/* Status Info */}
             <div className="flex items-center gap-4 text-gray-500 px-2">

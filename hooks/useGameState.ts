@@ -31,6 +31,13 @@ export function useGameState() {
     const afkTimer = useRef<any>(null);
     const prevTurnNumberRef = useRef<number>(1);
 
+    // Refs to break dependency cycles in useEffect
+    const stateRef = useRef(state);
+    const initializeGameRef = useRef(initializeGame);
+
+    useEffect(() => { stateRef.current = state; }, [state]);
+    useEffect(() => { initializeGameRef.current = initializeGame; }, [initializeGame]);
+
     const addLog = useCallback((message: string, options: Partial<LogEntry> = {}) => {
         const type = options.type || 'system';
         setState(prev => {
@@ -108,16 +115,20 @@ export function useGameState() {
 
     // --- NETWORK: SYNC ---
     useEffect(() => {
-        if (state.network.isConnected && state.network.roomId) {
+        const roomId = state.network.roomId;
+        const isConnected = state.network.isConnected;
+
+        if (isConnected && roomId) {
             
             // 1. Initial Data Fetch (Workers AND World Cells for drop-in)
             const fetchData = async () => {
-                const workers = await NetworkSystem.fetchWorkers(state.network.roomId!);
+                const workers = await NetworkSystem.fetchWorkers(roomId);
                 setState(prev => ({ ...prev, workers }));
 
                 // FETCH EXISTING WORLD STATE (Important for Drop-in)
-                if (state.gamePhase === GamePhase.PLAYING) {
-                    const worldCells = await NetworkSystem.fetchWorldCells(state.network.roomId!);
+                // Use Ref for gamePhase to avoid dependency loop
+                if (stateRef.current.gamePhase === GamePhase.PLAYING) {
+                    const worldCells = await NetworkSystem.fetchWorldCells(roomId);
                     if (worldCells.length > 0) {
                         setState(prev => {
                             if (!prev.grid || prev.grid.length === 0) return prev;
@@ -138,13 +149,12 @@ export function useGameState() {
                             });
                             return { ...prev, grid: newGrid };
                         });
-                        addLog("已同步服务器世界状态。", { type: 'system' });
                     }
                 }
             };
             
             // Delay slightly to allow grid generation to finish if just initialized
-            if (state.gamePhase === GamePhase.PLAYING) {
+            if (stateRef.current.gamePhase === GamePhase.PLAYING) {
                 setTimeout(fetchData, 1000);
             } else {
                 fetchData();
@@ -152,8 +162,8 @@ export function useGameState() {
 
             // 2. Subscriptions
             const onConfigUpdate = (config: MapConfig) => {
-                if (state.gamePhase === GamePhase.LOBBY && !state.network.isHost) {
-                    initializeGame(config);
+                if (stateRef.current.gamePhase === GamePhase.LOBBY && !stateRef.current.network.isHost) {
+                    initializeGameRef.current(config);
                 }
             };
             const onCellUpdate = (dbCell: any) => {
@@ -209,13 +219,13 @@ export function useGameState() {
                         isHost: newHostId === prev.playerId 
                     } 
                 }));
-                if (newHostId === state.playerId && !state.network.isHost) {
+                if (newHostId === stateRef.current.playerId && !stateRef.current.network.isHost) {
                     addLog("你已接管房间主机权限。", { severity: 'success' });
                 }
             };
 
             NetworkSystem.subscribeToGame(
-                state.network.roomId, 
+                roomId, 
                 onConfigUpdate, 
                 onCellUpdate, 
                 onTurnStateUpdate,
@@ -225,7 +235,7 @@ export function useGameState() {
                 onWorkerDelete
             );
         }
-    }, [state.network.isConnected, state.network.roomId, state.gamePhase, initializeGame, setState]);
+    }, [state.network.isConnected, state.network.roomId, setState, addLog]); // REMOVED initializeGame and state.gamePhase from deps
 
     // --- CORE SIMULATION ---
     const runSimulation = (environmentState: EnvironmentState) => {

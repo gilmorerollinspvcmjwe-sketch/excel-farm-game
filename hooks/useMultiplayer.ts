@@ -287,10 +287,15 @@ export const useMultiplayer = (
 
                 const activeCount = state.network.activePlayers.filter(p => p.isOnline).length || 1;
                 const voteCount = ts.votes.length;
-                const percent = voteCount / activeCount;
+                const percent = activeCount > 0 ? voteCount / activeCount : 0;
 
+                // Rule: If 100% voted, Execute IMMEDIATELY
+                if (percent >= 1.0) {
+                    executeNextDayForNetwork();
+                    // We don't clear interval, but turnState will update soon
+                }
                 // Rule: If > 75% voted and timer not started, start 60s timer
-                if (percent >= 0.75 && !ts.forceTimerStart) {
+                else if (percent >= 0.75 && !ts.forceTimerStart) {
                     NetworkSystem.updateTurnState(state.network.roomId!, {
                         ...ts,
                         forceTimerStart: new Date().toISOString()

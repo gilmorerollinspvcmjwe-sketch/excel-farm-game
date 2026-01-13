@@ -8,7 +8,7 @@ import {
     ToolType, 
     WeatherType, 
     AIModPack, 
-    VisibilityState,
+    VisibilityState, 
     SeasonType,
     AIProvider,
     CellType
@@ -133,7 +133,15 @@ export function useGameInit() {
 
         const newState = getInitialState(config);
         newState.aiProvider = currentAI;
-        newState.network = currentNetwork;
+        
+        // Fix: Only preserve network state if actually connected. 
+        // Otherwise, reset to initial to prevents ghost data in Single Player.
+        if (currentNetwork.isConnected) {
+            newState.network = currentNetwork;
+        } else {
+            newState.network = NetworkSystem.initialNetworkState;
+        }
+
         newState.playerId = currentPlayerId; 
         newState.userEmail = currentUserEmail;
         
@@ -189,19 +197,23 @@ export function useGameInit() {
         // We merge the save data into the initial state to ensure structure integrity
         const base = getInitialState(saveData.mapConfig || defaultMapConfig);
         
+        // Preserve Network State if currently connected
+        // If loading a save while offline/main menu, we want a clean network state (Single Player)
+        // If loading a save while in a Lobby (Drop-in), we keep the network state
+        const preservedNetwork = state.network.isConnected ? state.network : NetworkSystem.initialNetworkState;
+
         const restoredState: GameState = {
             ...base,
             ...saveData,
             gamePhase: GamePhase.PLAYING,
-            network: state.network, // Keep network state
+            network: preservedNetwork,
             playerId: state.playerId, // Keep current auth ID
             userEmail: state.userEmail,
             aiProvider: state.aiProvider,
             activeEffects: [] // Clear visual effects
         };
 
-        // Re-register Mods if saved (simplified, assumes default items for now or we save mod list)
-        // Ideally we save activeMods in save data
+        // Re-register Mods if saved
         if (saveData.activeMods) {
              saveData.activeMods.forEach((mod: AIModPack) => {
                 mod.items.forEach(i => registerItem(i));
