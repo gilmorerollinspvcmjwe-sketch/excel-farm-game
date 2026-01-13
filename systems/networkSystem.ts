@@ -3,6 +3,7 @@ import { supabase } from '../services/supabaseClient';
 import { NetworkState, OnlinePlayer, MapConfig, CellData, EnvironmentState, TurnState, MarketOrder, RoomListing, WorkerData, EffectEvent } from '../types';
 
 let roomChannel: any = null;
+let isChannelReady = false; // Prevents "Realtime send() is automatically falling back to REST API" warning
 let gameSubscription: any = null;
 let marketSubscription: any = null; // New subscription for Market
 
@@ -243,7 +244,7 @@ export const fetchWorkers = async (roomId: string): Promise<WorkerData[]> => {
 // --- REALTIME BROADCAST (Effects) ---
 
 export const broadcastEffect = async (roomId: string, effect: EffectEvent) => {
-    if (roomChannel) {
+    if (roomChannel && isChannelReady) {
         await roomChannel.send({
             type: 'broadcast',
             event: 'EFFECT',
@@ -280,6 +281,7 @@ export const joinRoom = async (
     if (playerError) return { success: false, error: playerError.message };
 
     if (roomChannel) supabase.removeChannel(roomChannel);
+    isChannelReady = false; // Reset status
 
     roomChannel = supabase.channel(`room:${roomId}`, {
         config: {
@@ -321,11 +323,14 @@ export const joinRoom = async (
         })
         .subscribe(async (status: string) => {
             if (status === 'SUBSCRIBED') {
+                isChannelReady = true; // Connection established
                 await roomChannel?.track({
                     nickname: player.nickname,
                     avatarRef: player.avatarRef,
                     lastActive: new Date().toISOString(),
                 });
+            } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR') {
+                isChannelReady = false;
             }
         });
 
@@ -333,6 +338,7 @@ export const joinRoom = async (
 };
 
 export const leaveRoom = async (roomId: string, playerId: string) => {
+    isChannelReady = false;
     if (roomChannel) {
         await roomChannel.unsubscribe();
         roomChannel = null;
@@ -360,16 +366,19 @@ export const fetchInitialPlayers = async (roomId: string): Promise<OnlinePlayer[
 };
 
 export const updateHeartbeat = async (roomId: string) => {
-    if (roomChannel) {
-        await roomChannel.track({
-            ...roomChannel.presenceState()[Object.keys(roomChannel.presenceState())[0]]?.[0], 
-            lastActive: new Date().toISOString()
-        });
+    if (roomChannel && isChannelReady) {
+        const presence = roomChannel.presenceState()[Object.keys(roomChannel.presenceState())[0]]?.[0];
+        if (presence) {
+            await roomChannel.track({
+                ...presence,
+                lastActive: new Date().toISOString()
+            });
+        }
     }
 };
 
 export const broadcastCursor = async (roomId: string, x: number, y: number, uid: string) => {
-    if (roomChannel) {
+    if (roomChannel && isChannelReady) {
         await roomChannel.send({
             type: 'broadcast',
             event: 'CURSOR',
@@ -387,7 +396,7 @@ export const uploadEnvironment = async (roomId: string, env: EnvironmentState) =
 };
 
 export const broadcastGameEvent = async (roomId: string, type: string, payload: any) => {
-    if (roomChannel) {
+    if (roomChannel && isChannelReady) {
         await roomChannel.send({
             type: 'broadcast',
             event: 'GAME_EVENT',

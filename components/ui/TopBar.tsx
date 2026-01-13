@@ -99,7 +99,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title, weather, sea
                                    <div key={p.uid} className="flex items-center gap-2 text-xs p-1 hover:bg-gray-100 rounded">
                                        <div className="w-5 h-5 rounded-full bg-gray-200 overflow-hidden">
                                             {p.avatarRef ? (
-                                                <img src={`https://xskonglfdjygjopypipe.supabase.co/storage/v1/object/public/Excel/${p.avatarRef}.jpg`} className="w-full h-full object-cover"/>
+                                                <img src={`https://xskonglfdjygjopypipe.supabase.co/storage/v1/object/public/PLAYERS/${p.avatarRef}.jpg`} className="w-full h-full object-cover"/>
                                             ) : (
                                                 <div className="w-full h-full flex items-center justify-center bg-blue-100 text-blue-600 font-bold text-[9px]">{p.nickname[0]}</div>
                                             )}

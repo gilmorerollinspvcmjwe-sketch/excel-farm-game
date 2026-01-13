@@ -61,6 +61,14 @@ export const useMultiplayer = (
 
     }, [state.network.activePlayers, state.network.hostId, state.network.isConnected, state.network.roomId, state.playerId]);
 
+    // Helper: Deterministic Avatar based on UUID (1-15)
+    const getAvatarRef = (uid: string): number => {
+        let hash = 0;
+        for (let i = 0; i < uid.length; i++) {
+            hash = uid.charCodeAt(i) + ((hash << 5) - hash);
+        }
+        return (Math.abs(hash) % 15) + 1;
+    };
 
     // --- 1. ROOM MANAGEMENT ---
 
@@ -71,7 +79,7 @@ export const useMultiplayer = (
 
     const handleCreateRoom = async (nickname: string, roomName: string, password?: string): Promise<{ success: boolean, message?: string }> => {
         addLog("正在创建房间...", { type: 'system' });
-        const playerAvatar = Math.floor(Math.random() * 39) + 1;
+        const playerAvatar = getAvatarRef(state.playerId);
         
         try {
             const res = await NetworkSystem.createRoom(state.playerId, roomName, password);
@@ -137,7 +145,7 @@ export const useMultiplayer = (
 
     const handleJoinRoom = async (roomId: string, nickname: string, password?: string): Promise<{ success: boolean, message?: string }> => {
         addLog(`正在加入房间 ${roomId}...`, { type: 'system' });
-        const playerAvatar = Math.floor(Math.random() * 39) + 1;
+        const playerAvatar = getAvatarRef(state.playerId);
         
         try {
             const res = await NetworkSystem.joinRoom(
