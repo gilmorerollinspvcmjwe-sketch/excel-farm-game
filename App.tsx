@@ -18,6 +18,7 @@ import { ExchangeView } from './components/screens/ExchangeView';
 import { AIAgentView } from './components/screens/AIAgentView'; 
 import { StaffView } from './components/screens/StaffView';
 import { loadGameConfig } from './services/configService';
+import { onAuthStateChange } from './services/authService'; // Import Listener
 import { Loader2 } from 'lucide-react';
 
 export default function App() {
@@ -64,14 +65,36 @@ export default function App() {
     handleUpdateCollaborators,
     handlePlaceOrder,
     handleFillOrder,
-    handleCancelOrder
+    handleCancelOrder,
+    setState // Need this to update playerId on auth change
   } = useGameState();
 
-  // activeView can now be one of the Sheets or 'STAFF' which is Ribbon-only
   const [activeView, setActiveView] = useState<SheetView | 'STAFF'>('MAP'); 
   const [configLoaded, setConfigLoaded] = useState(false);
   const [loadingMsg, setLoadingMsg] = useState("正在连接云端数据库...");
   const [zoomLevel, setZoomLevel] = useState(1.0); 
+
+  // --- AUTH LISTENER ---
+  useEffect(() => {
+      const { data: { subscription } } = onAuthStateChange((user) => {
+          if (user) {
+              // User Logged In: Update ID and Email
+              console.log("App: User logged in:", user.email);
+              setState(prev => ({
+                  ...prev,
+                  playerId: user.id,
+                  userEmail: user.email
+              }));
+          } else {
+              // User Logged Out: State is usually reset via reload in MainMenu, but just in case
+              console.log("App: User logged out");
+          }
+      });
+
+      return () => {
+          subscription.unsubscribe();
+      };
+  }, [setState]);
 
   useEffect(() => {
       const init = async () => {
@@ -103,10 +126,11 @@ export default function App() {
     return (
         <MainMenu 
             onNewGame={() => setGamePhase(GamePhase.GAME_SETUP)} 
-            version="v1.1.0 (Multiplayer Alpha)" 
+            version="v1.2.0 (Auth Beta)" 
             aiProvider={state.aiProvider}
             setAIProvider={setAIProvider}
             onMultiplayer={() => setGamePhase(GamePhase.LOBBY)} 
+            userEmail={state.userEmail} // Pass to menu
         />
     );
   }

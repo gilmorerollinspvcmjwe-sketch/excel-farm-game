@@ -15,6 +15,14 @@ export interface MarketOrder {
     created_at: string;
 }
 
+export interface RoomListing {
+    room_code: string;
+    room_name: string; // New: Room Name
+    host_id: string;
+    created_at: string;
+    player_count?: number; // Optional, if we can fetch it
+}
+
 export interface TraitDef {
     id: string;
     name: string;
@@ -113,6 +121,7 @@ export interface TurnState {
 export interface NetworkState {
   isConnected: boolean;
   roomId: string | null;
+  roomName?: string | null; // New: Current room name
   isHost: boolean;
   activePlayers: OnlinePlayer[];
   lastSyncTime: string | null;

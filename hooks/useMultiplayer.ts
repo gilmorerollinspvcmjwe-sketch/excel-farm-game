@@ -1,6 +1,6 @@
 
-import React, { useCallback, useEffect, useRef } from 'react';
-import { GameState, NetworkState, LogEntry, TurnState, GamePhase } from '../types';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { GameState, NetworkState, LogEntry, TurnState, GamePhase, RoomListing } from '../types';
 import * as NetworkSystem from '../systems/networkSystem';
 import * as EnvironmentSystem from '../systems/environmentSystem';
 
@@ -12,20 +12,33 @@ export const useMultiplayer = (
 ) => {
     const lastCursorBroadcast = useRef<number>(0);
     const votingCheckInterval = useRef<any>(null);
+    const [publicRooms, setPublicRooms] = useState<RoomListing[]>([]);
+    const [lastSession, setLastSession] = useState<{roomId: string, roomName: string} | null>(null);
+
+    // --- AUTO-DETECT PREVIOUS SESSION ---
+    useEffect(() => {
+        const savedRoom = localStorage.getItem('EXCEL_FARM_LAST_ROOM');
+        const savedName = localStorage.getItem('EXCEL_FARM_LAST_ROOM_NAME');
+        if (savedRoom) {
+            setLastSession({ roomId: savedRoom, roomName: savedName || savedRoom });
+        }
+    }, []);
 
     // --- 1. ROOM MANAGEMENT ---
 
-    const handleCreateRoom = async (nickname: string, password?: string): Promise<{ success: boolean, message?: string }> => {
+    const fetchRooms = async () => {
+        const rooms = await NetworkSystem.fetchPublicRooms();
+        setPublicRooms(rooms);
+    };
+
+    const handleCreateRoom = async (nickname: string, roomName: string, password?: string): Promise<{ success: boolean, message?: string }> => {
         addLog("正在创建房间...", { type: 'system' });
-        console.log("Multiplayer: Creating Room...");
         const playerAvatar = Math.floor(Math.random() * 39) + 1;
         
         try {
-            const res = await NetworkSystem.createRoom(state.playerId, password);
-            console.log("Multiplayer: Create Room Result:", res);
+            const res = await NetworkSystem.createRoom(state.playerId, roomName, password);
 
             if (res.success && res.roomId) {
-                console.log("Multiplayer: Joining created room...");
                 const joinRes = await NetworkSystem.joinRoom(
                     res.roomId, 
                     { uid: state.playerId, nickname, avatarRef: playerAvatar },
@@ -42,7 +55,6 @@ export const useMultiplayer = (
                     },
                     password
                 );
-                console.log("Multiplayer: Self-Join Result:", joinRes);
 
                 if (joinRes.success) {
                     setState(prev => ({
@@ -52,11 +64,14 @@ export const useMultiplayer = (
                             ...prev.network,
                             isConnected: true,
                             roomId: res.roomId || null,
+                            roomName: roomName,
                             isHost: true,
                             activePlayers: [{ uid: state.playerId, nickname, avatarRef: playerAvatar, isOnline: true, lastActive: new Date().toISOString() }]
                         }
                     }));
-                    addLog(`房间 ${res.roomId} 创建成功！`, { severity: 'success' });
+                    localStorage.setItem('EXCEL_FARM_LAST_ROOM', res.roomId!);
+                    localStorage.setItem('EXCEL_FARM_LAST_ROOM_NAME', roomName);
+                    addLog(`房间 ${roomName} 创建成功！`, { severity: 'success' });
                     return { success: true };
                 } else {
                     const msg = joinRes.error || "创建后加入失败";
@@ -64,13 +79,11 @@ export const useMultiplayer = (
                     return { success: false, message: msg };
                 }
             } else {
-                const msg = res.error || "创建请求被拒绝 (请检查 Supabase RLS)";
-                console.error("Multiplayer: Create failed", res.error);
+                const msg = res.error || "创建请求被拒绝";
                 addLog(`创建失败: ${msg}`, { severity: 'warning' });
                 return { success: false, message: msg };
             }
         } catch (e: any) {
-            console.error("Multiplayer: Unexpected Exception", e);
             addLog(`系统错误: ${e.message}`, { severity: 'critical' });
             return { success: false, message: `异常: ${e.message}` };
         }
@@ -100,6 +113,7 @@ export const useMultiplayer = (
 
             if (res.success) {
                 const initialPlayers = await NetworkSystem.fetchInitialPlayers(roomId);
+                const roomName = res.roomName || roomId;
                 setState(prev => ({
                     ...prev,
                     gamePhase: GamePhase.LOBBY, // Guest waits in Lobby
@@ -107,11 +121,14 @@ export const useMultiplayer = (
                         ...prev.network,
                         isConnected: true,
                         roomId,
+                        roomName,
                         isHost: false,
                         activePlayers: initialPlayers
                     }
                 }));
-                addLog(`成功加入房间 ${roomId}。`, { severity: 'success' });
+                localStorage.setItem('EXCEL_FARM_LAST_ROOM', roomId);
+                localStorage.setItem('EXCEL_FARM_LAST_ROOM_NAME', roomName);
+                addLog(`成功加入 ${roomName}。`, { severity: 'success' });
                 return { success: true };
             } else {
                 const msg = res.error || "房间不存在或密码错误";
@@ -119,10 +136,18 @@ export const useMultiplayer = (
                 return { success: false, message: msg };
             }
         } catch (e: any) {
-            console.error("Multiplayer: Join Exception", e);
             addLog(`加入错误: ${e.message}`, { severity: 'critical' });
             return { success: false, message: `异常: ${e.message}` };
         }
+    };
+
+    const handleLeaveRoom = () => {
+        localStorage.removeItem('EXCEL_FARM_LAST_ROOM');
+        localStorage.removeItem('EXCEL_FARM_LAST_ROOM_NAME');
+        if (state.network.roomId) {
+            NetworkSystem.leaveRoom(state.network.roomId, state.playerId);
+        }
+        setState(prev => ({ ...prev, gamePhase: GamePhase.MAIN_MENU, network: { ...prev.network, isConnected: false, roomId: null } }));
     };
 
     // --- 2. SOCIAL PRESENCE ---
@@ -221,6 +246,10 @@ export const useMultiplayer = (
     return {
         handleCreateRoom,
         handleJoinRoom,
-        handleHoverCell
+        handleHoverCell,
+        publicRooms,
+        fetchRooms,
+        lastSession,
+        handleLeaveRoom
     };
 };

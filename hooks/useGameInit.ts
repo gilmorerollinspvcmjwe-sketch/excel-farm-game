@@ -1,5 +1,5 @@
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { 
     GameState, 
     GamePhase, 
@@ -18,6 +18,7 @@ import * as MapGenerator from '../systems/mapGenerator';
 import * as EnvironmentSystem from '../systems/environmentSystem';
 import { registerItem } from '../data/items';
 import { registerBuilding, registerTech } from '../data/gameData';
+import { getCurrentUser } from '../services/authService'; // Import Auth
 
 const defaultMapConfig: MapConfig = {
     width: 20,
@@ -29,8 +30,8 @@ const defaultMapConfig: MapConfig = {
     seed: 'init_seed_' + Date.now()
 };
 
-// PERSISTENCE LOGIC
-const getPersistentPlayerId = () => {
+// PERSISTENCE LOGIC (Fallback for Guest)
+const getGuestPlayerId = () => {
     try {
         const stored = localStorage.getItem('EXCEL_FARM_PLAYER_ID');
         if (stored) return stored;
@@ -64,7 +65,8 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
     day: 1,
     resourceHistory: [],
     gamePhase: GamePhase.MAIN_MENU,
-    playerId: getPersistentPlayerId(), 
+    playerId: getGuestPlayerId(), // Default to guest initially
+    userEmail: null,
     unlockedTechs: [],
     workers: [],
     candidates: [], 
@@ -75,7 +77,7 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
     hasBase: false,
     selectedTool: ToolType.CURSOR,
     selectedSeed: ItemType.WHEAT_SEED,
-    selectedBuilding: null, // INIT
+    selectedBuilding: null, 
     activeMods: [], 
     environment: {
         currentWeather: WeatherType.SUNNY,
@@ -103,6 +105,22 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
 export function useGameInit() {
     const [state, setState] = useState<GameState>(getInitialState());
 
+    // Check for Auth Session on Mount
+    useEffect(() => {
+        const checkAuth = async () => {
+            const user = await getCurrentUser();
+            if (user) {
+                console.log("Auth: Found existing session", user.id);
+                setState(prev => ({
+                    ...prev,
+                    playerId: user.id,
+                    userEmail: user.email
+                }));
+            }
+        };
+        checkAuth();
+    }, []);
+
     const setGamePhase = (phase: GamePhase) => setState(prev => ({ ...prev, gamePhase: phase }));
     const setAIProvider = (provider: AIProvider) => setState(prev => ({ ...prev, aiProvider: provider }));
 
@@ -110,11 +128,13 @@ export function useGameInit() {
         const currentAI = state.aiProvider; 
         const currentNetwork = state.network; 
         const currentPlayerId = state.playerId; 
+        const currentUserEmail = state.userEmail;
 
         const newState = getInitialState(config);
         newState.aiProvider = currentAI;
         newState.network = currentNetwork;
-        newState.playerId = currentPlayerId;
+        newState.playerId = currentPlayerId; // Keep ID (whether Guest or Auth)
+        newState.userEmail = currentUserEmail;
         
         activeMods.forEach(mod => {
             mod.items.forEach(i => registerItem(i));

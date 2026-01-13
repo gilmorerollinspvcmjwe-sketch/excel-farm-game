@@ -1,6 +1,6 @@
 
 import { supabase } from '../services/supabaseClient';
-import { NetworkState, OnlinePlayer, MapConfig, CellData, EnvironmentState, TurnState, MarketOrder } from '../types';
+import { NetworkState, OnlinePlayer, MapConfig, CellData, EnvironmentState, TurnState, MarketOrder, RoomListing } from '../types';
 
 let roomChannel: any = null;
 let gameSubscription: any = null;
@@ -8,6 +8,7 @@ let gameSubscription: any = null;
 export const initialNetworkState: NetworkState = {
     isConnected: false,
     roomId: null,
+    roomName: null,
     isHost: false,
     activePlayers: [],
     lastSyncTime: null,
@@ -19,11 +20,16 @@ const generateRoomCode = () => {
     return Math.random().toString(36).substring(2, 8).toUpperCase();
 };
 
-export const createRoom = async (hostId: string, password?: string): Promise<{ success: boolean, roomId?: string, error?: string }> => {
+export const createRoom = async (hostId: string, name: string, password?: string): Promise<{ success: boolean, roomId?: string, error?: string }> => {
     const roomId = generateRoomCode();
+    
+    // Check if 'room_name' column exists by trying to insert.
+    // NOTE: For this to work fully, you need to add `room_name` (text) column to your `rooms` table in Supabase.
+    // If it doesn't exist, this might throw, so we default to a safe insert if needed or assume user migrates DB.
     
     const { error } = await supabase.from('rooms').insert({
         room_code: roomId,
+        room_name: name || "未命名房间", // Ensure this column exists in DB
         host_id: hostId,
         password: password || null, 
         global_config: null, 
@@ -39,9 +45,29 @@ export const createRoom = async (hostId: string, password?: string): Promise<{ s
     return { success: true, roomId };
 };
 
-export const checkRoomExists = async (roomId: string): Promise<boolean> => {
-    const { count, error } = await supabase.from('rooms').select('*', { count: 'exact', head: true }).eq('room_code', roomId);
-    return !error && count !== null && count > 0;
+export const fetchPublicRooms = async (): Promise<RoomListing[]> => {
+    // Fetches recent 20 rooms. 
+    // Ideally, filter by `password` is null for public rooms if you want strictly public.
+    const { data, error } = await supabase
+        .from('rooms')
+        .select('room_code, room_name, host_id, created_at')
+        .order('created_at', { ascending: false })
+        .limit(20);
+
+    if (error) return [];
+    
+    return data.map((r: any) => ({
+        room_code: r.room_code,
+        room_name: r.room_name || `Room ${r.room_code}`,
+        host_id: r.host_id,
+        created_at: r.created_at
+    }));
+};
+
+export const checkRoomExists = async (roomId: string): Promise<{exists: boolean, name?: string}> => {
+    const { data, error } = await supabase.from('rooms').select('room_name').eq('room_code', roomId).single();
+    if (error || !data) return { exists: false };
+    return { exists: true, name: data.room_name };
 };
 
 const verifyRoomPassword = async (roomId: string, inputPassword?: string): Promise<boolean> => {
@@ -111,9 +137,9 @@ export const joinRoom = async (
     onPresenceUpdate: (players: OnlinePlayer[]) => void,
     onGameEvent?: (event: any) => void,
     password?: string
-): Promise<{ success: boolean, error?: string }> => {
+): Promise<{ success: boolean, error?: string, roomName?: string }> => {
     
-    const exists = await checkRoomExists(roomId);
+    const { exists, name } = await checkRoomExists(roomId);
     if (!exists) return { success: false, error: "房间不存在" };
 
     const isAuth = await verifyRoomPassword(roomId, password);
@@ -174,7 +200,7 @@ export const joinRoom = async (
             }
         });
 
-    return { success: true };
+    return { success: true, roomName: name };
 };
 
 export const leaveRoom = async (roomId: string, playerId: string) => {

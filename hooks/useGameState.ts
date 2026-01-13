@@ -415,6 +415,7 @@ export function useGameState() {
             });
         },
         // Market Functions are now connected
-        handlePlaceOrder, handleFillOrder, handleCancelOrder
+        handlePlaceOrder, handleFillOrder, handleCancelOrder,
+        setState // Exposed for direct state manipulation
     };
 }

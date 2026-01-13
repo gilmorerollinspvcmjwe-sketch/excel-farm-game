@@ -25,6 +25,7 @@ export interface GameState {
   resourceHistory: { tick: number; gold: number; wood: number; pop: number }[];
   gamePhase: GamePhase;
   playerId: string;
+  userEmail?: string | null; // NEW: Track logged in user email
   unlockedTechs: string[];
   selectedTool: ToolType;
   selectedSeed: ItemType | null; 
