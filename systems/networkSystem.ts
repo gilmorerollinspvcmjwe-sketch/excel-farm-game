@@ -66,6 +66,18 @@ export const checkRoomExists = async (roomId: string): Promise<{exists: boolean,
     return { exists: true, name: data.room_name, hostId: data.host_id };
 };
 
+export const fetchRoomConfig = async (roomId: string): Promise<MapConfig | null> => {
+    const { data, error } = await supabase.from('rooms').select('global_config').eq('room_code', roomId).single();
+    if (error || !data) return null;
+    return data.global_config as MapConfig;
+};
+
+export const fetchWorldCells = async (roomId: string): Promise<any[]> => {
+    const { data, error } = await supabase.from('world_cells').select('*').eq('room_code', roomId);
+    if (error || !data) return [];
+    return data;
+};
+
 export const claimHost = async (roomId: string, newHostId: string) => {
     const { error } = await supabase.from('rooms').update({ host_id: newHostId }).eq('room_code', roomId);
     return { success: !error, error };

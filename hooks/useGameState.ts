@@ -109,12 +109,45 @@ export function useGameState() {
     useEffect(() => {
         if (state.network.isConnected && state.network.roomId) {
             
-            // 1. Initial Data Fetch
+            // 1. Initial Data Fetch (Workers AND World Cells for drop-in)
             const fetchData = async () => {
                 const workers = await NetworkSystem.fetchWorkers(state.network.roomId!);
                 setState(prev => ({ ...prev, workers }));
+
+                // FETCH EXISTING WORLD STATE (Important for Drop-in)
+                if (state.gamePhase === GamePhase.PLAYING) {
+                    const worldCells = await NetworkSystem.fetchWorldCells(state.network.roomId!);
+                    if (worldCells.length > 0) {
+                        setState(prev => {
+                            if (!prev.grid || prev.grid.length === 0) return prev;
+                            const newGrid = prev.grid.map(row => row.map(c => ({...c})));
+                            
+                            worldCells.forEach(remoteCell => {
+                                if (newGrid[remoteCell.y] && newGrid[remoteCell.y][remoteCell.x]) {
+                                    const dynamicData = remoteCell.data || {};
+                                    newGrid[remoteCell.y][remoteCell.x] = {
+                                        ...newGrid[remoteCell.y][remoteCell.x],
+                                        type: remoteCell.type,
+                                        ownerId: remoteCell.owner_id,
+                                        ...dynamicData,
+                                        collaborators: dynamicData.collaborators || [],
+                                        visibility: (remoteCell.type !== CellType.EMPTY || remoteCell.owner_id) ? VisibilityState.VISIBLE : newGrid[remoteCell.y][remoteCell.x].visibility
+                                    };
+                                }
+                            });
+                            return { ...prev, grid: newGrid };
+                        });
+                        addLog("已同步服务器世界状态。", { type: 'system' });
+                    }
+                }
             };
-            fetchData();
+            
+            // Delay slightly to allow grid generation to finish if just initialized
+            if (state.gamePhase === GamePhase.PLAYING) {
+                setTimeout(fetchData, 1000);
+            } else {
+                fetchData();
+            }
 
             // 2. Subscriptions
             const onConfigUpdate = (config: MapConfig) => {

@@ -220,6 +220,34 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onNewGame, version, aiProvid
 
             <div className="flex-1"></div>
             
+            {/* Stick Figure Farmer */}
+            <div className="flex justify-center pb-2 opacity-30 hover:opacity-100 transition-opacity duration-700 select-none pointer-events-none">
+                <svg width="100" height="60" viewBox="0 0 100 60" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-gray-500">
+                    {/* Ground */}
+                    <path d="M10 55 H90" stroke="#cbd5e1" />
+                    
+                    {/* Farmer */}
+                    <circle cx="30" cy="25" r="4" />
+                    <path d="M30 29 V 40" />
+                    <path d="M30 40 L 25 55" />
+                    <path d="M30 40 L 35 55" />
+                    <path d="M30 32 L 22 38" />
+                    <path d="M30 32 L 38 38" />
+                    
+                    {/* Hoe */}
+                    <path d="M38 38 L 48 55" />
+                    <path d="M48 55 L 44 57" strokeWidth="3" />
+
+                    {/* Crop */}
+                    <path d="M65 55 Q 65 45 60 40" className="text-green-600" stroke="currentColor" />
+                    <path d="M65 55 Q 65 45 70 40" className="text-green-600" stroke="currentColor" />
+                    <path d="M65 55 V 35" className="text-green-600" stroke="currentColor" />
+                    
+                    {/* Sun */}
+                    <circle cx="85" cy="15" r="5" className="text-amber-400" stroke="currentColor" strokeDasharray="1 2" />
+                </svg>
+            </div>
+            
             <div className="pt-4 border-t border-gray-200">
                 <div className="flex justify-between items-end">
                     <div className="text-[10px] text-gray-400">

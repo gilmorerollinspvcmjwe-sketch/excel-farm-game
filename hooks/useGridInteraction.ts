@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { GameState, GamePhase, ToolType, VisibilityState, CellType, DiscoveryType, LogEntry, CellData, ResourceState } from '../types';
+import { GameState, GamePhase, ToolType, VisibilityState, CellType, DiscoveryType, LogEntry, CellData, ResourceState, HazardType } from '../types';
 import * as FarmingSystem from '../systems/farmingSystem';
 
 export function useGridInteraction(
@@ -72,6 +72,7 @@ export function useGridInteraction(
             let accumulatedEffects = [...state.activeEffects];
             let successCount = 0;
             let lastLog = "";
+            let claimedCellsCount = 0;
 
             for (const pos of targetCells) {
                 const targetCell = currentGrid[pos.y][pos.x];
@@ -99,6 +100,35 @@ export function useGridInteraction(
                     lastLog = result.actionLog || "";
                     successCount++;
                     
+                    // --- FEATURE: AUTO CLAIM 3x3 FOR CAMP ---
+                    if (isClaimingBase && result.newCell.type === CellType.CAMP) {
+                        for (let dy = -1; dy <= 1; dy++) {
+                            for (let dx = -1; dx <= 1; dx++) {
+                                if (dx === 0 && dy === 0) continue; // Skip center (already handled)
+                                const ny = pos.y + dy;
+                                const nx = pos.x + dx;
+                                
+                                // Boundary Check
+                                if (ny >= 0 && ny < currentGrid.length && nx >= 0 && nx < currentGrid[0].length) {
+                                    // Make copy of row if needed
+                                    if (currentGrid[ny] === grid[ny]) currentGrid[ny] = [...grid[ny]];
+                                    
+                                    const neighbor = currentGrid[ny][nx];
+                                    // Claim Check: Must be unowned and no hazard
+                                    if (!neighbor.ownerId && neighbor.hazardType === HazardType.NONE && neighbor.type === CellType.EMPTY) {
+                                        currentGrid[ny][nx] = {
+                                            ...neighbor,
+                                            ownerId: playerId,
+                                            visibility: VisibilityState.VISIBLE
+                                        };
+                                        if (onSyncCell) onSyncCell(currentGrid[ny][nx]);
+                                        claimedCellsCount++;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     // If building started, don't continue batch to avoid over-spending
                     // Or if claiming base (only 1 allow)
                     if (selectedTool === ToolType.BUILD && (targetCell.type === CellType.EMPTY || isClaimingBase)) break;
@@ -112,8 +142,13 @@ export function useGridInteraction(
                     resources: currentRes, 
                     activeEffects: accumulatedEffects
                 }));
-                if (successCount > 1) addLog(`批量操作完成：处理了 ${successCount} 个单元格。`, 'system');
-                else if (lastLog) addLog(lastLog, 'system');
+                if (claimedCellsCount > 0) {
+                    addLog(`基地建立！已自动圈占周围 ${claimedCellsCount} 块安全土地。`, 'system');
+                } else if (successCount > 1) {
+                    addLog(`批量操作完成：处理了 ${successCount} 个单元格。`, 'system');
+                } else if (lastLog) {
+                    addLog(lastLog, 'system');
+                }
             }
         }
     };

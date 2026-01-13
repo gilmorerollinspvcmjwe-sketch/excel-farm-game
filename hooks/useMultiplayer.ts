@@ -169,9 +169,12 @@ export const useMultiplayer = (
                 const roomName = res.roomName || roomId;
                 const dbHostId = res.hostId;
 
+                // CHECK FOR EXISTING GAME CONFIG (DROP-IN)
+                const existingConfig = await NetworkSystem.fetchRoomConfig(roomId);
+
                 setState(prev => ({
                     ...prev,
-                    gamePhase: GamePhase.LOBBY, // Guest waits in Lobby
+                    gamePhase: existingConfig ? GamePhase.PLAYING : GamePhase.LOBBY, // Jump to game if config exists
                     network: {
                         ...prev.network,
                         isConnected: true,
@@ -182,9 +185,17 @@ export const useMultiplayer = (
                         activePlayers: initialPlayers
                     }
                 }));
+
+                if (existingConfig) {
+                    addLog("检测到游戏正在进行中，正在同步世界状态...", { type: 'system' });
+                    // Initialize with config. The useEffect in useGameState will fetch WorldCells next.
+                    initializeGame(existingConfig, []); 
+                } else {
+                    addLog(`成功加入 ${roomName}。`, { severity: 'success' });
+                }
+
                 localStorage.setItem('EXCEL_FARM_LAST_ROOM', roomId);
                 localStorage.setItem('EXCEL_FARM_LAST_ROOM_NAME', roomName);
-                addLog(`成功加入 ${roomName}。`, { severity: 'success' });
                 return { success: true };
             } else {
                 const msg = res.error || "房间不存在或密码错误";
