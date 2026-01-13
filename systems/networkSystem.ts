@@ -9,6 +9,7 @@ export const initialNetworkState: NetworkState = {
     isConnected: false,
     roomId: null,
     roomName: null,
+    hostId: null,
     isHost: false,
     activePlayers: [],
     lastSyncTime: null,
@@ -64,10 +65,15 @@ export const fetchPublicRooms = async (): Promise<RoomListing[]> => {
     }));
 };
 
-export const checkRoomExists = async (roomId: string): Promise<{exists: boolean, name?: string}> => {
-    const { data, error } = await supabase.from('rooms').select('room_name').eq('room_code', roomId).single();
+export const checkRoomExists = async (roomId: string): Promise<{exists: boolean, name?: string, hostId?: string}> => {
+    const { data, error } = await supabase.from('rooms').select('room_name, host_id').eq('room_code', roomId).single();
     if (error || !data) return { exists: false };
-    return { exists: true, name: data.room_name };
+    return { exists: true, name: data.room_name, hostId: data.host_id };
+};
+
+export const claimHost = async (roomId: string, newHostId: string) => {
+    const { error } = await supabase.from('rooms').update({ host_id: newHostId }).eq('room_code', roomId);
+    return { success: !error, error };
 };
 
 const verifyRoomPassword = async (roomId: string, inputPassword?: string): Promise<boolean> => {
@@ -137,9 +143,9 @@ export const joinRoom = async (
     onPresenceUpdate: (players: OnlinePlayer[]) => void,
     onGameEvent?: (event: any) => void,
     password?: string
-): Promise<{ success: boolean, error?: string, roomName?: string }> => {
+): Promise<{ success: boolean, error?: string, roomName?: string, hostId?: string }> => {
     
-    const { exists, name } = await checkRoomExists(roomId);
+    const { exists, name, hostId } = await checkRoomExists(roomId);
     if (!exists) return { success: false, error: "房间不存在" };
 
     const isAuth = await verifyRoomPassword(roomId, password);
@@ -200,7 +206,7 @@ export const joinRoom = async (
             }
         });
 
-    return { success: true, roomName: name };
+    return { success: true, roomName: name, hostId };
 };
 
 export const leaveRoom = async (roomId: string, playerId: string) => {
@@ -275,7 +281,8 @@ export const subscribeToGame = (
     onConfigUpdate: (config: MapConfig) => void,
     onCellUpdate: (cellData: any) => void,
     onTurnStateUpdate?: (turnState: TurnState) => void,
-    onEnvironmentUpdate?: (env: EnvironmentState) => void
+    onEnvironmentUpdate?: (env: EnvironmentState) => void,
+    onHostUpdate?: (newHostId: string) => void // New Callback
 ) => {
     if (gameSubscription) supabase.removeChannel(gameSubscription);
 
@@ -289,6 +296,9 @@ export const subscribeToGame = (
             }
             if (payload.new.environment_state && onEnvironmentUpdate) {
                 onEnvironmentUpdate(payload.new.environment_state);
+            }
+            if (payload.new.host_id && onHostUpdate) {
+                onHostUpdate(payload.new.host_id);
             }
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'world_cells', filter: `room_code=eq.${roomId}` }, (payload) => {

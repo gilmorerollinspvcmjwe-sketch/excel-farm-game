@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { IconSheet } from '../Icons';
 import { WeatherType, ResourceState, SeasonType, OnlinePlayer } from '../../types';
-import { Minus, Square, X, Calendar, Sun, Cloud, CloudRain, CloudSnow, Flame, Users, Wifi } from 'lucide-react';
+import { Minus, Square, X, Calendar, Sun, Cloud, CloudRain, CloudSnow, Flame, Users, Wifi, Crown } from 'lucide-react';
 import { getWeatherName, getSeasonName, SEASON_DURATION } from '../../systems/environmentSystem';
 
 interface TopBarProps {
@@ -16,9 +16,10 @@ interface TopBarProps {
   onlineCount?: number; 
   players?: OnlinePlayer[]; // New prop
   strikes?: Record<string, number>; // Added strikes prop
+  hostId?: string | null; // NEW: Explicit Host ID
 }
 
-export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title, weather, season, day, onlineCount, players = [], strikes }) => {
+export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title, weather, season, day, onlineCount, players = [], strikes, hostId }) => {
   const [showRoster, setShowRoster] = useState(false);
 
   const getWeatherIcon = (w?: WeatherType) => {
@@ -82,9 +83,10 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title, weather, sea
                                                 <div className="w-full h-full flex items-center justify-center bg-blue-100 text-blue-600 font-bold text-[9px]">{p.nickname[0]}</div>
                                             )}
                                        </div>
-                                       <span className="truncate">{p.nickname}</span>
-                                       <div className="ml-auto flex gap-1">
+                                       <span className="truncate flex-1 text-left">{p.nickname}</span>
+                                       <div className="flex gap-1 items-center">
                                            {p.isAfk && <span className="text-[8px] bg-yellow-100 text-yellow-700 px-1 rounded">AFK</span>}
+                                           {p.uid === hostId && <Crown size={12} className="text-yellow-500 fill-yellow-500" />}
                                            {strikes && strikes[p.uid] > 0 && (
                                                <span className="text-[8px] bg-red-100 text-red-700 px-1 rounded font-bold" title="连续未投票次数">
                                                    {strikes[p.uid]}X

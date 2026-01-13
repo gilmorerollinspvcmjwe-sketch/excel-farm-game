@@ -178,6 +178,7 @@ export default function App() {
         onlineCount={state.network.isConnected ? state.network.activePlayers.length : undefined}
         players={state.network.activePlayers} 
         strikes={state.network.turnState?.strikes}
+        hostId={state.network.hostId} // Passed down
       />
       
       <Ribbon

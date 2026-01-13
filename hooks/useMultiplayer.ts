@@ -24,6 +24,44 @@ export const useMultiplayer = (
         }
     }, []);
 
+    // --- HOST MIGRATION LOGIC ---
+    useEffect(() => {
+        if (!state.network.isConnected || !state.network.roomId) return;
+
+        const checkHostStatus = async () => {
+            const currentHostId = state.network.hostId;
+            const activePlayers = state.network.activePlayers;
+            const myId = state.playerId;
+
+            if (!activePlayers || activePlayers.length === 0) return;
+
+            // Check if current host is online
+            const isHostOnline = activePlayers.some(p => p.uid === currentHostId);
+
+            if (!isHostOnline && currentHostId) {
+                // Host Migration Needed
+                // Deterministic Algorithm: Sort active players by UID string
+                const sortedPlayers = [...activePlayers].sort((a, b) => a.uid.localeCompare(b.uid));
+                const candidate = sortedPlayers[0];
+
+                if (candidate && candidate.uid === myId) {
+                    addLog("检测到房主离线。正在接管主机权限...", { severity: 'warning', isSticky: true });
+                    const res = await NetworkSystem.claimHost(state.network.roomId!, myId);
+                    if (res.success) {
+                        addLog("主机迁移成功！你现在是房主。", { severity: 'success' });
+                    } else {
+                        addLog("主机接管失败，请重试。", { severity: 'critical' });
+                    }
+                }
+            }
+        };
+
+        // Run check whenever player list updates
+        checkHostStatus();
+
+    }, [state.network.activePlayers, state.network.hostId, state.network.isConnected, state.network.roomId, state.playerId]);
+
+
     // --- 1. ROOM MANAGEMENT ---
 
     const fetchRooms = async () => {
@@ -65,6 +103,7 @@ export const useMultiplayer = (
                             isConnected: true,
                             roomId: res.roomId || null,
                             roomName: roomName,
+                            hostId: state.playerId, // I am host initially
                             isHost: true,
                             activePlayers: [{ uid: state.playerId, nickname, avatarRef: playerAvatar, isOnline: true, lastActive: new Date().toISOString() }]
                         }
@@ -114,6 +153,8 @@ export const useMultiplayer = (
             if (res.success) {
                 const initialPlayers = await NetworkSystem.fetchInitialPlayers(roomId);
                 const roomName = res.roomName || roomId;
+                const dbHostId = res.hostId;
+
                 setState(prev => ({
                     ...prev,
                     gamePhase: GamePhase.LOBBY, // Guest waits in Lobby
@@ -122,7 +163,8 @@ export const useMultiplayer = (
                         isConnected: true,
                         roomId,
                         roomName,
-                        isHost: false,
+                        hostId: dbHostId || null,
+                        isHost: dbHostId === state.playerId,
                         activePlayers: initialPlayers
                     }
                 }));
@@ -144,6 +186,12 @@ export const useMultiplayer = (
     const handleLeaveRoom = () => {
         localStorage.removeItem('EXCEL_FARM_LAST_ROOM');
         localStorage.removeItem('EXCEL_FARM_LAST_ROOM_NAME');
+        
+        // Force sync before leaving if Host
+        if (state.network.isHost && state.network.roomId) {
+             NetworkSystem.uploadEnvironment(state.network.roomId, state.environment).catch(console.error);
+        }
+
         if (state.network.roomId) {
             NetworkSystem.leaveRoom(state.network.roomId, state.playerId);
         }

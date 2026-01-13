@@ -62,7 +62,7 @@ export function useGameState() {
         }
     }, [state.network.isConnected, state.network.roomId]);
 
-    // --- AFK DETECTION ---
+    // --- AFK & EXIT PERSISTENCE ---
     useEffect(() => {
         if (state.gamePhase !== GamePhase.PLAYING && state.gamePhase !== GamePhase.LOBBY) return;
 
@@ -76,18 +76,29 @@ export function useGameState() {
             }, 5 * 60 * 1000); 
         };
 
+        const handleBeforeUnload = () => {
+            if (state.network.isHost && state.network.roomId) {
+                // Attempt a last-second save. Note: async calls in beforeunload are unreliable.
+                // Using navigator.sendBeacon would be better but requires an API endpoint, not Supabase client directly easily.
+                // We rely on the regular syncing here, but we trigger a final update promise without awaiting.
+                NetworkSystem.uploadEnvironment(state.network.roomId, state.environment);
+            }
+        };
+
         window.addEventListener('mousemove', resetAFK);
         window.addEventListener('keydown', resetAFK);
         window.addEventListener('click', resetAFK);
+        window.addEventListener('beforeunload', handleBeforeUnload);
         resetAFK(); 
 
         return () => {
             window.removeEventListener('mousemove', resetAFK);
             window.removeEventListener('keydown', resetAFK);
             window.removeEventListener('click', resetAFK);
+            window.removeEventListener('beforeunload', handleBeforeUnload);
             if (afkTimer.current) clearTimeout(afkTimer.current);
         };
-    }, [state.gamePhase, state.network.isConnected, addLog]);
+    }, [state.gamePhase, state.network.isConnected, state.network.isHost, state.environment, addLog]);
 
     // --- NETWORK: SYNC ---
     useEffect(() => {
@@ -124,13 +135,29 @@ export function useGameState() {
             const onEnvironmentUpdate = (env: EnvironmentState) => {
                 setState(prev => ({ ...prev, environment: env }));
             };
+            const onHostUpdate = (newHostId: string) => {
+                setState(prev => ({ 
+                    ...prev, 
+                    network: { 
+                        ...prev.network, 
+                        hostId: newHostId, 
+                        isHost: newHostId === prev.playerId 
+                    } 
+                }));
+                // Visual feedback handled in useMultiplayer logic via claimHost logging, 
+                // but we can log here too if it changed remotely
+                if (newHostId === state.playerId && !state.network.isHost) {
+                    addLog("你已接管房间主机权限。", { severity: 'success' });
+                }
+            };
 
             NetworkSystem.subscribeToGame(
                 state.network.roomId, 
                 onConfigUpdate, 
                 onCellUpdate, 
                 onTurnStateUpdate,
-                onEnvironmentUpdate
+                onEnvironmentUpdate,
+                onHostUpdate
             );
         }
     }, [state.network.isConnected, state.network.roomId, state.gamePhase, initializeGame, setState]);

@@ -122,7 +122,8 @@ export interface NetworkState {
   isConnected: boolean;
   roomId: string | null;
   roomName?: string | null; // New: Current room name
-  isHost: boolean;
+  hostId: string | null; // Source of Truth for who is running simulation
+  isHost: boolean; // Derived helper (hostId === myId)
   activePlayers: OnlinePlayer[];
   lastSyncTime: string | null;
   turnState?: TurnState; 
