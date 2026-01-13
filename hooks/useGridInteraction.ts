@@ -30,6 +30,7 @@ export function useGridInteraction(
         const isActionTool = selectedTool !== ToolType.CURSOR;
         const clickedInSelection = selectedCells.some(c => c.x === x && c.y === y);
 
+        // 1. Selection Logic (Always Allowed)
         if (!isActionTool || isMultiSelect || (!clickedInSelection && !isActionTool)) {
             let newSelection = isMultiSelect ? [...selectedCells] : [{ x, y }];
             if (isMultiSelect) {
@@ -46,18 +47,17 @@ export function useGridInteraction(
             if (!isActionTool) return;
         }
 
+        // 2. Interaction Logic (Tools)
         const cell = grid[y][x];
-        const isOwner = cell.ownerId === playerId;
-        const isCollaborator = cell.collaborators?.includes(playerId);
         
-        if (!isOwner && !isCollaborator) {
-            addLog("权限拒绝：你不是该单元格的所有者或协作者。", 'system');
-            return;
-        }
-
-        const isCoreAction = selectedTool === ToolType.DESTROY || selectedTool === ToolType.BUILD;
-        if (isCollaborator && !isOwner && isCoreAction) {
-            addLog("协作限制：协作者只能进行生产操作，无法改建。", 'system');
+        // STRICT OWNERSHIP CHECK FOR "SHARED WORLD" MODE
+        // Users can only modify their own cells.
+        if (cell.ownerId !== playerId) {
+            if (cell.ownerId) {
+                addLog("权限限制：这是其他玩家的领地，仅限查看。", 'system');
+            } else {
+                addLog("请先购买这块土地。", 'system');
+            }
             return;
         }
 
@@ -73,8 +73,9 @@ export function useGridInteraction(
 
             for (const pos of targetCells) {
                 const targetCell = currentGrid[pos.y][pos.x];
-                const canAct = targetCell.ownerId === playerId || targetCell.collaborators?.includes(playerId);
-                if (!canAct) continue;
+                
+                // Double check ownership for batch operations
+                if (targetCell.ownerId !== playerId) continue;
 
                 // Determine target ID based on tool
                 let targetId: string | null = null;

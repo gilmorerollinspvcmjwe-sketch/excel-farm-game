@@ -267,6 +267,24 @@ export function useEconomy(
         }
     };
 
+    const handleClaimEarnings = async () => {
+        if (!state.network.isConnected || !state.network.roomId) return;
+        
+        const total = await NetworkSystem.claimSellerFunds(state.network.roomId, state.playerId);
+        if (total > 0) {
+            setState(prev => ({
+                ...prev,
+                resources: {
+                    ...prev.resources,
+                    gold: prev.resources.gold + total
+                }
+            }));
+            addLog(`资金到账：$${total}`, { severity: 'success' });
+        } else {
+            addLog("没有可领取的资金。", { severity: 'warning' });
+        }
+    };
+
     return {
         handleBuyItem,
         handleSellItem,
@@ -276,6 +294,7 @@ export function useEconomy(
         handleToggleFoodPolicy,
         handlePlaceOrder,
         handleFillOrder,
-        handleCancelOrder
+        handleCancelOrder,
+        handleClaimEarnings
     };
 }

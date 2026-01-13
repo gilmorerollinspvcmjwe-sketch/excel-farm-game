@@ -190,16 +190,6 @@ export function useGameState() {
                 onWorkerUpdate,
                 onWorkerDelete
             );
-
-            // Handle Ephemeral Broadcasts via JoinRoom callback hook
-            // NOTE: joinRoom is called once in useMultiplayer, but we need to hook into the callback again here or in the listener.
-            // NetworkSystem handles the subscription internals. We need to ensure we passed `onGameEvent` correctly.
-            // Since `subscribeToGame` handles DB, let's ensure Realtime (Broadcast) is handled by the joinRoom setup in `useMultiplayer`.
-            // However, we need to update state from there. 
-            // `useMultiplayer` exposes `handleJoinRoom` but the `onGameEvent` is defined *inside* that function.
-            // We'll update useMultiplayer to propagate `EFFECT` events to us via setState.
-            // FOR NOW: Let's assume onGameEvent in `useMultiplayer` handles EFFECT.
-            // Actually, looking at `useMultiplayer`, `onGameEvent` handles CURSOR. We need to add EFFECT there.
         }
     }, [state.network.isConnected, state.network.roomId, state.gamePhase, initializeGame, setState]);
 
@@ -474,7 +464,7 @@ export function useGameState() {
     // --- ECONOMY HOOK ---
     const { 
         handleBuyItem, handleSellItem, handleBuyLand, handleBatchBuyLand, handleUnlockTech, 
-        handleToggleFoodPolicy, handlePlaceOrder, handleFillOrder, handleCancelOrder
+        handleToggleFoodPolicy, handlePlaceOrder, handleFillOrder, handleCancelOrder, handleClaimEarnings
     } = useEconomy(
         state, onActionSuccess, 
         (msg, typeOrOptions) => {
@@ -520,17 +510,8 @@ export function useGameState() {
         }, 
         setAIProvider, handleCreateRoom, handleJoinRoom, handleLeaveRoom, 
         handleHoverCell, fetchRooms, publicRooms, lastSession,
-        handleUpdateCollaborators: (id: any, c: any) => {
-            setState(prev => {
-                const newGrid = prev.grid.map(r => r.map(cell => cell.id === id ? { ...cell, collaborators: c } : cell));
-                const flatGrid = newGrid.flat();
-                const cell = flatGrid.find(cl => cl.id === id);
-                if (cell) syncNetworkCell(cell);
-                return { ...prev, grid: newGrid };
-            });
-        },
         // Market Functions are now connected
-        handlePlaceOrder, handleFillOrder, handleCancelOrder,
+        handlePlaceOrder, handleFillOrder, handleCancelOrder, handleClaimEarnings,
         setState // Exposed for direct state manipulation
     };
 }

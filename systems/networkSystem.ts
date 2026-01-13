@@ -4,6 +4,7 @@ import { NetworkState, OnlinePlayer, MapConfig, CellData, EnvironmentState, Turn
 
 let roomChannel: any = null;
 let gameSubscription: any = null;
+let marketSubscription: any = null; // New subscription for Market
 
 export const initialNetworkState: NetworkState = {
     isConnected: false,
@@ -88,23 +89,58 @@ export const fetchMarketOrders = async (roomId: string): Promise<MarketOrder[]> 
         .order('created_at', { ascending: false });
 
     if (error) return [];
-    return data.map(d => ({
-        id: d.id,
-        room_code: d.room_code,
-        seller_id: d.seller_id,
-        seller_name: d.seller_name,
-        item_type: d.item_type,
-        amount: d.amount,
-        price_per_unit: d.price_per_unit,
-        status: d.status,
-        created_at: d.created_at
-    }));
+    return data;
+};
+
+export const fetchUserOrders = async (roomId: string, userId: string): Promise<MarketOrder[]> => {
+    const { data, error } = await supabase
+        .from('market_orders')
+        .select('*')
+        .eq('room_code', roomId)
+        .eq('seller_id', userId)
+        .order('created_at', { ascending: false });
+
+    if (error) return [];
+    return data;
+};
+
+// Returns total claimed amount
+export const claimSellerFunds = async (roomId: string, userId: string): Promise<number> => {
+    // 1. Find claimable orders
+    const { data, error } = await supabase
+        .from('market_orders')
+        .select('*')
+        .eq('room_code', roomId)
+        .eq('seller_id', userId)
+        .eq('status', 'COMPLETED')
+        .eq('funds_claimed', false); // Assume this column exists now
+
+    if (error || !data || data.length === 0) return 0;
+
+    let total = 0;
+    const idsToUpdate: string[] = [];
+
+    data.forEach((o: MarketOrder) => {
+        total += o.amount * o.price_per_unit;
+        idsToUpdate.push(o.id);
+    });
+
+    // 2. Mark as claimed
+    if (idsToUpdate.length > 0) {
+        await supabase
+            .from('market_orders')
+            .update({ funds_claimed: true })
+            .in('id', idsToUpdate);
+    }
+
+    return total;
 };
 
 export const createMarketOrder = async (order: Omit<MarketOrder, 'id' | 'status' | 'created_at'>) => {
     return await supabase.from('market_orders').insert({
         ...order,
-        status: 'OPEN'
+        status: 'OPEN',
+        funds_claimed: false
     });
 };
 
@@ -126,6 +162,23 @@ export const cancelMarketOrder = async (orderId: string, sellerId: string) => {
         .eq('id', orderId)
         .eq('seller_id', sellerId);
 };
+
+export const subscribeToMarket = (roomId: string, onUpdate: () => void) => {
+    if (marketSubscription) supabase.removeChannel(marketSubscription);
+
+    marketSubscription = supabase.channel(`market:${roomId}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'market_orders', filter: `room_code=eq.${roomId}` }, () => {
+            onUpdate();
+        })
+        .subscribe();
+};
+
+export const unsubscribeMarket = () => {
+    if (marketSubscription) {
+        supabase.removeChannel(marketSubscription);
+        marketSubscription = null;
+    }
+}
 
 // --- WORKER SYNC (New) ---
 
@@ -168,7 +221,7 @@ export const joinRoom = async (
     roomId: string, 
     player: { uid: string, nickname: string, avatarRef: number },
     onPresenceUpdate: (players: OnlinePlayer[]) => void,
-    onGameEvent?: (event: { opCode: string, data: any }) => void, // Changed signature
+    onGameEvent?: (event: { opCode: string, data: any }) => void, 
     password?: string
 ): Promise<{ success: boolean, error?: string, roomName?: string, hostId?: string }> => {
     
@@ -251,6 +304,7 @@ export const leaveRoom = async (roomId: string, playerId: string) => {
         await gameSubscription.unsubscribe();
         gameSubscription = null;
     }
+    unsubscribeMarket();
     
     await supabase.from('players').update({ is_online: false }).eq('uid', playerId);
 };

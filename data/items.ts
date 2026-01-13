@@ -8,8 +8,8 @@ export const ITEMS: Record<string, ItemDef> = {
       name: "原木",
       category: ItemCategory.MATERIAL,
       description: "森林的基础产出，建筑材料。",
-      buyPrice: 5,
-      sellPrice: 2,
+      buyPrice: 15, // Increased from 5
+      sellPrice: 3,  // Slightly increased from 2
       iconName: 'Trees'
   },
   [ItemType.STONE]: {
@@ -17,8 +17,8 @@ export const ITEMS: Record<string, ItemDef> = {
       name: "石块",
       category: ItemCategory.MATERIAL,
       description: "开采自山脉，坚固的基础。",
-      buyPrice: 5,
-      sellPrice: 2,
+      buyPrice: 15, // Increased from 5
+      sellPrice: 3,
       iconName: 'Box'
   },
   [ItemType.BERRY]: {
@@ -26,8 +26,8 @@ export const ITEMS: Record<string, ItemDef> = {
       name: "野生浆果",
       category: ItemCategory.FOOD,
       description: "味道酸甜，适合当零食 (营养: 2)。",
-      buyPrice: 3,
-      sellPrice: 1,
+      buyPrice: 10, // Increased
+      sellPrice: 1, // Decreased
       nutrition: 2,
       iconName: 'Cherry'
   },
@@ -36,7 +36,7 @@ export const ITEMS: Record<string, ItemDef> = {
       name: "淡水",
       category: ItemCategory.MATERIAL,
       description: "生命之源。",
-      buyPrice: 2,
+      buyPrice: 5,
       sellPrice: 0,
       iconName: 'Droplets'
   },
@@ -45,8 +45,8 @@ export const ITEMS: Record<string, ItemDef> = {
       name: "煤炭",
       category: ItemCategory.MATERIAL,
       description: "重要的燃料资源。",
-      buyPrice: 8,
-      sellPrice: 4,
+      buyPrice: 30, // Big jump
+      sellPrice: 8,
       iconName: 'Diamond'
   },
   [ItemType.IRON_ORE]: {
@@ -54,8 +54,8 @@ export const ITEMS: Record<string, ItemDef> = {
       name: "铁矿石",
       category: ItemCategory.MATERIAL,
       description: "工业的基础。",
-      buyPrice: 10,
-      sellPrice: 5,
+      buyPrice: 50,
+      sellPrice: 12,
       iconName: 'Hexagon'
   },
   [ItemType.HERB]: {
@@ -63,8 +63,8 @@ export const ITEMS: Record<string, ItemDef> = {
       name: "草药",
       category: ItemCategory.MEDICINE, 
       description: "具有药用价值，恢复 15 点健康。",
-      buyPrice: 25,
-      sellPrice: 8,
+      buyPrice: 60,
+      sellPrice: 15,
       nutrition: 15, 
       iconName: 'Flower2'
   },
@@ -73,8 +73,8 @@ export const ITEMS: Record<string, ItemDef> = {
       name: "纤维",
       category: ItemCategory.MATERIAL,
       description: "基础纺织原料。",
-      buyPrice: 4,
-      sellPrice: 2,
+      buyPrice: 20,
+      sellPrice: 4,
       iconName: 'Scroll'
   },
   [ItemType.MANURE]: {
@@ -82,7 +82,7 @@ export const ITEMS: Record<string, ItemDef> = {
       name: "粪便",
       category: ItemCategory.MATERIAL,
       description: "天然的有机物，气味难闻但可以堆肥。",
-      buyPrice: 2,
+      buyPrice: 5,
       sellPrice: 0 
   },
 
@@ -92,8 +92,8 @@ export const ITEMS: Record<string, ItemDef> = {
       name: "强韧纤维",
       category: ItemCategory.MATERIAL,
       description: "经过风沙淬炼的纤维，极其坚固。",
-      buyPrice: 999,
-      sellPrice: 20,
+      buyPrice: 200, // Hard to get via NPC
+      sellPrice: 40,
       iconName: 'Scroll',
       rarity: 'UNCOMMON',
       tier: 2
@@ -103,8 +103,8 @@ export const ITEMS: Record<string, ItemDef> = {
       name: "金丝纤维",
       category: ItemCategory.MATERIAL,
       description: "闪耀着金色光芒的顶级材料，极其罕见。",
-      buyPrice: 9999,
-      sellPrice: 150,
+      buyPrice: 9999, // NPC doesn't sell really
+      sellPrice: 300,
       iconName: 'Scroll',
       rarity: 'RARE',
       tier: 3
@@ -114,8 +114,8 @@ export const ITEMS: Record<string, ItemDef> = {
       name: "熔岩椒",
       category: ItemCategory.CROP,
       description: "像吞下了一口岩浆，充满能量。",
-      buyPrice: 999,
-      sellPrice: 350,
+      buyPrice: 1500,
+      sellPrice: 400,
       nutrition: 8,
       iconName: 'Flame',
       rarity: 'RARE',
@@ -127,7 +127,7 @@ export const ITEMS: Record<string, ItemDef> = {
       category: ItemCategory.CROP,
       description: "传说中能让人重获新生的神话辣椒。",
       buyPrice: 9999,
-      sellPrice: 1200,
+      sellPrice: 2000,
       nutrition: 30,
       iconName: 'Flame',
       rarity: 'LEGENDARY',
@@ -140,8 +140,8 @@ export const ITEMS: Record<string, ItemDef> = {
       name: "冰晶莲",
       category: ItemCategory.MEDICINE,
       description: "通体透明，仿佛由纯冰雕刻而成。恢复 50 健康。",
-      buyPrice: 999,
-      sellPrice: 600,
+      buyPrice: 2000,
+      sellPrice: 800,
       nutrition: 50,
       iconName: 'Flower',
       rarity: 'RARE',
@@ -153,7 +153,7 @@ export const ITEMS: Record<string, ItemDef> = {
       category: ItemCategory.MEDICINE,
       description: "花瓣永远不会凋谢。恢复 100 健康。",
       buyPrice: 9999,
-      sellPrice: 2500,
+      sellPrice: 4000,
       nutrition: 100,
       iconName: 'Flower',
       rarity: 'LEGENDARY',
@@ -164,8 +164,8 @@ export const ITEMS: Record<string, ItemDef> = {
       name: "绝对零度果",
       category: ItemCategory.FOOD,
       description: "吃下去连思维都会冻结片刻。",
-      buyPrice: 999,
-      sellPrice: 250,
+      buyPrice: 1200,
+      sellPrice: 300,
       nutrition: 15,
       iconName: 'Snowflake',
       rarity: 'RARE',
@@ -177,7 +177,7 @@ export const ITEMS: Record<string, ItemDef> = {
       category: ItemCategory.FOOD,
       description: "封印了时间的果实，口感无与伦比。",
       buyPrice: 9999,
-      sellPrice: 1000,
+      sellPrice: 1500,
       nutrition: 50,
       iconName: 'Snowflake',
       rarity: 'LEGENDARY',
@@ -190,8 +190,8 @@ export const ITEMS: Record<string, ItemDef> = {
     name: "饲料",
     category: ItemCategory.CONSUMABLE,
     description: "喂养动物的必需品。",
-    buyPrice: 5,
-    sellPrice: 2,
+    buyPrice: 12,
+    sellPrice: 3,
     iconName: 'Cookie'
   },
   [ItemType.FERTILIZER]: {
@@ -199,8 +199,8 @@ export const ITEMS: Record<string, ItemDef> = {
     name: "化肥",
     category: ItemCategory.CONSUMABLE,
     description: "加速作物生长，持续3天。",
-    buyPrice: 25,
-    sellPrice: 5,
+    buyPrice: 50, // Expensive to buy, better to craft
+    sellPrice: 10,
     iconName: 'FlaskConical'
   },
 
@@ -210,8 +210,8 @@ export const ITEMS: Record<string, ItemDef> = {
       name: "优选草药",
       category: ItemCategory.MEDICINE,
       description: "精心培育的草药，恢复 30 点健康。",
-      buyPrice: 999,
-      sellPrice: 50,
+      buyPrice: 150,
+      sellPrice: 40,
       nutrition: 30,
       iconName: 'Flower2',
       rarity: 'UNCOMMON',
@@ -222,22 +222,22 @@ export const ITEMS: Record<string, ItemDef> = {
       name: "生命药水",
       category: ItemCategory.MEDICINE,
       description: "炼金术的产物，瞬间恢复 80 点健康。",
-      buyPrice: 999,
-      sellPrice: 200,
+      buyPrice: 500,
+      sellPrice: 150,
       nutrition: 80,
       iconName: 'FlaskRound',
       rarity: 'RARE',
       tier: 3
   },
 
-  // --- Seeds ---
+  // --- Seeds (High Buy Price to encourage seed makers if they existed, or careful planting) ---
   [ItemType.WHEAT_SEED]: {
     type: ItemType.WHEAT_SEED,
     name: "小麦种子",
     category: ItemCategory.SEED,
     description: "春天播种。",
-    buyPrice: 10,
-    sellPrice: 5,
+    buyPrice: 15,
+    sellPrice: 2,
     iconName: 'Sprout'
   },
   [ItemType.CORN_SEED]: {
@@ -245,8 +245,8 @@ export const ITEMS: Record<string, ItemDef> = {
     name: "玉米种子",
     category: ItemCategory.SEED,
     description: "产量稳定。",
-    buyPrice: 20,
-    sellPrice: 10,
+    buyPrice: 30,
+    sellPrice: 5,
     iconName: 'Sprout'
   },
   [ItemType.CARROT_SEED]: {
@@ -254,8 +254,8 @@ export const ITEMS: Record<string, ItemDef> = {
     name: "胡萝卜种子",
     category: ItemCategory.SEED,
     description: "生长快速。",
-    buyPrice: 15,
-    sellPrice: 8,
+    buyPrice: 25,
+    sellPrice: 4,
     iconName: 'Sprout'
   },
   [ItemType.YUCCA_SEED]: {
@@ -263,8 +263,8 @@ export const ITEMS: Record<string, ItemDef> = {
     name: "丝兰种子",
     category: ItemCategory.SEED,
     description: "适合荒漠地形，耐旱。",
-    buyPrice: 30,
-    sellPrice: 12,
+    buyPrice: 40,
+    sellPrice: 8,
     iconName: 'Sprout'
   },
   [ItemType.PEPPER_SEED]: {
@@ -272,8 +272,8 @@ export const ITEMS: Record<string, ItemDef> = {
     name: "火焰椒种子",
     category: ItemCategory.SEED,
     description: "荒漠特产，辛辣。",
-    buyPrice: 40,
-    sellPrice: 15,
+    buyPrice: 60,
+    sellPrice: 10,
     iconName: 'Flame'
   },
   [ItemType.LOTUS_SEED]: {
@@ -281,8 +281,8 @@ export const ITEMS: Record<string, ItemDef> = {
     name: "雪莲种子",
     category: ItemCategory.SEED,
     description: "只能在雪地生长，珍贵药材。",
-    buyPrice: 100,
-    sellPrice: 40,
+    buyPrice: 150,
+    sellPrice: 30,
     iconName: 'Snowflake'
   },
   [ItemType.FROZEN_SEED]: {
@@ -290,7 +290,7 @@ export const ITEMS: Record<string, ItemDef> = {
     name: "冰冻果种子",
     category: ItemCategory.SEED,
     description: "耐寒植物，果实冰爽。",
-    buyPrice: 50,
+    buyPrice: 100,
     sellPrice: 20,
     iconName: 'Snowflake'
   },
@@ -300,8 +300,8 @@ export const ITEMS: Record<string, ItemDef> = {
     type: ItemType.WHEAT,
     name: "小麦",
     category: ItemCategory.CROP,
-    buyPrice: 999,
-    sellPrice: 30,
+    buyPrice: 40, // Import price
+    sellPrice: 8, // Wholesale
     nutrition: 4, 
     description: "基础主食 (营养: 4)。",
     maxStages: 4, 
@@ -316,8 +316,8 @@ export const ITEMS: Record<string, ItemDef> = {
     type: ItemType.CORN,
     name: "玉米",
     category: ItemCategory.CROP,
-    buyPrice: 999,
-    sellPrice: 50,
+    buyPrice: 60,
+    sellPrice: 12,
     nutrition: 8, 
     description: "高热量作物，抗饿神器 (营养: 8)。",
     maxStages: 5,
@@ -333,8 +333,8 @@ export const ITEMS: Record<string, ItemDef> = {
     type: ItemType.CARROT,
     name: "胡萝卜",
     category: ItemCategory.CROP,
-    buyPrice: 999,
-    sellPrice: 60,
+    buyPrice: 50,
+    sellPrice: 10,
     nutrition: 5, 
     description: "营养均衡 (营养: 5)。",
     maxStages: 3, 
@@ -349,8 +349,8 @@ export const ITEMS: Record<string, ItemDef> = {
     type: ItemType.YUCCA,
     name: "丝兰",
     category: ItemCategory.MATERIAL,
-    buyPrice: 999,
-    sellPrice: 40,
+    buyPrice: 80,
+    sellPrice: 15,
     description: "坚韧的纤维来源。",
     maxStages: 3,
     daysToGrow: 4,
@@ -365,8 +365,8 @@ export const ITEMS: Record<string, ItemDef> = {
     type: ItemType.FIRE_PEPPER,
     name: "火焰椒",
     category: ItemCategory.CROP,
-    buyPrice: 999,
-    sellPrice: 120,
+    buyPrice: 150,
+    sellPrice: 35,
     nutrition: 2,
     description: "极辣的调味品，也可以御寒。",
     maxStages: 4,
@@ -382,8 +382,8 @@ export const ITEMS: Record<string, ItemDef> = {
     type: ItemType.SNOW_LOTUS,
     name: "雪莲",
     category: ItemCategory.MEDICINE,
-    buyPrice: 999,
-    sellPrice: 200,
+    buyPrice: 300,
+    sellPrice: 80,
     nutrition: 20,
     description: "珍贵的药材，治疗效果极佳。",
     maxStages: 5,
@@ -398,8 +398,8 @@ export const ITEMS: Record<string, ItemDef> = {
     type: ItemType.FROZEN_FRUIT,
     name: "冰冻果",
     category: ItemCategory.FOOD,
-    buyPrice: 999,
-    sellPrice: 80,
+    buyPrice: 120,
+    sellPrice: 30,
     nutrition: 6,
     description: "自带冰镇效果的水果。",
     maxStages: 3,
@@ -417,8 +417,8 @@ export const ITEMS: Record<string, ItemDef> = {
     type: ItemType.CHICKEN,
     name: "母鸡",
     category: ItemCategory.ANIMAL,
-    buyPrice: 200, 
-    sellPrice: 100,
+    buyPrice: 300, 
+    sellPrice: 80,
     maxStages: 3, 
     daysToGrow: 5,
     isAnimal: true,
@@ -432,8 +432,8 @@ export const ITEMS: Record<string, ItemDef> = {
     type: ItemType.DUCK,
     name: "鸭子",
     category: ItemCategory.ANIMAL,
-    buyPrice: 350, 
-    sellPrice: 175,
+    buyPrice: 450, 
+    sellPrice: 120,
     maxStages: 3, 
     daysToGrow: 6,
     isAnimal: true,
@@ -447,8 +447,8 @@ export const ITEMS: Record<string, ItemDef> = {
     type: ItemType.SHEEP,
     name: "绵羊",
     category: ItemCategory.ANIMAL,
-    buyPrice: 600,
-    sellPrice: 300,
+    buyPrice: 800,
+    sellPrice: 250,
     maxStages: 4, 
     daysToGrow: 8,
     isAnimal: true,
@@ -462,8 +462,8 @@ export const ITEMS: Record<string, ItemDef> = {
     type: ItemType.PIG,
     name: "家猪",
     category: ItemCategory.ANIMAL,
-    buyPrice: 1500,
-    sellPrice: 750,
+    buyPrice: 1800,
+    sellPrice: 600,
     maxStages: 4, 
     daysToGrow: 12,
     isAnimal: true,
@@ -477,8 +477,8 @@ export const ITEMS: Record<string, ItemDef> = {
     type: ItemType.COW,
     name: "奶牛",
     category: ItemCategory.ANIMAL,
-    buyPrice: 1000,
-    sellPrice: 500,
+    buyPrice: 1500,
+    sellPrice: 400,
     maxStages: 4, 
     daysToGrow: 10,
     isAnimal: true,
@@ -494,8 +494,8 @@ export const ITEMS: Record<string, ItemDef> = {
     type: ItemType.EGG,
     name: "鸡蛋",
     category: ItemCategory.PRODUCT,
-    buyPrice: 999,
-    sellPrice: 40,
+    buyPrice: 20,
+    sellPrice: 5,
     nutrition: 5,
     description: "优质蛋白 (营养: 5)。",
     iconName: 'Egg'
@@ -504,24 +504,24 @@ export const ITEMS: Record<string, ItemDef> = {
     type: ItemType.DUCK_FEATHER,
     name: "鸭羽",
     category: ItemCategory.PRODUCT,
-    buyPrice: 999,
-    sellPrice: 65,
+    buyPrice: 40,
+    sellPrice: 10,
     iconName: 'Feather'
   },
   [ItemType.WOOL]: {
     type: ItemType.WOOL,
     name: "羊毛",
     category: ItemCategory.PRODUCT,
-    buyPrice: 999,
-    sellPrice: 120,
+    buyPrice: 80,
+    sellPrice: 20,
     iconName: 'Cloud'
   },
   [ItemType.MILK]: {
     type: ItemType.MILK,
     name: "牛奶",
     category: ItemCategory.PRODUCT,
-    buyPrice: 999,
-    sellPrice: 200,
+    buyPrice: 50,
+    sellPrice: 15,
     nutrition: 10, 
     description: "液体黄金 (营养: 10)。",
     iconName: 'Milk'
@@ -530,8 +530,8 @@ export const ITEMS: Record<string, ItemDef> = {
     type: ItemType.TRUFFLE,
     name: "松露",
     category: ItemCategory.PRODUCT,
-    buyPrice: 999,
-    sellPrice: 450,
+    buyPrice: 200,
+    sellPrice: 80,
     nutrition: 15, 
     description: "极其昂贵的食材 (营养: 15)。",
     iconName: 'Cookie'
@@ -543,7 +543,7 @@ export const ITEMS: Record<string, ItemDef> = {
     name: "面团饵",
     category: ItemCategory.BAIT,
     description: "普通的面团，草鱼的最爱。",
-    buyPrice: 10,
+    buyPrice: 15,
     sellPrice: 2,
     iconName: 'Cookie'
   },
@@ -552,7 +552,7 @@ export const ITEMS: Record<string, ItemDef> = {
     name: "红虫饵",
     category: ItemCategory.BAIT,
     description: "鲜活的虫饵，容易钓到鲈鱼。",
-    buyPrice: 25,
+    buyPrice: 30,
     sellPrice: 5,
     iconName: 'Bug'
   },
@@ -561,8 +561,8 @@ export const ITEMS: Record<string, ItemDef> = {
     name: "腥味饵",
     category: ItemCategory.BAIT,
     description: "气味刺鼻，但螃蟹无法抗拒。",
-    buyPrice: 40,
-    sellPrice: 8,
+    buyPrice: 50,
+    sellPrice: 10,
     iconName: 'Biohazard'
   },
 
@@ -572,8 +572,8 @@ export const ITEMS: Record<string, ItemDef> = {
     name: "草鱼",
     category: ItemCategory.FOOD,
     description: "肉质鲜嫩的淡水鱼 (营养: 6)。",
-    buyPrice: 999,
-    sellPrice: 40,
+    buyPrice: 60,
+    sellPrice: 12,
     nutrition: 6,
     iconName: 'Fish'
   },
@@ -582,8 +582,8 @@ export const ITEMS: Record<string, ItemDef> = {
     name: "鲈鱼",
     category: ItemCategory.FOOD,
     description: "凶猛的掠食性鱼类 (营养: 8)。",
-    buyPrice: 999,
-    sellPrice: 80,
+    buyPrice: 100,
+    sellPrice: 25,
     nutrition: 8,
     iconName: 'Fish'
   },
@@ -592,8 +592,8 @@ export const ITEMS: Record<string, ItemDef> = {
     name: "螃蟹",
     category: ItemCategory.FOOD,
     description: "横行霸道的美味 (营养: 5)。",
-    buyPrice: 999,
-    sellPrice: 120,
+    buyPrice: 150,
+    sellPrice: 40,
     nutrition: 5,
     iconName: 'Bug'
   }

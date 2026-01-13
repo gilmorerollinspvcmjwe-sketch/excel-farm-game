@@ -33,15 +33,14 @@ interface SidebarProps {
   onSetPreferredSeed: (cellId: string, seed: ItemType | undefined) => void;
   playerId: string;
   environment?: EnvironmentState; 
-  onlinePlayers?: OnlinePlayer[]; // NEW
-  onUpdateCollaborators?: (cellId: string, collaborators: string[]) => void; // NEW
+  onlinePlayers?: OnlinePlayer[];
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ 
     selectedCell, selectedCells, grid, resources, workers, candidates = [], playerId, environment,
     onAssignWorker, onHireWorker, onBuyItem, onSellItem, onExplore, onDemolish,
     onMergeBuildings, onBuyLand, onBatchBuyLand, onSetPreferredSeed,
-    onlinePlayers = [], onUpdateCollaborators
+    onlinePlayers = []
 }) => {
   const [isCollapsed, setIsCollapsed] = useState(false);
 
@@ -164,9 +163,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onAssignWorker={onAssignWorker} 
               onDemolish={onDemolish} 
               onSetPreferredSeed={onSetPreferredSeed} 
-              playerId={playerId} // PASS
-              onlinePlayers={onlinePlayers} // PASS
-              onUpdateCollaborators={onUpdateCollaborators} // PASS
+              playerId={playerId} 
           />
       );
   };

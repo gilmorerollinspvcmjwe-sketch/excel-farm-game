@@ -63,7 +63,6 @@ export default function App() {
     handleJoinRoom,
     handleLeaveRoom, 
     handleHoverCell,
-    handleUpdateCollaborators,
     handlePlaceOrder,
     handleFillOrder,
     handleCancelOrder,
@@ -254,7 +253,6 @@ export default function App() {
                   playerId={state.playerId}
                   environment={state.environment}
                   onlinePlayers={state.network.activePlayers} 
-                  onUpdateCollaborators={handleUpdateCollaborators} 
                 />
                 
                 {state.gamePhase === GamePhase.PLAYING && (

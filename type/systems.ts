@@ -13,6 +13,7 @@ export interface MarketOrder {
     price_per_unit: number;
     status: 'OPEN' | 'COMPLETED' | 'CANCELLED';
     created_at: string;
+    funds_claimed?: boolean; // New field for claiming funds
 }
 
 export interface RoomListing {
