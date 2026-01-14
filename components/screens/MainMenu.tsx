@@ -1,7 +1,7 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { IconSheet } from '../Icons';
-import { Play, Users, Cpu, Settings, Cloud, LogOut, Mail, Loader2, CheckCircle, ArrowRight, KeyRound, RefreshCw, Save, Trash2, Calendar, Coins, Clock } from 'lucide-react';
+import { Play, Users, Cpu, Settings, Cloud, LogOut, Mail, Loader2, CheckCircle, ArrowRight, KeyRound, RefreshCw, Save, Trash2, Calendar, Coins, Clock, Upload } from 'lucide-react';
 import { AIProvider } from '../../types';
 import { signInWithEmail, verifyEmailOtp, signOut } from '../../services/authService';
 import { loadSaveFromCloud, deleteSaveFromCloud } from '../../services/saveService';
@@ -29,6 +29,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onNewGame, onLoadGame, versi
   const [hasSave, setHasSave] = useState(false);
   const [saveMeta, setSaveMeta] = useState<{ day: number, gold: number, time: string } | null>(null);
   const [isLoadingSave, setIsLoadingSave] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
       if (userEmail && userId) {
@@ -119,6 +120,26 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onNewGame, onLoadGame, versi
           localStorage.removeItem('EXCEL_FARM_GAME_SAVE');
           window.location.reload();
       }
+  };
+
+  const handleFileImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+          try {
+              const json = JSON.parse(event.target?.result as string);
+              if (json.grid && json.resources) {
+                  onLoadGame(json);
+              } else {
+                  alert("无效的存档文件格式。");
+              }
+          } catch (error) {
+              alert("读取存档失败。");
+          }
+      };
+      reader.readAsText(file);
   };
 
   const resetModal = () => {
@@ -355,7 +376,25 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onNewGame, onLoadGame, versi
                         </div>
                     ) : (
                         <div className="text-xs text-gray-400 italic py-4 text-center">
-                            {userEmail ? "云端暂无记录" : "登录后可启用云存档"}
+                            {userEmail ? "云端暂无记录" : (
+                                <div className="flex flex-col items-center gap-2">
+                                    <span>登录后启用云存档</span>
+                                    <span className="text-[10px] opacity-50">- 或 -</span>
+                                    <button 
+                                        onClick={() => fileInputRef.current?.click()}
+                                        className="text-blue-500 hover:underline flex items-center gap-1"
+                                    >
+                                        <Upload size={10}/> 导入本地存档
+                                    </button>
+                                    <input 
+                                        type="file" 
+                                        ref={fileInputRef} 
+                                        className="hidden" 
+                                        accept=".json" 
+                                        onChange={handleFileImport}
+                                    />
+                                </div>
+                            )}
                         </div>
                     )}
                   </div>

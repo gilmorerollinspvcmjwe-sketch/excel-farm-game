@@ -82,6 +82,9 @@ export function useGameState() {
 
     // --- AFK & EXIT PERSISTENCE ---
     useEffect(() => {
+        // Disable AFK Logic for Single Player
+        if (!state.network.isConnected) return;
+
         if (state.gamePhase !== GamePhase.PLAYING && state.gamePhase !== GamePhase.LOBBY) return;
 
         const resetAFK = () => {
@@ -334,12 +337,20 @@ export function useGameState() {
 
     // --- MANUAL SAVE ---
     const handleManualSave = async () => {
-        if (!state.userEmail || state.network.isConnected) return;
-        const res = await SaveService.saveGameToCloud(state.playerId, state);
-        if (res.success) {
-            addLog("已手动保存至云端。", { type: 'system', severity: 'success' });
+        if (state.network.isConnected) return; // No manual save in MP
+        
+        if (state.userEmail) {
+            // Logged In: Cloud Save
+            const res = await SaveService.saveGameToCloud(state.playerId, state);
+            if (res.success) {
+                addLog("已手动保存至云端。", { type: 'system', severity: 'success' });
+            } else {
+                addLog(`保存失败: ${res.error}`, { severity: 'critical' });
+            }
         } else {
-            addLog(`保存失败: ${res.error}`, { severity: 'critical' });
+            // Guest: Local Export
+            SaveService.exportSaveToFile(state);
+            addLog("已导出存档文件 (.json)。", { type: 'system', severity: 'success' });
         }
     };
 

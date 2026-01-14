@@ -62,11 +62,11 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title, weather, sea
          <div className="flex items-center gap-2">
             <IconSheet />
             <span className="font-semibold text-xs tracking-wide">Excel Farm</span>
-            {!isConnected && userEmail && (
+            {!isConnected && (
                 <button 
                     onClick={handleSaveClick}
                     className="ml-2 hover:bg-white/20 p-1 rounded transition-colors"
-                    title="手动保存到云端"
+                    title={userEmail ? "手动保存到云端" : "导出存档文件 (Download Save)"}
                 >
                     <Save size={14} className={isSaving ? "animate-spin" : ""}/>
                 </button>
