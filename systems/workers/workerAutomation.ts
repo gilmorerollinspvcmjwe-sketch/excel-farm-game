@@ -1,13 +1,14 @@
 
-import { CellData, ResourceState, CellType, ItemType, EffectEvent, ToolType, SoilState } from '../../types';
+import { CellData, ResourceState, CellType, ItemType, EffectEvent, ToolType, SoilState, SeasonalStats } from '../../types';
 import { ITEMS } from '../../data/items';
 import { handleToolAction } from '../actions/toolHandler';
 
-export const runWorkerAutomation = (grid: CellData[][], resources: ResourceState): { newGrid: CellData[][], newResources: ResourceState, logs: string[], effects: EffectEvent[] } => {
+export const runWorkerAutomation = (grid: CellData[][], resources: ResourceState): { newGrid: CellData[][], newResources: ResourceState, logs: string[], effects: EffectEvent[], statsUpdate: Partial<SeasonalStats> } => {
     let newGrid = grid.map(row => row.map(c => ({...c})));
     let newResources = { ...resources, inventory: {...resources.inventory} };
     const logs: string[] = [];
     const effects: EffectEvent[] = [];
+    const accumulatedStats: Partial<SeasonalStats> = {};
 
     const tryAction = (cell: CellData, tool: ToolType, seed: ItemType | null) => {
         const res = handleToolAction(cell, tool, seed, newResources, { ignoreStamina: true });
@@ -15,6 +16,14 @@ export const runWorkerAutomation = (grid: CellData[][], resources: ResourceState
             newGrid[cell.y][cell.x] = res.newCell;
             newResources = res.newResources;
             if (res.effects) effects.push(...res.effects);
+            
+            if (res.statsUpdate) {
+                Object.entries(res.statsUpdate).forEach(([key, val]) => {
+                    const k = key as keyof SeasonalStats;
+                    // @ts-ignore
+                    accumulatedStats[k] = (accumulatedStats[k] || 0) + (val as number);
+                });
+            }
             return true;
         }
         return false;
@@ -137,10 +146,18 @@ export const runWorkerAutomation = (grid: CellData[][], resources: ResourceState
                      newResources = res.newResources;
                      if (res.effects) effects.push(...res.effects);
                      logs.push(`[自动化] 员工在 ${cell.id} 采集了资源。`);
+                     
+                     if (res.statsUpdate) {
+                        Object.entries(res.statsUpdate).forEach(([key, val]) => {
+                            const k = key as keyof SeasonalStats;
+                            // @ts-ignore
+                            accumulatedStats[k] = (accumulatedStats[k] || 0) + (val as number);
+                        });
+                    }
                 }
             }
         }
     }
 
-    return { newGrid, newResources, logs, effects };
+    return { newGrid, newResources, logs, effects, statsUpdate: accumulatedStats };
 };

@@ -1,5 +1,5 @@
 
-import { CellData, ResourceState, EnvironmentState, WeatherType, SeasonType, CellType, SoilState, BuildingCategory, WorkerData, DisasterType, ZonePolicy, BiomeType, ItemType, EffectEvent } from '../../types';
+import { CellData, ResourceState, EnvironmentState, WeatherType, SeasonType, CellType, SoilState, BuildingCategory, WorkerData, DisasterType, ZonePolicy, BiomeType, ItemType, EffectEvent, SeasonalStats } from '../../types';
 import { BUILDINGS } from '../../data/gameData';
 import { ITEMS } from '../../data/items';
 import * as WorkerSystem from '../workerSystem';
@@ -17,7 +17,7 @@ export const processDayCycle = (
     workers: WorkerData[],
     playerId: string, // NEW: Current Player ID
     isHost: boolean   // NEW: Is Host
-): { newGrid: CellData[][], newResources: ResourceState, income: number, structuredLogs: StructuredLog[], updatedWorkers: WorkerData[], effects: EffectEvent[] } => {
+): { newGrid: CellData[][], newResources: ResourceState, income: number, structuredLogs: StructuredLog[], updatedWorkers: WorkerData[], effects: EffectEvent[], statsUpdate: Partial<SeasonalStats> } => {
     let income = 0; 
     let cycleStructuredLogs: StructuredLog[] = [];
     let cycleEffects: EffectEvent[] = [];
@@ -25,12 +25,19 @@ export const processDayCycle = (
     let newRes = { ...currentResources, stamina: currentResources.maxStamina };
     let newWorkers = [...workers];
     
+    // Stats tracking for this cycle
+    const cycleStats: Partial<SeasonalStats> = {
+        buildingsConstructed: 0,
+        tier1Crops: 0,
+        tier2Crops: 0,
+        tier3Crops: 0,
+        animalProducts: 0
+    };
+
     const currentWeather = environment ? environment.currentWeather : WeatherType.SUNNY;
     const currentSeason = environment ? environment.currentSeason : SeasonType.SPRING;
 
     // --- 0. Weather Effects Pre-calculation ---
-    // Only process water logic for owned cells or if Host (for unowned)
-    // Actually, local visual update for water is fine for everyone, but let's stick to simulation rules.
     let tempGrid = grid.map(row => row.map(cell => {
         let c = { ...cell };
         if (currentWeather === WeatherType.RAIN && c.type === CellType.FARM && c.soilState === SoilState.TILLED) {
@@ -40,7 +47,6 @@ export const processDayCycle = (
     }));
 
     // --- 1. Worker Automation Phase ---
-    // Workers are local to the player (in current architecture), so always run.
     const automationResult = WorkerSystem.runWorkerAutomation(tempGrid, newRes);
     let newGrid = automationResult.newGrid;
     newRes = automationResult.newResources;
@@ -49,23 +55,26 @@ export const processDayCycle = (
         cycleEffects.push(...automationResult.effects);
     }
     
+    // Merge Automation Stats
+    if (automationResult.statsUpdate) {
+        Object.entries(automationResult.statsUpdate).forEach(([key, val]) => {
+            const k = key as keyof SeasonalStats;
+            // @ts-ignore
+            cycleStats[k] = (cycleStats[k] || 0) + (val as number);
+        });
+    }
+
     // --- 2. Natural Growth & Construction Phase ---
-    // Update Fishing first (modifies grid)
     const fishingResult = FishingSystem.updateFishingCells(newGrid, currentWeather, currentSeason);
     newGrid = fishingResult.newGrid;
     fishingResult.logs.forEach(msg => cycleStructuredLogs.push({ message: msg, severity: 'normal' }));
 
     newGrid = newGrid.map(row => row.map(cell => {
-        // OWNERSHIP CHECK:
-        // If I own it -> Simulate it.
-        // If nobody owns it AND I am Host -> Simulate it (Wild growth, etc - though limited in current logic).
-        // If nobody owns it AND I am Guest -> Skip (Host handles wild stuff).
-        // If someone else owns it -> Skip.
         const isMine = cell.ownerId === playerId;
         const isUnowned = cell.ownerId === null;
         
         if (!isMine && !(isHost && isUnowned)) {
-            return cell; // Skip simulation for this cell
+            return cell; 
         }
 
         let newCell = { ...cell };
@@ -75,19 +84,18 @@ export const processDayCycle = (
         if (newCell.type === CellType.CONSTRUCTION && newCell.constructionData && newCell.workerId) {
             newCell.constructionData.currentProgress += 1;
             
-            // Check for completion
             if (newCell.constructionData.currentProgress >= newCell.constructionData.totalDuration) {
                 const targetType = newCell.constructionData.targetBuildingType;
                 const targetDef = BUILDINGS[targetType];
                 
-                // Update Cell Type
                 newCell.type = targetType;
                 newCell.constructionData = undefined;
                 
+                cycleStats.buildingsConstructed = (cycleStats.buildingsConstructed || 0) + 1;
+
                 if (targetDef.workerCapacity > 0) {
                     cycleStructuredLogs.push({ message: `${targetDef.name} 建造完成！工人自动转为运营。`, severity: 'success', cellId: newCell.id });
                 } else {
-                    // Free worker
                     const wIndex = newWorkers.findIndex(w => w.id === newCell.workerId);
                     if (wIndex !== -1) {
                         newWorkers[wIndex] = { ...newWorkers[wIndex], assignedCellId: null };
@@ -96,7 +104,6 @@ export const processDayCycle = (
                     cycleStructuredLogs.push({ message: `${targetDef.name} 建造完成！工人已释放。`, severity: 'success', cellId: newCell.id });
                 }
 
-                // Apply Bonuses
                 if (targetDef.storageBonus) newRes.storageCapacity += targetDef.storageBonus;
                 if (targetDef.type === CellType.HOUSE) newRes.maxPopulation += 2;
                 if (targetDef.type === CellType.CAMP) newRes.maxPopulation += 1;
@@ -154,7 +161,6 @@ export const processDayCycle = (
     }));
 
     // --- 3. Worker Consumption Phase ---
-    // Workers are local, so we process them normally.
     const currentDay = environment ? environment.seasonDay + (environment.currentSeason === SeasonType.SUMMER ? 10 : environment.currentSeason === SeasonType.AUTUMN ? 20 : environment.currentSeason === SeasonType.WINTER ? 30 : 0) : 0; 
     
     const consumptionRes = WorkerSystem.processWorkerConsumption(newRes, newWorkers, currentDay, environment, newGrid);
@@ -167,5 +173,13 @@ export const processDayCycle = (
     newGrid = disasterRes.newGrid;
     disasterRes.logs.forEach(msg => cycleStructuredLogs.push({ message: msg, severity: 'critical' }));
 
-    return { newGrid, newResources: newRes, income, structuredLogs: cycleStructuredLogs, updatedWorkers: newWorkers, effects: cycleEffects };
+    return { 
+        newGrid, 
+        newResources: newRes, 
+        income, 
+        structuredLogs: cycleStructuredLogs, 
+        updatedWorkers: newWorkers, 
+        effects: cycleEffects,
+        statsUpdate: cycleStats // Return stats
+    };
 };

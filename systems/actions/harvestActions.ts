@@ -1,5 +1,5 @@
 
-import { CellData, CellType, ItemType, ResourceState, TerrainType, BiomeType } from '../../types';
+import { CellData, CellType, ItemType, ResourceState, TerrainType, BiomeType, SeasonalStats } from '../../types';
 import { ITEMS } from '../../data/items';
 import { ToolResult, addToInventory, deductStamina, createEffect, getRandomInt } from './utils';
 import * as FishingSystem from '../fishingSystem';
@@ -12,6 +12,7 @@ export const getPotentialDrops = (cell: CellData): { item: ItemType; chance: str
 export const handleGather = (cell: CellData, resources: ResourceState, staminaCost: number): ToolResult => {
     const newCell = { ...cell };
     const effects = [];
+    const statsUpdate: Partial<SeasonalStats> = {};
     
     // SPECIAL: Gather Manure from Barn
     if (cell.type === CellType.BARN && (cell.manureCount || 0) > 0) {
@@ -84,6 +85,7 @@ export const handleHarvest = (cell: CellData, resources: ResourceState, staminaC
     const newCell = { ...cell };
     const effects = [];
     const mergeSize = (newCell.mergeData?.width || 1) * (newCell.mergeData?.height || 1);
+    const statsUpdate: Partial<SeasonalStats> = {};
 
     // 1. FISHING HUT HARVEST
     if (cell.type === CellType.FISHING_HUT) {
@@ -93,7 +95,8 @@ export const handleHarvest = (cell: CellData, resources: ResourceState, staminaC
             if (addRes.success) {
                 const newResources = deductStamina(addRes.newResources, staminaCost);
                 effects.push(createEffect(cell.id, `+${fishRes.items[0].count} ${ITEMS[fishRes.items[0].item].name}`));
-                return { success: true, newCell: fishRes.newCell, newResources, actionLog: fishRes.message, effects };
+                statsUpdate.animalProducts = (statsUpdate.animalProducts || 0) + fishRes.items[0].count;
+                return { success: true, newCell: fishRes.newCell, newResources, actionLog: fishRes.message, effects, statsUpdate };
             } else {
                 return { success: false, newCell, newResources: resources, actionLog: "仓库已满！" };
             }
@@ -122,9 +125,7 @@ export const handleHarvest = (cell: CellData, resources: ResourceState, staminaC
             let isPremium = false;
             let isElite = false;
 
-            // Thresholds:
-            // Elite: > 260 (Very hard, needs Fertilizer + Good Terrain + Good Luck)
-            // Premium: > 180 (Easier than before)
+            // Thresholds
             if (ITEMS[eliteId] && totalScore > 260) {
                 finalItemId = eliteId;
                 isElite = true;
@@ -145,9 +146,13 @@ export const handleHarvest = (cell: CellData, resources: ResourceState, staminaC
             if (isElite) {
                 msg = `👑 获得传说级作物: ${itemName} x${totalCount}!`;
                 effects.push(createEffect(cell.id, `👑 传说!`, 'RESOURCE'));
+                statsUpdate.tier3Crops = totalCount;
             } else if (isPremium) {
                 msg = `✨ 获得优选作物: ${itemName} x${totalCount}!`;
                 effects.push(createEffect(cell.id, `🌟 优选!`, 'RESOURCE'));
+                statsUpdate.tier2Crops = totalCount;
+            } else {
+                statsUpdate.tier1Crops = totalCount;
             }
 
             effects.push(createEffect(cell.id, `+${totalCount} ${itemName}`));
@@ -164,7 +169,7 @@ export const handleHarvest = (cell: CellData, resources: ResourceState, staminaC
                 newCell.currentStage = 0;
                 newCell.readyToHarvest = false;
             }
-            return { success: true, newCell, newResources, actionLog: msg, effects };
+            return { success: true, newCell, newResources, actionLog: msg, effects, statsUpdate };
         }
 
         if (itemDef.isAnimal && cell.productReady) {
@@ -193,7 +198,9 @@ export const handleHarvest = (cell: CellData, resources: ResourceState, staminaC
                 }
                 effects.push(createEffect(cell.id, `+${count} ${prodName}`));
                 
-                return { success: true, newCell, newResources, actionLog: `收集: ${prodName} x${count}`, effects };
+                statsUpdate.animalProducts = count;
+                
+                return { success: true, newCell, newResources, actionLog: `收集: ${prodName} x${count}`, effects, statsUpdate };
             }
         }
 

@@ -30,6 +30,21 @@ const defaultMapConfig: MapConfig = {
     seed: 'init_seed_' + Date.now()
 };
 
+const initialStats = {
+    season: 1,
+    buildingsConstructed: 0,
+    buildingsDemolished: 0,
+    landExpanded: 0,
+    workersHired: 0,
+    workersFired: 0,
+    tier1Crops: 0,
+    tier2Crops: 0,
+    tier3Crops: 0,
+    animalProducts: 0,
+    tradeRevenue: 0,
+    tradeExpense: 0
+};
+
 // PERSISTENCE LOGIC (Fallback for Guest)
 const getGuestPlayerId = () => {
     try {
@@ -102,7 +117,9 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
     aiProvider: AIProvider.DEEPSEEK,
     showReport: false,
     seasonalStartGold: 600,
-    reportData: undefined
+    reportData: undefined,
+    currentSeasonStats: { ...initialStats },
+    statsHistory: []
 });
 
 export function useGameInit() {

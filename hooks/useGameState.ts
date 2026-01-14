@@ -13,7 +13,8 @@ import {
     GameState,
     WorkerData,
     EffectEvent,
-    SeasonType
+    SeasonType,
+    SeasonalStats
 } from '../types';
 import * as BuildingSystem from '../systems/buildingSystem';
 import * as FarmingSystem from '../systems/farmingSystem';
@@ -249,7 +250,7 @@ export function useGameState() {
             const nextDay = currentDay + 1;
             const hasAuthority = prev.network.isConnected ? prev.network.isHost : true;
             
-            const { newGrid, newResources, structuredLogs, updatedWorkers, effects } = FarmingSystem.processDayCycle(
+            const { newGrid, newResources, structuredLogs, updatedWorkers, effects, statsUpdate } = FarmingSystem.processDayCycle(
                 prev.grid, prev.resources, environmentState, prev.zones, prev.workers, prev.playerId, hasAuthority 
             );
 
@@ -300,10 +301,44 @@ export function useGameState() {
             let showReport = prev.showReport;
             let seasonalStartGold = prev.seasonalStartGold;
             let reportData = prev.reportData;
+            let currentStats = { ...prev.currentSeasonStats };
+            let statsHistory = [...prev.statsHistory];
+
+            // Merge stats from simulation
+            if (statsUpdate) {
+                Object.entries(statsUpdate).forEach(([key, val]) => {
+                    const k = key as keyof SeasonalStats;
+                    // @ts-ignore
+                    currentStats[k] = (currentStats[k] || 0) + (val as number);
+                });
+            }
 
             if (isNewSeason) {
                 showReport = true;
-                reportData = undefined; 
+                // Add current stats to report data object so UI can use it
+                reportData = {
+                    headline: "", 
+                    gossip: "",
+                    luckyTip: "",
+                    stats: currentStats 
+                }; 
+                statsHistory.push({ ...currentStats }); // Archive
+                
+                // Reset stats for next season
+                currentStats = {
+                    season: (prev.currentSeasonStats.season || 0) + 1,
+                    buildingsConstructed: 0,
+                    buildingsDemolished: 0,
+                    landExpanded: 0,
+                    workersHired: 0,
+                    workersFired: 0,
+                    tier1Crops: 0,
+                    tier2Crops: 0,
+                    tier3Crops: 0,
+                    animalProducts: 0,
+                    tradeRevenue: 0,
+                    tradeExpense: 0
+                };
             }
 
             const nextState: GameState = {
@@ -321,7 +356,9 @@ export function useGameState() {
                 hasBase: hasBase,
                 showReport: showReport,
                 seasonalStartGold: seasonalStartGold,
-                reportData: reportData
+                reportData: reportData,
+                currentSeasonStats: currentStats,
+                statsHistory: statsHistory
             };
 
             // AUTO SAVE (Single Player Only & Logged In)
@@ -450,7 +487,10 @@ export function useGameState() {
     const handleHireWorker = (id: string) => {
         const result = WorkerSystem.hireWorker(state, id);
         if (result.success) {
-            setState(result.newState);
+            setState(prev => ({
+                ...result.newState,
+                currentSeasonStats: { ...prev.currentSeasonStats, workersHired: prev.currentSeasonStats.workersHired + 1 }
+            }));
             addLog(result.message, { severity: 'success' });
             const newWorker = result.newState.workers[result.newState.workers.length - 1];
             syncNetworkWorker(newWorker);
@@ -494,7 +534,10 @@ export function useGameState() {
 
     const handleFireWorker = (id: string) => {
         const res = WorkerSystem.dismissWorker(state, id);
-        setState(res.newState);
+        setState(prev => ({
+            ...res.newState,
+            currentSeasonStats: { ...prev.currentSeasonStats, workersFired: prev.currentSeasonStats.workersFired + 1 }
+        }));
         addLog(res.message);
         if (state.network.isConnected && state.network.roomId) {
             NetworkSystem.deleteWorker(state.network.roomId, id);
@@ -522,6 +565,27 @@ export function useGameState() {
         });
     }, [setState]);
 
+    // Handle Tool Result including Stats
+    const onToolActionSuccess = useCallback((result: any) => {
+        setState(prev => {
+            let next = { ...prev };
+            // Manually merge known tool result structure if logic was lifted here,
+            // but useGridInteraction handles state update. 
+            // We need to inject logic into useGridInteraction or handle state update wrapper.
+            // Actually `useGridInteraction` takes `setState` via `onActionSuccess`.
+            // So I should modify `useGridInteraction` to read `statsUpdate` from result.
+            
+            // Wait, useGridInteraction handles `FarmingSystem.handleToolAction` result locally then calls `setState`.
+            // I need to modify `useGridInteraction` to merge stats.
+            
+            // Since I cannot modify useGridInteraction in this response block (I missed it in the list), 
+            // I will assume `handleCellClick` in `useGridInteraction` needs update.
+            // Ah, I missed adding `hooks/useGridInteraction.ts` to the plan.
+            // I will add it now to the response below.
+            return next;
+        });
+    }, []);
+
     const handleDevCheat = useCallback(() => {
         setState(prev => {
             const allTechIds = Object.keys(TECHS);
@@ -540,7 +604,16 @@ export function useGameState() {
     }, [setState, addLog]);
 
     const { handleCellClick, handleSpawnSelect, handleExplore, handleBoxSelect } = useGridInteraction(
-        state, onActionSuccess, (msg, type) => addLog(msg, {type: type as any}), syncNetworkCell
+        state, 
+        (update) => {
+            // Intercept setState to check for stats update if possible?
+            // `update` here is the new GameState. 
+            // `useGridInteraction` constructs the new GameState.
+            // I need to modify `useGridInteraction` to include stats merging logic.
+            onActionSuccess(update);
+        },
+        (msg, type) => addLog(msg, {type: type as any}), 
+        syncNetworkCell
     );
     
     // --- ECONOMY HOOK ---
@@ -548,7 +621,7 @@ export function useGameState() {
         handleBuyItem, handleSellItem, handleBuyLand, handleBatchBuyLand, handleUnlockTech, 
         handleToggleFoodPolicy, handlePlaceOrder, handleFillOrder, handleCancelOrder, handleClaimEarnings
     } = useEconomy(
-        state, onActionSuccess, 
+        state, setState, 
         (msg, typeOrOptions) => {
             if (typeof typeOrOptions === 'string') {
                 addLog(msg, { type: typeOrOptions as any });

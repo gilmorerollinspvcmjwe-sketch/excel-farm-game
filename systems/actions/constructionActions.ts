@@ -1,5 +1,5 @@
 
-import { CellData, CellType, ResourceState, DisasterType, HazardType } from '../../types';
+import { CellData, CellType, ResourceState, DisasterType, HazardType, SeasonalStats } from '../../types';
 import { BUILDINGS } from '../../data/gameData';
 import { ToolResult, deductStamina } from './utils';
 import * as FishingSystem from '../fishingSystem';
@@ -37,6 +37,8 @@ export const handleStartConstruction = (cell: CellData, targetType: CellType, re
         }
     };
 
+    const statsUpdate: Partial<SeasonalStats> = {};
+
     // Special Logic: If building CAMP (initial spawn), CLAIM the land if unowned
     if (targetType === CellType.CAMP && !cell.ownerId && playerId) {
         newCell.ownerId = playerId;
@@ -50,7 +52,8 @@ export const handleStartConstruction = (cell: CellData, targetType: CellType, re
             newResources.maxPopulation += 1;
             newResources.storageCapacity += 50;
         }
-        return { success: true, newCell, newResources, actionLog: `${def.name} 建造完成！` };
+        statsUpdate.buildingsConstructed = 1;
+        return { success: true, newCell, newResources, actionLog: `${def.name} 建造完成！`, statsUpdate };
     }
 
     return { success: true, newCell, newResources: deductStamina(newResources, 0), actionLog: `已下达建造指令: ${def.name}` };
@@ -78,7 +81,7 @@ export const handleBuildProgress = (cell: CellData, resources: ResourceState, st
                 newCell.fishingData = FishingSystem.initializeFishingHut();
             }
 
-            return { success: true, newCell, newResources, actionLog: `${targetDef.name} 建造完成！(手动)` };
+            return { success: true, newCell, newResources, actionLog: `${targetDef.name} 建造完成！(手动)`, statsUpdate: { buildingsConstructed: 1 } };
         }
         return { success: true, newCell, newResources, actionLog: "推进了施工进度。" };
     } else {
@@ -125,7 +128,7 @@ export const handleDestroy = (cell: CellData, resources: ResourceState, staminaC
         newCell.type = CellType.EMPTY;
         newCell.constructionData = undefined;
         newCell.workerId = null;
-        return { success: true, newCell, newResources: deductStamina(resources, staminaCost), actionLog: "已拆除建筑。" };
+        return { success: true, newCell, newResources: deductStamina(resources, staminaCost), actionLog: "已拆除建筑。", statsUpdate: { buildingsDemolished: 1 } };
     }
     
     return { success: false, newCell, newResources: resources };

@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { GameState, ItemType, LogEntry, CellType, VisibilityState, CellData, MarketOrder } from '../types';
+import { GameState, ItemType, LogEntry, CellType, VisibilityState, CellData, MarketOrder, SeasonalStats } from '../types';
 import { ITEMS } from '../data/items';
 import * as TechSystem from '../systems/techSystem';
 import * as NetworkSystem from '../systems/networkSystem';
@@ -23,6 +23,10 @@ export function useEconomy(
 
             return {
                 ...prev,
+                currentSeasonStats: {
+                    ...prev.currentSeasonStats,
+                    tradeExpense: prev.currentSeasonStats.tradeExpense + cost
+                },
                 resources: {
                     ...prev.resources,
                     gold: prev.resources.gold - cost,
@@ -47,6 +51,10 @@ export function useEconomy(
 
             return {
                 ...prev,
+                currentSeasonStats: {
+                    ...prev.currentSeasonStats,
+                    tradeRevenue: prev.currentSeasonStats.tradeRevenue + value
+                },
                 resources: {
                     ...prev.resources,
                     gold: prev.resources.gold + value,
@@ -124,6 +132,11 @@ export function useEconomy(
                 return {
                     ...prev,
                     grid: newGrid,
+                    currentSeasonStats: {
+                        ...prev.currentSeasonStats,
+                        landExpanded: prev.currentSeasonStats.landExpanded + boughtCount,
+                        tradeExpense: prev.currentSeasonStats.tradeExpense + (boughtCount * LAND_COST)
+                    },
                     resources: { ...prev.resources, gold: currentGold }
                 };
             } else {
@@ -230,6 +243,10 @@ export function useEconomy(
                 
                 return {
                     ...prev,
+                    currentSeasonStats: {
+                        ...prev.currentSeasonStats,
+                        tradeExpense: prev.currentSeasonStats.tradeExpense + totalCost
+                    },
                     resources: {
                         ...prev.resources,
                         gold: prev.resources.gold - totalCost,
@@ -274,6 +291,10 @@ export function useEconomy(
         if (total > 0) {
             setState(prev => ({
                 ...prev,
+                currentSeasonStats: {
+                    ...prev.currentSeasonStats,
+                    tradeRevenue: prev.currentSeasonStats.tradeRevenue + total
+                },
                 resources: {
                     ...prev.resources,
                     gold: prev.resources.gold + total

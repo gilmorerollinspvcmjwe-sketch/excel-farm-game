@@ -1,5 +1,5 @@
 
-import { ResourceState, ItemType, EffectEvent, ToolType, CellData } from '../../types';
+import { ResourceState, ItemType, EffectEvent, ToolType, CellData, SeasonalStats } from '../../types';
 
 export interface ToolResult {
     newCell: CellData;
@@ -7,6 +7,7 @@ export interface ToolResult {
     actionLog?: string;
     success: boolean;
     effects?: EffectEvent[];
+    statsUpdate?: Partial<SeasonalStats>; // NEW: Track stats
 }
 
 export const STAMINA_COSTS: Record<ToolType, number> = {

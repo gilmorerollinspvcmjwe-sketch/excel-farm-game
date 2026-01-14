@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { GameState, GamePhase, ToolType, VisibilityState, CellType, DiscoveryType, LogEntry, CellData, ResourceState, HazardType } from '../types';
+import { GameState, GamePhase, ToolType, VisibilityState, CellType, DiscoveryType, LogEntry, CellData, ResourceState, HazardType, SeasonalStats } from '../types';
 import * as FarmingSystem from '../systems/farmingSystem';
 
 export function useGridInteraction(
@@ -70,6 +70,7 @@ export function useGridInteraction(
             let currentGrid = [...grid]; 
             let currentRes = { ...resources };
             let accumulatedEffects = [...state.activeEffects];
+            let accumulatedStats: Partial<SeasonalStats> = {};
             let successCount = 0;
             let lastLog = "";
             let claimedCellsCount = 0;
@@ -97,6 +98,15 @@ export function useGridInteraction(
                     if (onSyncCell) onSyncCell(result.newCell);
                     currentRes = result.newResources;
                     if (result.effects) accumulatedEffects.push(...result.effects);
+                    
+                    // Merge Stats
+                    if (result.statsUpdate) {
+                        Object.entries(result.statsUpdate).forEach(([key, val]) => {
+                            // @ts-ignore
+                            accumulatedStats[key] = (accumulatedStats[key] || 0) + (val as number);
+                        });
+                    }
+
                     lastLog = result.actionLog || "";
                     successCount++;
                     
@@ -136,12 +146,22 @@ export function useGridInteraction(
             }
 
             if (successCount > 0) {
-                setState((prev: GameState) => ({ 
-                    ...prev, 
-                    grid: currentGrid, 
-                    resources: currentRes, 
-                    activeEffects: accumulatedEffects
-                }));
+                setState((prev: GameState) => {
+                    // Merge accumulatedStats into currentSeasonStats
+                    const newStats = { ...prev.currentSeasonStats };
+                    Object.entries(accumulatedStats).forEach(([key, val]) => {
+                        // @ts-ignore
+                        newStats[key] = (newStats[key] || 0) + (val as number);
+                    });
+
+                    return { 
+                        ...prev, 
+                        grid: currentGrid, 
+                        resources: currentRes, 
+                        activeEffects: accumulatedEffects,
+                        currentSeasonStats: newStats
+                    };
+                });
                 if (claimedCellsCount > 0) {
                     addLog(`基地建立！已自动圈占周围 ${claimedCellsCount} 块安全土地。`, 'system');
                 } else if (successCount > 1) {

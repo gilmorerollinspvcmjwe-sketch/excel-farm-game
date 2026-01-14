@@ -3,6 +3,21 @@ import { WeatherType, SeasonType, ItemType, FoodTag } from './enums';
 import { ResourceState, ItemDef } from './items';
 import { BuildingDef } from './buildings';
 
+export interface SeasonalStats {
+    season: number;
+    buildingsConstructed: number;
+    buildingsDemolished: number;
+    landExpanded: number;
+    workersHired: number;
+    workersFired: number;
+    tier1Crops: number; // Common
+    tier2Crops: number; // Uncommon/Rare
+    tier3Crops: number; // Legendary
+    animalProducts: number;
+    tradeRevenue: number;
+    tradeExpense: number;
+}
+
 export interface MarketOrder {
     id: string;
     room_code: string;

@@ -2,7 +2,7 @@
 import { GamePhase, CellType, ToolType, ItemType, AIProvider } from './enums';
 import { CellData, ZoneData } from './buildings';
 import { ResourceState } from './items';
-import { LogEntry, WorkerData, QuestData, NetworkState, AIModPack, EnvironmentState, EffectEvent } from './systems';
+import { LogEntry, WorkerData, QuestData, NetworkState, AIModPack, EnvironmentState, EffectEvent, SeasonalStats } from './systems';
 import { MapConfig } from './map';
 
 export interface ClipboardContent {
@@ -48,9 +48,12 @@ export interface GameState {
   // Seasonal Report State
   showReport: boolean;
   seasonalStartGold: number; // Snapshot of gold at the start of the season
+  currentSeasonStats: SeasonalStats; // Track stats for the current season
+  statsHistory: SeasonalStats[]; // History of past reports
   reportData?: {
       headline: string;
       gossip: string;
       luckyTip: string;
+      stats: SeasonalStats;
   };
 }
