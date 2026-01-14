@@ -1,5 +1,5 @@
 
-import { WeatherType, SeasonType, ItemType } from './enums';
+import { WeatherType, SeasonType, ItemType, FoodTag } from './enums';
 import { ResourceState, ItemDef } from './items';
 import { BuildingDef } from './buildings';
 
@@ -67,6 +67,8 @@ export interface WorkerData {
 
   // Preferences
   favoriteFood: ItemType; 
+  likedTags: FoodTag[];    // NEW: Tastes they love
+  dislikedTags: FoodTag[]; // NEW: Tastes they hate
   
   // Narrative
   diaryHistory: { day: number; content: string }[]; 
@@ -154,4 +156,29 @@ export interface EffectEvent {
     style?: 'positive' | 'negative' | 'neutral';
     icon?: string; // Optional icon name
     createdAt: number;
+}
+
+// --- NEW COOKING SYSTEM INTERFACES ---
+
+export interface FoodTagDef {
+    id: FoodTag;
+    name: string;
+    category: 'FLAVOR' | 'TEMP' | 'TYPE' | 'STYLE';
+    description?: string;
+}
+
+export interface RecipeDef {
+    id: string;
+    name: string;
+    description?: string;
+    inputs: { item: ItemType, count: number }[];
+    outputItemId: ItemType;
+    baseStats: {
+        calories: number;
+        delicacy: number;
+        cost: number;
+    };
+    tags: FoodTag[];
+    unlockCondition?: string;
+    craftTime?: number;
 }

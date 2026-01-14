@@ -99,7 +99,10 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
         ToolType.BUILD,
         null 
     ],
-    aiProvider: AIProvider.DEEPSEEK 
+    aiProvider: AIProvider.DEEPSEEK,
+    showReport: false,
+    seasonalStartGold: 600,
+    reportData: undefined
 });
 
 export function useGameInit() {

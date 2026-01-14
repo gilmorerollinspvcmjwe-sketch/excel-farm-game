@@ -63,6 +63,18 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     workerCapacity: 0,
     buildTime: 1
   },
+  [CellType.KITCHEN]: {
+    type: CellType.KITCHEN,
+    name: "职工食堂",
+    category: BuildingCategory.FOOD,
+    cost: { gold: 500, wood: 200 },
+    description: "烹饪美味佳肴。",
+    effectDescription: "消耗食材制作高级料理，提升员工心情。",
+    requiredTech: "LOGISTICS_1",
+    workerCapacity: 1,
+    buildTime: 2,
+    iconName: 'ChefHat'
+  },
   [CellType.HOUSE]: {
     type: CellType.HOUSE,
     name: "木屋",

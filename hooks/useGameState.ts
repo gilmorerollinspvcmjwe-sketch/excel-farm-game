@@ -12,13 +12,15 @@ import {
     TurnState,
     GameState,
     WorkerData,
-    EffectEvent
+    EffectEvent,
+    SeasonType
 } from '../types';
 import * as BuildingSystem from '../systems/buildingSystem';
 import * as FarmingSystem from '../systems/farmingSystem';
 import * as WorkerSystem from '../systems/workerSystem';
 import * as EnvironmentSystem from '../systems/environmentSystem';
 import * as NetworkSystem from '../systems/networkSystem';
+import * as KitchenSystem from '../systems/kitchenSystem'; // NEW
 import * as SaveService from '../services/saveService';
 import { TECHS } from '../data/gameData';
 import { useGameInit } from './useGameInit';
@@ -235,7 +237,7 @@ export function useGameState() {
                 onWorkerDelete
             );
         }
-    }, [state.network.isConnected, state.network.roomId, setState, addLog]); // REMOVED initializeGame and state.gamePhase from deps
+    }, [state.network.isConnected, state.network.roomId, setState, addLog]); 
 
     // --- CORE SIMULATION ---
     const runSimulation = (environmentState: EnvironmentState) => {
@@ -289,6 +291,18 @@ export function useGameState() {
             const flatGrid = newGrid?.flat() || [];
             const hasBase = flatGrid.some(c => c.type === CellType.CAMP && c.ownerId === prev.playerId);
 
+            // --- SEASONAL REPORT CHECK ---
+            const isNewSeason = (nextDay - 1) % 10 === 0 && nextDay > 1;
+            
+            let showReport = prev.showReport;
+            let seasonalStartGold = prev.seasonalStartGold;
+            let reportData = prev.reportData;
+
+            if (isNewSeason) {
+                showReport = true;
+                reportData = undefined; 
+            }
+
             const nextState: GameState = {
                 ...prev,
                 grid: newGrid,
@@ -301,7 +315,10 @@ export function useGameState() {
                 logs: [...newDayLogs, ...prev.logs].slice(0, 100),
                 resourceHistory: [...prev.resourceHistory, { tick: currentDay, gold: newResources.gold, wood: newResources.wood, pop: prev.workers.length }].slice(-50),
                 activeEffects: [...prev.activeEffects, ...effects],
-                hasBase: hasBase
+                hasBase: hasBase,
+                showReport: showReport,
+                seasonalStartGold: seasonalStartGold,
+                reportData: reportData
             };
 
             // AUTO SAVE (Single Player Only & Logged In)
@@ -324,6 +341,14 @@ export function useGameState() {
         } else {
             addLog(`保存失败: ${res.error}`, { severity: 'critical' });
         }
+    };
+
+    const handleCloseReport = () => {
+        setState(prev => ({
+            ...prev,
+            showReport: false,
+            seasonalStartGold: prev.resources.gold // Reset baseline for next season
+        }));
     };
 
     // --- NEXT DAY HANDLER ---
@@ -523,6 +548,20 @@ export function useGameState() {
         syncNetworkCell
     );
 
+    // --- CRAFTING HOOK (NEW) ---
+    const handleCraft = (recipeId: string) => {
+        const result = KitchenSystem.craftRecipe(recipeId, state.resources);
+        if (result.success) {
+            setState(prev => ({
+                ...prev,
+                resources: result.newResources
+            }));
+            addLog(result.message, { severity: 'success' });
+        } else {
+            addLog(result.message, { severity: 'warning' });
+        }
+    };
+
     return {
         state, initializeGame, hydrateGame, setGamePhase, handleCellClick, handleBuild, 
         handlePlant: () => setState(prev => ({ ...prev, selectedTool: ToolType.SEED })),
@@ -557,7 +596,7 @@ export function useGameState() {
         setAIProvider, handleCreateRoom, handleJoinRoom, handleLeaveRoom, 
         handleHoverCell, fetchRooms, publicRooms, lastSession,
         handlePlaceOrder, handleFillOrder, handleCancelOrder, handleClaimEarnings,
-        handleManualSave, 
+        handleManualSave, handleCloseReport, handleCraft,
         setState 
     };
 }

@@ -15,6 +15,7 @@ export const CellType = {
   FISHING_HUT: 'FISHING_HUT', 
   MUSEUM: 'MUSEUM', 
   CLINIC: 'CLINIC', 
+  KITCHEN: 'KITCHEN', // Added KITCHEN for Step 2
 } as const;
 export type CellType = typeof CellType[keyof typeof CellType] | string;
 
@@ -116,7 +117,15 @@ export const ItemType = {
   // --- Baits ---
   DOUGH_BAIT: 'DOUGH_BAIT',
   WORM_BAIT: 'WORM_BAIT',
-  STINKY_BAIT: 'STINKY_BAIT'
+  STINKY_BAIT: 'STINKY_BAIT',
+
+  // --- Cuisines (Placeholders for generated dishes) ---
+  CUISINE_VEG_SOUP: 'CUISINE_VEG_SOUP',
+  CUISINE_STEAK: 'CUISINE_STEAK',
+  CUISINE_SALAD: 'CUISINE_SALAD',
+  CUISINE_FISH_SOUP: 'CUISINE_FISH_SOUP',
+  CUISINE_EGG_TART: 'CUISINE_EGG_TART',
+  CUISINE_SPICY_POT: 'CUISINE_SPICY_POT'
 } as const;
 export type ItemType = typeof ItemType[keyof typeof ItemType] | string;
 
@@ -130,7 +139,8 @@ export const ItemCategory = {
   FOOD: 'FOOD',
   BAIT: 'BAIT',
   ARTIFACT: 'ARTIFACT',
-  MEDICINE: 'MEDICINE' 
+  MEDICINE: 'MEDICINE',
+  CUISINE: 'CUISINE' // Added CUISINE
 } as const;
 export type ItemCategory = typeof ItemCategory[keyof typeof ItemCategory] | string;
 
@@ -237,4 +247,27 @@ export enum AIProvider {
     GEMINI = 'GEMINI',
     DEEPSEEK = 'DEEPSEEK',
     QWEN = 'QWEN'
+}
+
+// --- NEW FOOD TAGS ---
+export enum FoodTag {
+    SPICY = 'SPICY',
+    SWEET = 'SWEET',
+    SALTY = 'SALTY',
+    SOUR = 'SOUR',
+    BITTER = 'BITTER',
+    HOT = 'HOT',
+    COLD = 'COLD',
+    CRISPY = 'CRISPY',
+    SOFT = 'SOFT',
+    MEAT = 'MEAT',
+    VEGGIE = 'VEGGIE',
+    SEAFOOD = 'SEAFOOD',
+    DAIRY = 'DAIRY',
+    SOUP = 'SOUP',
+    STAPLE = 'STAPLE', // Rice, Wheat, Corn
+    SNACK = 'SNACK',
+    FANCY = 'FANCY',
+    HEARTY = 'HEARTY', // Filling
+    FRUIT = 'FRUIT'
 }

@@ -42,6 +42,15 @@ export interface FishingData {
     isFishing: boolean;
 }
 
+// NEW: Generic processing data for crafting buildings (Kitchen, Smelter, etc.)
+export interface ProcessingData {
+    recipeId: string;
+    currentProgress: number;
+    maxProgress: number;
+    outputItem: ItemType;
+    isWorking: boolean;
+}
+
 export interface CellData {
   id: string;
   x: number;
@@ -64,9 +73,9 @@ export interface CellData {
   workerId?: string | null; 
   terrain: TerrainType;
   biome: BiomeType;
-  hazardType?: HazardType;    // NEW
-  hazardDurability?: number;  // NEW: HP for clearing
-  temperature?: number;       // NEW: Environmental factor
+  hazardType?: HazardType;    
+  hazardDurability?: number; 
+  temperature?: number;       
   fertility: number; 
   resourceValue: number; 
   resourceAmount: number; 
@@ -75,7 +84,7 @@ export interface CellData {
   isDiscoveryRevealed: boolean;
   landmarkDescription?: string;
   ownerId: string | null; 
-  collaborators?: string[]; // NEW: List of player IDs who can interact
+  collaborators?: string[]; 
   disasterType?: DisasterType;
   disasterDurability?: number;
   mergeData?: MergeData;
@@ -83,6 +92,7 @@ export interface CellData {
   zoneId?: string;
   preferredSeed?: ItemType;
   fishingData?: FishingData; 
+  processingData?: ProcessingData; // NEW
 }
 
 export interface BuildingCost {

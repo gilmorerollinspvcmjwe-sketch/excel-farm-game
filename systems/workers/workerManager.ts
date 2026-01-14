@@ -1,8 +1,24 @@
 
-import { GameState, WorkerData, ItemType, CellType, ItemCategory } from '../../types';
+import { GameState, WorkerData, ItemType, CellType, ItemCategory, FoodTag } from '../../types';
 import { ITEMS } from '../../data/items';
 import { BIO_DATA, getRandomTrait } from '../../data/traits';
 import { calculateMaxSatiety, getRandomPersonality, getRandomFood } from './utils';
+
+const getRandomTags = (count: number, exclude: FoodTag[] = []): FoodTag[] => {
+    const allTags = Object.values(FoodTag);
+    const result: FoodTag[] = [];
+    let attempts = 0;
+    while(result.length < count && attempts < 50) {
+        const t = allTags[Math.floor(Math.random() * allTags.length)];
+        // Simple conflict check: Don't pick HOT if COLD is excluded (if we had strict pairs)
+        // For now just ensure uniqueness and not in exclude list
+        if (!result.includes(t) && !exclude.includes(t)) {
+            result.push(t);
+        }
+        attempts++;
+    }
+    return result;
+};
 
 export const generateCandidates = (count: number, day: number): WorkerData[] => {
     const candidates: WorkerData[] = [];
@@ -31,6 +47,10 @@ export const generateCandidates = (count: number, day: number): WorkerData[] => 
         // Random Avatar Reference (1-39)
         const avatarRef = Math.floor(Math.random() * 39) + 1;
 
+        // Tastes
+        const likedTags = getRandomTags(Math.random() > 0.5 ? 2 : 1);
+        const dislikedTags = getRandomTags(1, likedTags);
+
         candidates.push({
             id: `WK-${Date.now()}-${i}`,
             name: `${lastName}${firstName}`,
@@ -43,7 +63,7 @@ export const generateCandidates = (count: number, day: number): WorkerData[] => 
             hairColor,
             traits,
             recruitCost,
-            avatarRef, // New
+            avatarRef, 
             satiety: maxSatiety,
             maxSatiety: maxSatiety,
             starvationDays: 0,
@@ -53,6 +73,8 @@ export const generateCandidates = (count: number, day: number): WorkerData[] => 
             consecutiveWorkDays: 0,
             status: 'ACTIVE',
             favoriteFood: getRandomFood(),
+            likedTags,
+            dislikedTags,
             diaryHistory: [{ day: day, content: "在酒馆等待工作机会。" }]
         });
     }
@@ -202,14 +224,42 @@ export const manualFeedWorker = (state: GameState, workerId: string, foodType: I
     if (w.satiety >= w.maxSatiety) return { success: false, newState: state, message: "员工已经吃饱了" };
 
     const nutrition = itemDef.nutrition || 1;
-    const bonus = w.favoriteFood === foodType ? 2 : 0; 
-    const newSatiety = Math.min(w.maxSatiety, w.satiety + nutrition + bonus);
+    const isFav = w.favoriteFood === foodType;
     
-    // Mood Boost for Premium/Favorite
+    // Tag Matching Logic
+    const itemTags = itemDef.tags || [];
+    const likedMatches = itemTags.filter(t => w.likedTags?.includes(t)).length;
+    const dislikedMatches = itemTags.filter(t => w.dislikedTags?.includes(t)).length;
+
+    // Satiety calculation
+    let satietyGain = nutrition;
+    if (isFav) satietyGain += 2;
+    // Cuisine is more filling usually handled by high nutrition value in Recipe def
+
+    const newSatiety = Math.min(w.maxSatiety, w.satiety + satietyGain);
+    
+    // Mood Boost Logic
     let moodBoost = 0;
-    if (w.favoriteFood === foodType) moodBoost += 10;
+    let feedback = "";
+
+    if (isFav) {
+        moodBoost += 10;
+        feedback = `吃到最爱的${itemDef.name}，开心！`;
+    } else if (likedMatches > 0) {
+        moodBoost += 5 * likedMatches;
+        feedback = `这正合我口味！(+${moodBoost}心情)`;
+    } else if (dislikedMatches > 0) {
+        moodBoost -= 5 * dislikedMatches;
+        feedback = `我不喜欢这个味道...`;
+    } else {
+        moodBoost += 1; // Standard small boost for eating
+        feedback = `吃了${itemDef.name}。`;
+    }
+
+    // Rarity Bonus
     if (itemDef.rarity && itemDef.rarity !== 'COMMON') moodBoost += 5;
-    const newMood = Math.min(100, (w.mood || 50) + moodBoost);
+
+    const newMood = Math.max(0, Math.min(100, (w.mood || 50) + moodBoost));
 
     const newWorkers = [...state.workers];
     newWorkers[workerIndex] = { 
@@ -217,7 +267,7 @@ export const manualFeedWorker = (state: GameState, workerId: string, foodType: I
         satiety: newSatiety, 
         mood: newMood,
         starvationDays: 0,
-        diaryHistory: [{ day: state.day, content: `老板亲自喂了我 ${ITEMS[foodType].name}。` }, ...w.diaryHistory].slice(0, 10)
+        diaryHistory: [{ day: state.day, content: feedback }, ...w.diaryHistory].slice(0, 10)
     };
 
     return {
@@ -227,7 +277,7 @@ export const manualFeedWorker = (state: GameState, workerId: string, foodType: I
             workers: newWorkers,
             resources: { ...state.resources, inventory: newInventory, storageUsed: state.resources.storageUsed - 1 }
         },
-        message: `喂食成功，${w.name} 恢复了饱食度。`
+        message: `喂食成功。${feedback}`
     };
 };
 
@@ -311,7 +361,7 @@ export const toggleWorkerAssignment = (state: GameState, cellId: string): { succ
   }
 
   // Update valid types
-  const validTypes: string[] = [CellType.FARM, CellType.BARN, CellType.WELL, CellType.COMPOST, CellType.SAWMILL, CellType.FISHING_HUT, CellType.CLINIC, CellType.MUSEUM];
+  const validTypes: string[] = [CellType.FARM, CellType.BARN, CellType.WELL, CellType.COMPOST, CellType.SAWMILL, CellType.FISHING_HUT, CellType.CLINIC, CellType.MUSEUM, CellType.KITCHEN];
   const isValidType = validTypes.includes(cell.type);
   const isResource = cell.type === CellType.EMPTY && cell.resourceAmount > 0;
   

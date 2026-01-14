@@ -8,6 +8,7 @@ import { SidebarMarket } from './sidebar/SidebarMarket';
 import { SidebarTavern } from './sidebar/SidebarTavern';
 import { SidebarMultiSelect } from './sidebar/SidebarMultiSelect';
 import { SidebarInspector } from './sidebar/SidebarInspector';
+import { SidebarKitchen } from './sidebar/SidebarKitchen';
 
 interface SidebarProps {
   selectedCell: { x: number; y: number } | null;
@@ -31,6 +32,7 @@ interface SidebarProps {
   onBuyLand: (x: number, y: number) => void;
   onBatchBuyLand?: (cells: {x: number, y: number}[]) => void; 
   onSetPreferredSeed: (cellId: string, seed: ItemType | undefined) => void;
+  onCraft?: (recipeId: string) => void; // NEW: Crafting Handler
   playerId: string;
   environment?: EnvironmentState; 
   onlinePlayers?: OnlinePlayer[];
@@ -39,7 +41,7 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({ 
     selectedCell, selectedCells, grid, resources, workers, candidates = [], playerId, environment,
     onAssignWorker, onHireWorker, onBuyItem, onSellItem, onExplore, onDemolish,
-    onMergeBuildings, onBuyLand, onBatchBuyLand, onSetPreferredSeed,
+    onMergeBuildings, onBuyLand, onBatchBuyLand, onSetPreferredSeed, onCraft,
     onlinePlayers = []
 }) => {
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -57,7 +59,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const renderContent = () => {
       // 1. Multi-Select Handling
       if (selectedCells.length > 1) {
-          // Check if ALL selected cells are UNOWNED and EMPTY (Potential Batch Buy)
           const allUnowned = selectedCells.every(pos => {
               const c = grid[pos.y][pos.x];
               return c.ownerId !== playerId && c.type === CellType.EMPTY && c.visibility === VisibilityState.VISIBLE;
@@ -78,7 +79,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
               );
           }
 
-          // Otherwise show generic Multi-Select actions
           return (
               <SidebarMultiSelect 
                   selectedCount={selectedCells.length} 
@@ -152,7 +152,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
           );
       }
 
-      // 7. General Inspector (Farm, Barn, Fishing Hut, Buildings)
+      // 7. Kitchen (NEW)
+      if (cell.type === CellType.KITCHEN) {
+          return (
+              <SidebarKitchen 
+                  cell={cell}
+                  resources={resources}
+                  onCraft={onCraft || (() => {})}
+              />
+          );
+      }
+
+      // 8. General Inspector
       return (
           <SidebarInspector 
               cell={cell} 

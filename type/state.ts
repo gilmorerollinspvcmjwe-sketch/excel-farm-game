@@ -44,4 +44,13 @@ export interface GameState {
   activeEffects: EffectEvent[];
   hotbar: (string | null)[]; // NEW: Stores ItemType or ToolType IDs for the belt (8 slots)
   aiProvider: AIProvider; // NEW: Selected AI Model Provider
+
+  // Seasonal Report State
+  showReport: boolean;
+  seasonalStartGold: number; // Snapshot of gold at the start of the season
+  reportData?: {
+      headline: string;
+      gossip: string;
+      luckyTip: string;
+  };
 }

@@ -1,5 +1,5 @@
 
-import { ItemType, ItemCategory } from './enums';
+import { ItemType, ItemCategory, FoodTag } from './enums';
 
 export interface ResourceState {
   gold: number;
@@ -36,6 +36,7 @@ export interface ItemDef {
   productMin?: number;
   productMax?: number;
   iconName?: string; 
-  rarity?: 'COMMON' | 'UNCOMMON' | 'RARE' | 'LEGENDARY'; // New
-  tier?: number; // New: 1=Basic, 2=Premium, 3=Artifact
+  rarity?: 'COMMON' | 'UNCOMMON' | 'RARE' | 'LEGENDARY'; 
+  tier?: number; 
+  tags?: FoodTag[]; // NEW: For Cuisine System
 }

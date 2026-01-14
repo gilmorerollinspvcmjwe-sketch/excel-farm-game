@@ -3,8 +3,9 @@ import React, { useState, useEffect } from 'react';
 import { WorkerData, ResourceState, ItemType, ItemCategory, CellType } from '../../types';
 import { ITEMS } from '../../data/items';
 import { TRAITS } from '../../data/traits';
+import { FOOD_TAGS } from '../../data/recipes';
 import { BUILDINGS } from '../../data/gameData';
-import { User, Heart, BookOpen, Ban, CheckCircle, Utensils, Smile, UserX, Edit3, ArrowRight, Thermometer, Frown, X, AlertTriangle, Beer, Navigation2 } from 'lucide-react';
+import { User, Heart, BookOpen, Ban, CheckCircle, Utensils, Smile, UserX, Edit3, ArrowRight, Thermometer, Frown, X, AlertTriangle, Beer, Navigation2, ThumbsUp, ThumbsDown } from 'lucide-react';
 import { DynamicIcon } from '../Icons';
 import { HUNGER_THRESHOLD } from '../../systems/workerSystem';
 
@@ -41,7 +42,7 @@ export const StaffView: React.FC<any> = ({ workers = [], resources, grid, onTogg
   const [actionMode, setActionMode] = useState<'POLICY' | 'FEED'>('POLICY'); 
   
   const [leftPanelWidth, setLeftPanelWidth] = useState(240);
-  const [bottomPanelHeight, setBottomPanelHeight] = useState(200);
+  const [bottomPanelHeight, setBottomPanelHeight] = useState(240); // Increased height for cuisine list
   const [isResizingLeft, setIsResizingLeft] = useState(false);
   const [isResizingBottom, setIsResizingBottom] = useState(false);
 
@@ -152,7 +153,7 @@ export const StaffView: React.FC<any> = ({ workers = [], resources, grid, onTogg
   };
 
   const allFoods = Object.values(ITEMS).filter(i => 
-    (i.category === ItemCategory.FOOD || i.category === ItemCategory.CROP || i.category === ItemCategory.PRODUCT) && (i.nutrition || 0) > 0
+    (i.category === ItemCategory.FOOD || i.category === ItemCategory.CROP || i.category === ItemCategory.PRODUCT || i.category === ItemCategory.CUISINE) && (i.nutrition || 0) > 0
   );
   const allMedicines = Object.values(ITEMS).filter(i => i.category === ItemCategory.MEDICINE);
 
@@ -253,6 +254,23 @@ export const StaffView: React.FC<any> = ({ workers = [], resources, grid, onTogg
                                     <span className="flex items-center gap-1 font-bold text-blue-800 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100 shadow-sm"><Smile size={10}/> {selectedWorker.personality}</span>
                                     <span className="flex items-center gap-1 text-red-600 bg-red-50 px-1.5 py-0.5 rounded border border-red-100 shadow-sm"><Heart size={10}/> 最爱: {ITEMS[selectedWorker.favoriteFood]?.name}</span>
                                 </div>
+                                
+                                {/* Preferences */}
+                                <div className="flex gap-2 mt-2">
+                                    {selectedWorker.likedTags && selectedWorker.likedTags.length > 0 && (
+                                        <div className="flex items-center gap-1 text-[10px] bg-green-50 text-green-700 px-1.5 py-0.5 rounded border border-green-100">
+                                            <ThumbsUp size={10} />
+                                            {selectedWorker.likedTags.map(t => FOOD_TAGS[t]?.name).join(', ')}
+                                        </div>
+                                    )}
+                                    {selectedWorker.dislikedTags && selectedWorker.dislikedTags.length > 0 && (
+                                        <div className="flex items-center gap-1 text-[10px] bg-gray-50 text-gray-500 px-1.5 py-0.5 rounded border border-gray-100">
+                                            <ThumbsDown size={10} />
+                                            {selectedWorker.dislikedTags.map(t => FOOD_TAGS[t]?.name).join(', ')}
+                                        </div>
+                                    )}
+                                </div>
+
                                 {selectedWorker.traits?.length > 0 && (
                                     <div className="mt-2 flex gap-1">
                                         {selectedWorker.traits.map(tid => {
@@ -321,7 +339,7 @@ export const StaffView: React.FC<any> = ({ workers = [], resources, grid, onTogg
                     <div className="flex-1 flex flex-col items-center justify-center text-gray-400 p-10 text-center">
                         {workers.length === 0 ? (
                             <div className="animate-in zoom-in-95">
-                                <div className="p-6 bg-amber-50 rounded-full mb-4 border border-amber-100 text-amber-500 mx-auto w-fit shadow-inner"><Beer size={48}/></div>
+                                <div className="p-6 bg-amber-50 rounded-full mb-4 border border-amber-100 text-amber-50 mx-auto w-fit shadow-inner"><Beer size={48}/></div>
                                 <h3 className="text-lg font-bold text-gray-700">没有员工可管理</h3>
                                 <p className="text-sm max-w-xs mt-2 text-gray-500">
                                     您需要先建造一个 <span className="font-bold text-[#217346]">酒馆 (TAVERN)</span>，然后等待求职者光临并雇佣他们。
@@ -371,6 +389,15 @@ export const StaffView: React.FC<any> = ({ workers = [], resources, grid, onTogg
                                 const count = resources.inventory[food.type] || 0;
                                 const isFav = selectedWorker && selectedWorker.favoriteFood === food.type;
                                 
+                                // Tag Matching
+                                let tagMatchScore = 0;
+                                if (selectedWorker && food.tags) {
+                                    food.tags.forEach(t => {
+                                        if (selectedWorker.likedTags?.includes(t)) tagMatchScore += 1;
+                                        if (selectedWorker.dislikedTags?.includes(t)) tagMatchScore -= 1;
+                                    });
+                                }
+
                                 if (actionMode === 'FEED' && count <= 0) return null;
                                 return (
                                     <button 
@@ -379,15 +406,23 @@ export const StaffView: React.FC<any> = ({ workers = [], resources, grid, onTogg
                                         className={`flex items-center gap-2 p-1.5 rounded border transition-all relative hover:scale-[1.02] active:scale-95
                                             ${actionMode === 'POLICY' 
                                                 ? (isAllowed ? 'bg-white border-green-200' : 'bg-red-50 border-red-200 grayscale opacity-70') 
-                                                : 'bg-white border-blue-200 hover:border-blue-400 shadow-sm'}
+                                                : (tagMatchScore > 0 ? 'bg-green-50 border-green-300' : (tagMatchScore < 0 ? 'bg-gray-100 border-gray-300 opacity-80' : 'bg-white border-blue-200'))
+                                            }
                                         `}
                                     >
                                         <div className="w-6 h-6 rounded flex items-center justify-center bg-gray-100 shadow-inner">
                                             {food.iconName ? <DynamicIcon name={food.iconName} size={14} /> : <Utensils size={14} />}
                                         </div>
-                                        <div className="min-w-0 flex-1">
+                                        <div className="min-w-0 flex-1 text-left">
                                             <div className={`text-[10px] font-bold truncate ${!isAllowed && actionMode === 'POLICY' ? 'text-red-700 line-through' : 'text-gray-700'}`}>{food.name}</div>
-                                            <div className="text-[9px] text-gray-500 font-mono">x{count}</div>
+                                            <div className="text-[9px] text-gray-500 font-mono flex justify-between">
+                                                <span>x{count}</span>
+                                                {actionMode === 'FEED' && (
+                                                    <span className={tagMatchScore > 0 ? "text-green-600 font-bold" : "text-gray-400"}>
+                                                        {tagMatchScore > 0 ? "推荐" : ""}
+                                                    </span>
+                                                )}
+                                            </div>
                                         </div>
                                         {isFav && <Heart size={8} className="absolute top-1 right-1 text-red-500 fill-red-500 animate-pulse"/>}
                                         {actionMode === 'POLICY' && !isAllowed && <X size={10} className="absolute top-0.5 right-0.5 text-red-600"/>}

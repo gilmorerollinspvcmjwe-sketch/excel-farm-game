@@ -1,5 +1,5 @@
 
-import { ItemDef, ItemType, ItemCategory } from '../types';
+import { ItemDef, ItemType, ItemCategory, FoodTag } from '../types';
 
 export const ITEMS: Record<string, ItemDef> = {
   // --- Basic Resources ---
@@ -8,8 +8,8 @@ export const ITEMS: Record<string, ItemDef> = {
       name: "原木",
       category: ItemCategory.MATERIAL,
       description: "森林的基础产出，建筑材料。",
-      buyPrice: 15, // Increased from 5
-      sellPrice: 3,  // Slightly increased from 2
+      buyPrice: 15, 
+      sellPrice: 3,  
       iconName: 'Trees'
   },
   [ItemType.STONE]: {
@@ -17,7 +17,7 @@ export const ITEMS: Record<string, ItemDef> = {
       name: "石块",
       category: ItemCategory.MATERIAL,
       description: "开采自山脉，坚固的基础。",
-      buyPrice: 15, // Increased from 5
+      buyPrice: 15, 
       sellPrice: 3,
       iconName: 'Box'
   },
@@ -26,10 +26,11 @@ export const ITEMS: Record<string, ItemDef> = {
       name: "野生浆果",
       category: ItemCategory.FOOD,
       description: "味道酸甜，适合当零食 (营养: 2)。",
-      buyPrice: 10, // Increased
-      sellPrice: 1, // Decreased
+      buyPrice: 10, 
+      sellPrice: 1, 
       nutrition: 2,
-      iconName: 'Cherry'
+      iconName: 'Cherry',
+      tags: [FoodTag.SWEET, FoodTag.FRUIT, FoodTag.SNACK]
   },
   [ItemType.WATER]: {
       type: ItemType.WATER,
@@ -45,7 +46,7 @@ export const ITEMS: Record<string, ItemDef> = {
       name: "煤炭",
       category: ItemCategory.MATERIAL,
       description: "重要的燃料资源。",
-      buyPrice: 30, // Big jump
+      buyPrice: 30, 
       sellPrice: 8,
       iconName: 'Diamond'
   },
@@ -66,7 +67,8 @@ export const ITEMS: Record<string, ItemDef> = {
       buyPrice: 60,
       sellPrice: 15,
       nutrition: 15, 
-      iconName: 'Flower2'
+      iconName: 'Flower2',
+      tags: [FoodTag.BITTER]
   },
   [ItemType.FIBER]: {
       type: ItemType.FIBER,
@@ -92,7 +94,7 @@ export const ITEMS: Record<string, ItemDef> = {
       name: "强韧纤维",
       category: ItemCategory.MATERIAL,
       description: "经过风沙淬炼的纤维，极其坚固。",
-      buyPrice: 200, // Hard to get via NPC
+      buyPrice: 200, 
       sellPrice: 40,
       iconName: 'Scroll',
       rarity: 'UNCOMMON',
@@ -103,7 +105,7 @@ export const ITEMS: Record<string, ItemDef> = {
       name: "金丝纤维",
       category: ItemCategory.MATERIAL,
       description: "闪耀着金色光芒的顶级材料，极其罕见。",
-      buyPrice: 9999, // NPC doesn't sell really
+      buyPrice: 9999, 
       sellPrice: 300,
       iconName: 'Scroll',
       rarity: 'RARE',
@@ -119,7 +121,8 @@ export const ITEMS: Record<string, ItemDef> = {
       nutrition: 8,
       iconName: 'Flame',
       rarity: 'RARE',
-      tier: 2
+      tier: 2,
+      tags: [FoodTag.SPICY, FoodTag.HOT, FoodTag.VEGGIE]
   },
   [ItemType.FIRE_PEPPER_ELITE]: {
       type: ItemType.FIRE_PEPPER_ELITE,
@@ -131,7 +134,8 @@ export const ITEMS: Record<string, ItemDef> = {
       nutrition: 30,
       iconName: 'Flame',
       rarity: 'LEGENDARY',
-      tier: 3
+      tier: 3,
+      tags: [FoodTag.SPICY, FoodTag.HOT, FoodTag.FANCY]
   },
 
   // --- Snow Evolution ---
@@ -145,7 +149,8 @@ export const ITEMS: Record<string, ItemDef> = {
       nutrition: 50,
       iconName: 'Flower',
       rarity: 'RARE',
-      tier: 2
+      tier: 2,
+      tags: [FoodTag.COLD, FoodTag.BITTER]
   },
   [ItemType.SNOW_LOTUS_ELITE]: {
       type: ItemType.SNOW_LOTUS_ELITE,
@@ -157,7 +162,8 @@ export const ITEMS: Record<string, ItemDef> = {
       nutrition: 100,
       iconName: 'Flower',
       rarity: 'LEGENDARY',
-      tier: 3
+      tier: 3,
+      tags: [FoodTag.COLD, FoodTag.FANCY]
   },
   [ItemType.FROZEN_FRUIT_PREM]: {
       type: ItemType.FROZEN_FRUIT_PREM,
@@ -169,7 +175,8 @@ export const ITEMS: Record<string, ItemDef> = {
       nutrition: 15,
       iconName: 'Snowflake',
       rarity: 'RARE',
-      tier: 2
+      tier: 2,
+      tags: [FoodTag.COLD, FoodTag.SWEET, FoodTag.FRUIT]
   },
   [ItemType.FROZEN_FRUIT_ELITE]: {
       type: ItemType.FROZEN_FRUIT_ELITE,
@@ -181,7 +188,8 @@ export const ITEMS: Record<string, ItemDef> = {
       nutrition: 50,
       iconName: 'Snowflake',
       rarity: 'LEGENDARY',
-      tier: 3
+      tier: 3,
+      tags: [FoodTag.COLD, FoodTag.SWEET, FoodTag.FRUIT, FoodTag.FANCY]
   },
 
   // --- Consumables ---
@@ -199,7 +207,7 @@ export const ITEMS: Record<string, ItemDef> = {
     name: "化肥",
     category: ItemCategory.CONSUMABLE,
     description: "加速作物生长，持续3天。",
-    buyPrice: 50, // Expensive to buy, better to craft
+    buyPrice: 50, 
     sellPrice: 10,
     iconName: 'FlaskConical'
   },
@@ -230,7 +238,7 @@ export const ITEMS: Record<string, ItemDef> = {
       tier: 3
   },
 
-  // --- Seeds (High Buy Price to encourage seed makers if they existed, or careful planting) ---
+  // --- Seeds ---
   [ItemType.WHEAT_SEED]: {
     type: ItemType.WHEAT_SEED,
     name: "小麦种子",
@@ -300,8 +308,8 @@ export const ITEMS: Record<string, ItemDef> = {
     type: ItemType.WHEAT,
     name: "小麦",
     category: ItemCategory.CROP,
-    buyPrice: 40, // Import price
-    sellPrice: 8, // Wholesale
+    buyPrice: 40, 
+    sellPrice: 8, 
     nutrition: 4, 
     description: "基础主食 (营养: 4)。",
     maxStages: 4, 
@@ -310,7 +318,8 @@ export const ITEMS: Record<string, ItemDef> = {
     harvestItem: ItemType.WHEAT,
     harvestMin: 2,
     harvestMax: 4,
-    iconName: 'Wheat'
+    iconName: 'Wheat',
+    tags: [FoodTag.STAPLE, FoodTag.VEGGIE]
   },
   [ItemType.CORN]: {
     type: ItemType.CORN,
@@ -327,7 +336,8 @@ export const ITEMS: Record<string, ItemDef> = {
     harvestItem: ItemType.CORN,
     harvestMin: 2,
     harvestMax: 3,
-    iconName: 'CloudSun' 
+    iconName: 'CloudSun',
+    tags: [FoodTag.STAPLE, FoodTag.VEGGIE, FoodTag.SWEET]
   },
   [ItemType.CARROT]: {
     type: ItemType.CARROT,
@@ -343,7 +353,8 @@ export const ITEMS: Record<string, ItemDef> = {
     harvestItem: ItemType.CARROT,
     harvestMin: 2,
     harvestMax: 3,
-    iconName: 'Carrot'
+    iconName: 'Carrot',
+    tags: [FoodTag.VEGGIE, FoodTag.CRISPY]
   },
   [ItemType.YUCCA]: {
     type: ItemType.YUCCA,
@@ -376,7 +387,8 @@ export const ITEMS: Record<string, ItemDef> = {
     harvestItem: ItemType.FIRE_PEPPER,
     harvestMin: 2,
     harvestMax: 4,
-    iconName: 'Flame'
+    iconName: 'Flame',
+    tags: [FoodTag.SPICY, FoodTag.HOT, FoodTag.VEGGIE]
   },
   [ItemType.SNOW_LOTUS]: {
     type: ItemType.SNOW_LOTUS,
@@ -392,7 +404,8 @@ export const ITEMS: Record<string, ItemDef> = {
     harvestItem: ItemType.SNOW_LOTUS,
     harvestMin: 1,
     harvestMax: 1,
-    iconName: 'Flower'
+    iconName: 'Flower',
+    tags: [FoodTag.BITTER, FoodTag.COLD]
   },
   [ItemType.FROZEN_FRUIT]: {
     type: ItemType.FROZEN_FRUIT,
@@ -409,7 +422,8 @@ export const ITEMS: Record<string, ItemDef> = {
     harvestItem: ItemType.FROZEN_FRUIT,
     harvestMin: 2,
     harvestMax: 4,
-    iconName: 'Snowflake'
+    iconName: 'Snowflake',
+    tags: [FoodTag.COLD, FoodTag.SWEET, FoodTag.FRUIT]
   },
 
   // --- Animals ---
@@ -498,7 +512,8 @@ export const ITEMS: Record<string, ItemDef> = {
     sellPrice: 5,
     nutrition: 5,
     description: "优质蛋白 (营养: 5)。",
-    iconName: 'Egg'
+    iconName: 'Egg',
+    tags: [FoodTag.SOFT, FoodTag.MEAT] // MEAT as protein substitute for now
   },
   [ItemType.DUCK_FEATHER]: {
     type: ItemType.DUCK_FEATHER,
@@ -524,7 +539,8 @@ export const ITEMS: Record<string, ItemDef> = {
     sellPrice: 15,
     nutrition: 10, 
     description: "液体黄金 (营养: 10)。",
-    iconName: 'Milk'
+    iconName: 'Milk',
+    tags: [FoodTag.DAIRY, FoodTag.COLD]
   },
   [ItemType.TRUFFLE]: {
     type: ItemType.TRUFFLE,
@@ -534,7 +550,8 @@ export const ITEMS: Record<string, ItemDef> = {
     sellPrice: 80,
     nutrition: 15, 
     description: "极其昂贵的食材 (营养: 15)。",
-    iconName: 'Cookie'
+    iconName: 'Cookie',
+    tags: [FoodTag.FANCY, FoodTag.VEGGIE]
   },
 
   // --- BAITS ---
@@ -575,7 +592,8 @@ export const ITEMS: Record<string, ItemDef> = {
     buyPrice: 60,
     sellPrice: 12,
     nutrition: 6,
-    iconName: 'Fish'
+    iconName: 'Fish',
+    tags: [FoodTag.SEAFOOD, FoodTag.MEAT]
   },
   [ItemType.BASS]: {
     type: ItemType.BASS,
@@ -585,7 +603,8 @@ export const ITEMS: Record<string, ItemDef> = {
     buyPrice: 100,
     sellPrice: 25,
     nutrition: 8,
-    iconName: 'Fish'
+    iconName: 'Fish',
+    tags: [FoodTag.SEAFOOD, FoodTag.MEAT]
   },
   [ItemType.CRAB]: {
     type: ItemType.CRAB,
@@ -595,7 +614,32 @@ export const ITEMS: Record<string, ItemDef> = {
     buyPrice: 150,
     sellPrice: 40,
     nutrition: 5,
-    iconName: 'Bug'
+    iconName: 'Bug',
+    tags: [FoodTag.SEAFOOD, FoodTag.MEAT, FoodTag.CRISPY]
+  },
+
+  // --- CUISINE PLACEHOLDERS (Will be populated by DB or Generator) ---
+  [ItemType.CUISINE_VEG_SOUP]: {
+      type: ItemType.CUISINE_VEG_SOUP,
+      name: "田园蔬菜汤",
+      category: ItemCategory.CUISINE,
+      buyPrice: 50,
+      sellPrice: 20,
+      nutrition: 15,
+      iconName: 'Soup',
+      description: "温暖人心的简单汤品。",
+      tags: [FoodTag.SOUP, FoodTag.HOT, FoodTag.VEGGIE]
+  },
+  [ItemType.CUISINE_STEAK]: {
+      type: ItemType.CUISINE_STEAK,
+      name: "香煎牛排",
+      category: ItemCategory.CUISINE,
+      buyPrice: 300,
+      sellPrice: 150,
+      nutrition: 40,
+      iconName: 'Utensils',
+      description: "滋滋作响的高级美味。",
+      tags: [FoodTag.MEAT, FoodTag.HOT, FoodTag.FANCY]
   }
 };
 

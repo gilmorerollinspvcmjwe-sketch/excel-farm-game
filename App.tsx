@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
-import { GamePhase } from './types';
+import { GamePhase, SeasonType } from './types';
 import { useGameState } from './hooks/useGameState';
 import { MainMenu } from './components/screens/MainMenu';
 import { GameSetup } from './components/screens/GameSetup';
@@ -17,8 +17,9 @@ import { DashboardView } from './components/screens/DashboardView';
 import { ExchangeView } from './components/screens/ExchangeView'; 
 import { AIAgentView } from './components/screens/AIAgentView'; 
 import { StaffView } from './components/screens/StaffView';
+import { SeasonalReport } from './components/ui/SeasonalReport'; // Import Report
 import { loadGameConfig } from './services/configService';
-import { onAuthStateChange } from './services/authService'; // Import Listener
+import { onAuthStateChange } from './services/authService'; 
 import { Loader2 } from 'lucide-react';
 
 export default function App() {
@@ -68,10 +69,11 @@ export default function App() {
     handleFillOrder,
     handleCancelOrder,
     handleManualSave,
+    handleCloseReport, // New Hook Export
     fetchRooms,
     publicRooms,
     lastSession,
-    setState // Need this to update playerId on auth change
+    setState 
   } = useGameState();
 
   const [activeView, setActiveView] = useState<SheetView | 'STAFF'>('MAP'); 
@@ -132,7 +134,7 @@ export default function App() {
         <MainMenu 
             onNewGame={() => setGamePhase(GamePhase.GAME_SETUP)} 
             onLoadGame={hydrateGame}
-            version="v1.2.0 (Auth Beta)" 
+            version="v1.3.0 (Report Feature)" 
             aiProvider={state.aiProvider}
             setAIProvider={setAIProvider}
             onMultiplayer={() => setGamePhase(GamePhase.LOBBY)} 
@@ -170,7 +172,24 @@ export default function App() {
   }
 
   return (
-    <div className="flex flex-col h-screen w-screen bg-white overflow-hidden text-gray-800 select-none font-sans">
+    <div className="flex flex-col h-screen w-screen bg-white overflow-hidden text-gray-800 select-none font-sans relative">
+      
+      {/* Seasonal Report Modal */}
+      {state.showReport && (
+          <SeasonalReport 
+              season={state.environment.currentSeason === SeasonType.SPRING ? SeasonType.WINTER : // Previous season logic
+                      state.environment.currentSeason === SeasonType.SUMMER ? SeasonType.SPRING :
+                      state.environment.currentSeason === SeasonType.AUTUMN ? SeasonType.SUMMER : SeasonType.AUTUMN}
+              nextSeason={state.environment.currentSeason}
+              day={state.day}
+              profit={state.resources.gold - state.seasonalStartGold}
+              totalGold={state.resources.gold}
+              onClose={handleCloseReport}
+              aiProvider={state.aiProvider}
+              reportData={state.reportData}
+          />
+      )}
+
       <TopBar 
         onMenuClick={() => setGamePhase(GamePhase.MAIN_MENU)}
         title={state.network.isConnected ? `[联机] 房间 ${state.network.roomId}` : "我的农场"}
