@@ -1,0 +1,104 @@
+
+import { ItemDef, ItemType, ItemCategory } from '../types';
+
+export const BASE_ITEMS: Record<string, ItemDef> = {
+  [ItemType.WOOD]: {
+      type: ItemType.WOOD,
+      name: "原木",
+      category: ItemCategory.MATERIAL,
+      description: "森林的基础产出，建筑材料。",
+      buyPrice: 15, sellPrice: 3, iconName: 'Trees'
+  },
+  [ItemType.STONE]: {
+      type: ItemType.STONE,
+      name: "石块",
+      category: ItemCategory.MATERIAL,
+      description: "开采自山脉，坚固的基础。",
+      buyPrice: 15, sellPrice: 3, iconName: 'Box'
+  },
+  [ItemType.WATER]: {
+      type: ItemType.WATER,
+      name: "淡水",
+      category: ItemCategory.MATERIAL,
+      description: "生命之源。",
+      buyPrice: 5, sellPrice: 0, iconName: 'Droplets'
+  },
+  [ItemType.COAL]: {
+      type: ItemType.COAL,
+      name: "煤炭",
+      category: ItemCategory.MATERIAL,
+      description: "重要的燃料资源。",
+      buyPrice: 30, sellPrice: 8, iconName: 'Diamond'
+  },
+  [ItemType.IRON_ORE]: {
+      type: ItemType.IRON_ORE,
+      name: "铁矿石",
+      category: ItemCategory.MATERIAL,
+      description: "工业的基础。",
+      buyPrice: 50, sellPrice: 12, iconName: 'Hexagon'
+  },
+  [ItemType.FIBER]: {
+      type: ItemType.FIBER,
+      name: "纤维",
+      category: ItemCategory.MATERIAL,
+      description: "基础纺织原料。",
+      buyPrice: 20, sellPrice: 4, iconName: 'Scroll'
+  },
+  [ItemType.MANURE]: {
+      type: ItemType.MANURE,
+      name: "粪便",
+      category: ItemCategory.MATERIAL,
+      description: "天然的有机物，气味难闻但可以堆肥。",
+      buyPrice: 5, sellPrice: 0 
+  },
+  [ItemType.FIBER_PREM]: {
+      type: ItemType.FIBER_PREM,
+      name: "强韧纤维",
+      category: ItemCategory.MATERIAL,
+      description: "经过风沙淬炼的纤维，极其坚固。",
+      buyPrice: 200, sellPrice: 40, iconName: 'Scroll', rarity: 'UNCOMMON', tier: 2
+  },
+  [ItemType.FIBER_ELITE]: {
+      type: ItemType.FIBER_ELITE,
+      name: "金丝纤维",
+      category: ItemCategory.MATERIAL,
+      description: "闪耀着金色光芒的顶级材料，极其罕见。",
+      buyPrice: 9999, sellPrice: 300, iconName: 'Scroll', rarity: 'RARE', tier: 3
+  },
+  // --- Consumables / Baits ---
+  [ItemType.FEED]: {
+    type: ItemType.FEED,
+    name: "饲料",
+    category: ItemCategory.CONSUMABLE,
+    description: "喂养动物的必需品。",
+    buyPrice: 12, sellPrice: 3, iconName: 'Cookie'
+  },
+  [ItemType.FERTILIZER]: {
+    type: ItemType.FERTILIZER,
+    name: "化肥",
+    category: ItemCategory.CONSUMABLE,
+    description: "加速作物生长，持续3天。",
+    buyPrice: 50, sellPrice: 10, iconName: 'FlaskConical'
+  },
+  [ItemType.DOUGH_BAIT]: {
+    type: ItemType.DOUGH_BAIT,
+    name: "面团饵",
+    category: ItemCategory.BAIT,
+    description: "普通的面团，草鱼的最爱。",
+    buyPrice: 15, sellPrice: 2, iconName: 'Cookie'
+  },
+  [ItemType.WORM_BAIT]: {
+    type: ItemType.WORM_BAIT,
+    name: "红虫饵",
+    category: ItemCategory.BAIT,
+    description: "鲜活的虫饵，容易钓到鲈鱼。",
+    buyPrice: 30, sellPrice: 5, iconName: 'Bug'
+  },
+  [ItemType.STINKY_BAIT]: {
+    type: ItemType.STINKY_BAIT,
+    name: "腥味饵",
+    category: ItemCategory.BAIT,
+    description: "气味刺鼻，但螃蟹无法抗拒。",
+    buyPrice: 50, sellPrice: 10, iconName: 'Biohazard'
+  },
+};
