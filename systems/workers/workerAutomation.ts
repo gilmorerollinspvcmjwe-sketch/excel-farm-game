@@ -8,7 +8,7 @@ export const runWorkerAutomation = (grid: CellData[][], resources: ResourceState
     let newResources = { ...resources, inventory: {...resources.inventory} };
     const logs: string[] = [];
     const effects: EffectEvent[] = [];
-    const accumulatedStats: Partial<SeasonalStats> = {};
+    const accumulatedStats: Partial<SeasonalStats> = { itemProduction: {} };
 
     const tryAction = (cell: CellData, tool: ToolType, seed: ItemType | null) => {
         const res = handleToolAction(cell, tool, seed, newResources, { ignoreStamina: true });
@@ -19,9 +19,18 @@ export const runWorkerAutomation = (grid: CellData[][], resources: ResourceState
             
             if (res.statsUpdate) {
                 Object.entries(res.statsUpdate).forEach(([key, val]) => {
-                    const k = key as keyof SeasonalStats;
-                    // @ts-ignore
-                    accumulatedStats[k] = (accumulatedStats[k] || 0) + (val as number);
+                    if (key === 'itemProduction') {
+                        const incoming = val as Record<string, number>;
+                        const current = accumulatedStats.itemProduction || {};
+                        Object.entries(incoming).forEach(([itemId, count]) => {
+                            current[itemId] = (current[itemId] || 0) + count;
+                        });
+                        accumulatedStats.itemProduction = current;
+                    } else {
+                        const k = key as keyof SeasonalStats;
+                        // @ts-ignore
+                        accumulatedStats[k] = (accumulatedStats[k] || 0) + (val as number);
+                    }
                 });
             }
             return true;
@@ -149,9 +158,18 @@ export const runWorkerAutomation = (grid: CellData[][], resources: ResourceState
                      
                      if (res.statsUpdate) {
                         Object.entries(res.statsUpdate).forEach(([key, val]) => {
-                            const k = key as keyof SeasonalStats;
-                            // @ts-ignore
-                            accumulatedStats[k] = (accumulatedStats[k] || 0) + (val as number);
+                            if (key === 'itemProduction') {
+                                const incoming = val as Record<string, number>;
+                                const current = accumulatedStats.itemProduction || {};
+                                Object.entries(incoming).forEach(([itemId, count]) => {
+                                    current[itemId] = (current[itemId] || 0) + count;
+                                });
+                                accumulatedStats.itemProduction = current;
+                            } else {
+                                const k = key as keyof SeasonalStats;
+                                // @ts-ignore
+                                accumulatedStats[k] = (accumulatedStats[k] || 0) + (val as number);
+                            }
                         });
                     }
                 }

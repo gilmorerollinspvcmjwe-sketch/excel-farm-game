@@ -70,7 +70,7 @@ export function useGridInteraction(
             let currentGrid = [...grid]; 
             let currentRes = { ...resources };
             let accumulatedEffects = [...state.activeEffects];
-            let accumulatedStats: Partial<SeasonalStats> = {};
+            let accumulatedStats: Partial<SeasonalStats> = { itemProduction: {} };
             let successCount = 0;
             let lastLog = "";
             let claimedCellsCount = 0;
@@ -102,8 +102,17 @@ export function useGridInteraction(
                     // Merge Stats
                     if (result.statsUpdate) {
                         Object.entries(result.statsUpdate).forEach(([key, val]) => {
-                            // @ts-ignore
-                            accumulatedStats[key] = (accumulatedStats[key] || 0) + (val as number);
+                            if (key === 'itemProduction') {
+                                const incoming = val as Record<string, number>;
+                                const current = accumulatedStats.itemProduction || {};
+                                Object.entries(incoming).forEach(([itemId, count]) => {
+                                    current[itemId] = (current[itemId] || 0) + count;
+                                });
+                                accumulatedStats.itemProduction = current;
+                            } else {
+                                // @ts-ignore
+                                accumulatedStats[key] = (accumulatedStats[key] || 0) + (val as number);
+                            }
                         });
                     }
 
@@ -150,8 +159,17 @@ export function useGridInteraction(
                     // Merge accumulatedStats into currentSeasonStats
                     const newStats = { ...prev.currentSeasonStats };
                     Object.entries(accumulatedStats).forEach(([key, val]) => {
-                        // @ts-ignore
-                        newStats[key] = (newStats[key] || 0) + (val as number);
+                        if (key === 'itemProduction') {
+                            const incoming = val as Record<string, number>;
+                            const current = newStats.itemProduction || {};
+                            Object.entries(incoming).forEach(([itemId, count]) => {
+                                current[itemId] = (current[itemId] || 0) + count;
+                            });
+                            newStats.itemProduction = current;
+                        } else {
+                            // @ts-ignore
+                            newStats[key] = (newStats[key] || 0) + (val as number);
+                        }
                     });
 
                     return { 

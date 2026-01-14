@@ -296,7 +296,7 @@ export const generateNewspaperContent = async (season: SeasonType, day: number, 
     const statsSummary = `
         本季新建建筑: ${stats.buildingsConstructed}, 拆除: ${stats.buildingsDemolished}, 扩地: ${stats.landExpanded}。
         人事: 招聘 ${stats.workersHired}, 解雇 ${stats.workersFired}。
-        产出: 普通作物 ${stats.tier1Crops}, 稀有作物 ${stats.tier2Crops}, 传说作物 ${stats.tier3Crops}, 动物产品 ${stats.animalProducts}。
+        产出: 普通作物 ${stats.tier1Crops}, 稀有作物 ${stats.tier2Crops}, 传说作物 ${stats.tier3Crops}, 动物产品 ${stats.husbandryYield}。
     `;
 
     const prompt = `

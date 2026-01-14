@@ -1,9 +1,11 @@
 
-import React, { useEffect, useState } from 'react';
-import { X, TrendingUp, TrendingDown, Sun, Cloud, CloudRain, Snowflake, Pickaxe, User, Sprout, Egg } from 'lucide-react';
-import { SeasonType, SeasonalStats } from '../../types';
+import React, { useEffect, useState, useMemo } from 'react';
+import { X, TrendingUp, TrendingDown, Sun, Cloud, CloudRain, Snowflake, Pickaxe, User, Sprout, Egg, Fish, Coins, Anvil, Mountain, Wheat, ChevronRight, ChevronDown, Hammer, Tent } from 'lucide-react';
+import { SeasonType, SeasonalStats, ItemCategory, FoodTag } from '../../types';
 import { generateNewspaperContent } from '../../services/geminiService';
 import { getSeasonName } from '../../systems/environmentSystem';
+import { ITEMS } from '../../data/items';
+import { DynamicIcon } from '../Icons';
 
 interface SeasonalReportProps {
     season: SeasonType;
@@ -22,37 +24,25 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
         gossip: "记者正在前线采访...",
         luckyTip: "正在夜观天象..."
     });
-    // Stats will be passed via reportData in the new flow, but for now we might need to fallback or assume it's there
-    // Actually, reportData is optional in prop, but if it's missing, it means we are generating content on the fly.
-    // The stats data itself should ideally be passed separately if it's not part of the AI generation result structure.
-    // Let's assume reportData prop *contains* the stats if passed from parent.
-    // Wait, the hook passes `state.reportData` which currently only has strings.
-    // I need to update the parent hook `useGameState` to pass stats too.
-    // For now, let's assume `reportData` PROP has stats attached to it from the parent wrapper.
-    
-    // Oh wait, `generateNewspaperContent` is called inside this component if reportData is missing.
-    // But `SeasonalStats` are in `GameState`. I don't have access to stats here unless passed as prop.
-    // I need to update `SeasonalReportProps` to accept `stats`.
-    // The previous file update for `GameState` has `currentSeasonStats`.
-    // Let's assume the parent passes `stats` as a prop. I will update `App.tsx` later? 
-    // No, I can't update App.tsx easily in one go if I don't include it in this response.
-    // I will read stats from `reportData.stats` if available.
     
     const stats = (reportData as any)?.stats as SeasonalStats || {
         season: 0, buildingsConstructed: 0, buildingsDemolished: 0, landExpanded: 0,
         workersHired: 0, workersFired: 0, tier1Crops: 0, tier2Crops: 0, tier3Crops: 0,
-        animalProducts: 0, tradeRevenue: 0, tradeExpense: 0
+        agricultureYield: 0, husbandryYield: 0, fishingYield: 0, miningYield: 0,
+        tradeRevenue: 0, tradeExpense: 0, itemProduction: {}
     };
 
     const [isLoading, setIsLoading] = useState(!reportData?.headline);
+    const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
+        'AGRI': true,
+        'HUSBANDRY': false,
+        'FISH': false,
+        'MINING': false
+    });
 
     useEffect(() => {
         if (!reportData?.headline) {
             const fetchContent = async () => {
-                // We need to fetch stats if not passed? 
-                // Actually the `generateNewspaperContent` needs stats to generate text.
-                // This means the parent MUST pass stats for this component to work correctly with new AI prompt.
-                // I will add `stats` prop to `SeasonalReport` in `App.tsx` logic.
                 const data = await generateNewspaperContent(season, day, profit, stats, aiProvider);
                 setContent(data);
                 setIsLoading(false);
@@ -60,6 +50,40 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
             fetchContent();
         }
     }, [reportData, season, day, profit, aiProvider, stats]);
+
+    // --- DATA PROCESSING FOR TREE VIEW ---
+    const categorizedItems = useMemo(() => {
+        const cats = {
+            AGRI: [] as {id: string, count: number}[],
+            HUSBANDRY: [] as {id: string, count: number}[],
+            FISH: [] as {id: string, count: number}[],
+            MINING: [] as {id: string, count: number}[], // Includes Foraging
+        };
+
+        Object.entries(stats.itemProduction || {}).forEach(([id, count]) => {
+            const def = ITEMS[id];
+            if (!def) return;
+            
+            if (def.category === ItemCategory.CROP) {
+                cats.AGRI.push({id, count});
+            } else if (def.category === ItemCategory.PRODUCT || def.category === ItemCategory.ANIMAL) {
+                cats.HUSBANDRY.push({id, count});
+            } else if (def.tags?.includes(FoodTag.SEAFOOD)) {
+                cats.FISH.push({id, count});
+            } else {
+                // Materials, Medicines, Foraged Foods (Berries) go here
+                cats.MINING.push({id, count});
+            }
+        });
+
+        // Sort by count descending
+        Object.values(cats).forEach(list => list.sort((a, b) => b.count - a.count));
+        return cats;
+    }, [stats.itemProduction]);
+
+    const toggleSection = (sec: string) => {
+        setExpandedSections(prev => ({...prev, [sec]: !prev[sec]}));
+    };
 
     // Determine Grade
     const getGrade = () => {
@@ -71,19 +95,10 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
 
     const { grade, color, stamp } = getGrade();
 
-    const getSeasonIcon = (s: SeasonType) => {
-        switch(s) {
-            case SeasonType.SPRING: return <CloudRain size={32} className="text-green-600"/>;
-            case SeasonType.SUMMER: return <Sun size={32} className="text-orange-500"/>;
-            case SeasonType.AUTUMN: return <Cloud size={32} className="text-amber-600"/>;
-            case SeasonType.WINTER: return <Snowflake size={32} className="text-blue-400"/>;
-        }
-    };
-
     return (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">
             {/* Paper Container */}
-            <div className="relative w-[800px] h-[600px] bg-[#fdfbf7] shadow-2xl transform rotate-1 rounded-sm overflow-hidden flex flex-col font-serif-sc border border-[#e3dcd0]">
+            <div className="relative w-[900px] h-[680px] bg-[#fdfbf7] shadow-2xl transform rotate-1 rounded-sm overflow-hidden flex flex-col font-serif-sc border border-[#e3dcd0]">
                 
                 {/* Paper Texture Overlay */}
                 <div className="absolute inset-0 pointer-events-none opacity-40 mix-blend-multiply bg-[url('https://www.transparenttextures.com/patterns/cream-paper.png')]"></div>
@@ -103,17 +118,30 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
                         <h1 className="text-6xl font-calligraphy text-black tracking-widest leading-none mb-2">摸鱼月报</h1>
                         <div className="text-[10px] text-gray-500 uppercase tracking-[0.3em] font-sans">Fish Toucher Monthly Report · Internal</div>
                     </div>
-                    <div className="text-right flex flex-col items-end">
-                        <div className="font-bold text-lg">{getSeasonName(season)}季刊</div>
-                        <div className="text-xs text-gray-500 font-mono">Vol. {Math.ceil(day / 10)}</div>
+                    
+                    {/* SLACKERS SKETCH */}
+                    <div className="absolute right-0 top-0 w-32 h-16 opacity-70 pointer-events-none">
+                        <svg viewBox="0 0 100 50" className="w-full h-full text-gray-600 fill-transparent stroke-current" strokeWidth="1.5">
+                            <circle cx="15" cy="20" r="3" />
+                            <path d="M15 23 L15 35 L20 40 M15 35 L10 40 M15 28 L20 30" strokeLinecap="round"/>
+                            <circle cx="45" cy="20" r="3" />
+                            <path d="M45 23 L45 35 L40 40 M45 35 L50 40 M45 28 L55 25" strokeLinecap="round"/>
+                            <path d="M55 25 L65 15 L65 30" strokeDasharray="2 1" strokeWidth="0.5"/>
+                            <circle cx="80" cy="35" r="3" />
+                            <path d="M80 38 L90 38" strokeLinecap="round"/>
+                            <path d="M85 38 L85 35 L90 30" strokeLinecap="round"/>
+                            <text x="85" y="25" fontSize="8" stroke="none" fill="gray">Zzz</text>
+                        </svg>
+                        <div className="text-[8px] text-gray-400 text-right mt-1 font-mono">Vol. {Math.ceil(day / 10)}</div>
                     </div>
                 </div>
 
                 {/* Main Grid */}
-                <div className="flex-1 px-6 pb-6 grid grid-cols-12 gap-4 relative z-10 overflow-hidden">
+                <div className="flex-1 px-6 pb-6 grid grid-cols-12 gap-6 relative z-10 overflow-hidden">
                     
-                    {/* LEFT COLUMN (Header & Abstract) - Span 4 */}
-                    <div className="col-span-4 flex flex-col gap-4 border-r border-black/10 pr-4">
+                    {/* LEFT COLUMN: Gossip & Basic Stats */}
+                    <div className="col-span-4 flex flex-col gap-4 border-r border-black/10 pr-6">
+                        {/* Headline & Abstract */}
                         <div className="border-b border-black/20 pb-4">
                             <h2 className="text-xl font-bold text-gray-900 leading-snug mb-2 font-serif-sc">
                                 {isLoading ? <span className="animate-pulse bg-gray-200 text-transparent rounded">Loading...</span> : content.headline}
@@ -121,63 +149,179 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
                             <p className="text-xs text-gray-500 italic text-right">—— 特约评论员 AI</p>
                         </div>
 
-                        <div className="flex-1 bg-[#f4f1ea] p-3 border border-gray-300 relative text-justify">
-                            <div className="font-bold text-sm mb-2 text-gray-800">【本季综述】</div>
+                        <div className="bg-[#f4f1ea] p-3 border border-gray-300 relative text-justify">
+                            <div className="font-bold text-sm mb-2 text-gray-800 border-b border-gray-300 pb-1">【本季综述】</div>
                             <p className="text-sm text-gray-700 leading-relaxed font-serif-sc indent-6">
                                 {isLoading ? "正在生成..." : content.gossip}
                             </p>
                         </div>
+
+                        <div className="flex-1"></div>
+
+                        {/* Quirky Stats (Restored) */}
+                        <div className="border-t-2 border-black pt-2 font-sans">
+                            <div className="text-center font-bold text-sm mb-2">经营数据统计</div>
+                            
+                            {/* Infra */}
+                            <div className="mb-3">
+                                <h4 className="text-xs font-bold text-gray-600 flex items-center gap-1 mb-1"><Hammer size={12}/> 基建处报告</h4>
+                                <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs border-l-2 border-gray-300 pl-2">
+                                    <div className="flex justify-between"><span>新增违章建筑</span> <span className="font-mono font-bold">{stats.buildingsConstructed}</span></div>
+                                    <div className="flex justify-between text-red-600"><span>拆除钉子户</span> <span className="font-mono font-bold">{stats.buildingsDemolished}</span></div>
+                                    <div className="flex justify-between text-blue-700"><span>圈地运动</span> <span className="font-mono font-bold">{stats.landExpanded} 格</span></div>
+                                </div>
+                            </div>
+
+                            {/* HR */}
+                            <div>
+                                <h4 className="text-xs font-bold text-gray-600 flex items-center gap-1 mb-1"><User size={12}/> 人力资源部</h4>
+                                <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs border-l-2 border-gray-300 pl-2">
+                                    <div className="flex justify-between"><span>入职冤大头</span> <span className="font-mono font-bold">{stats.workersHired}</span></div>
+                                    <div className="flex justify-between text-red-600"><span>优化毕业</span> <span className="font-mono font-bold">{stats.workersFired}</span></div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
-                    {/* MIDDLE COLUMN (Data Stats) - Span 5 */}
-                    <div className="col-span-5 flex flex-col gap-2 font-sans">
-                        <div className="text-center font-bold text-sm border-b-2 border-black mb-2 pb-1">经营数据统计</div>
+                    {/* MIDDLE COLUMN: Tree-view Production Stats */}
+                    <div className="col-span-5 flex flex-col gap-2 font-sans border-r border-black/10 pr-6">
+                        <div className="text-center font-bold text-sm border-b-2 border-black mb-3 pb-1">生产部门报告</div>
                         
-                        {/* 1. Infrastructure */}
-                        <div className="mb-2">
-                            <h4 className="text-xs font-bold text-gray-500 uppercase mb-1 flex items-center gap-1"><Pickaxe size={12}/> 基建处报告</h4>
-                            <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs pl-2 border-l-2 border-gray-300">
-                                <div className="flex justify-between"><span>新增违章建筑</span> <span className="font-mono font-bold">{stats.buildingsConstructed}</span></div>
-                                <div className="flex justify-between"><span>拆除钉子户</span> <span className="font-mono font-bold">{stats.buildingsDemolished}</span></div>
-                                <div className="flex justify-between text-blue-700"><span>圈地运动</span> <span className="font-mono font-bold">{stats.landExpanded} 格</span></div>
+                        <div className="flex-1 overflow-y-auto custom-scrollbar pr-2 space-y-2">
+                            
+                            {/* 1. Agriculture Tree */}
+                            <div className="border border-gray-300 rounded bg-white overflow-hidden">
+                                <div 
+                                    className="bg-green-50 p-2 flex items-center justify-between cursor-pointer hover:bg-green-100 transition-colors"
+                                    onClick={() => toggleSection('AGRI')}
+                                >
+                                    <div className="flex items-center gap-2 font-bold text-green-800 text-sm">
+                                        {expandedSections['AGRI'] ? <ChevronDown size={14}/> : <ChevronRight size={14}/>}
+                                        <Wheat size={14}/> 农业 (Agriculture)
+                                    </div>
+                                    <div className="font-mono font-bold">{stats.agricultureYield}</div>
+                                </div>
+                                
+                                {expandedSections['AGRI'] && (
+                                    <div className="p-2 border-t border-gray-200 bg-gray-50/50 text-xs">
+                                        {/* Sub-summary for Tiers */}
+                                        <div className="flex gap-2 mb-2 pb-2 border-b border-gray-200 justify-around">
+                                            <div className="text-center">
+                                                <div className="text-[9px] text-gray-500">普通</div>
+                                                <div className="font-mono font-bold text-gray-700">{stats.tier1Crops}</div>
+                                            </div>
+                                            <div className="text-center">
+                                                <div className="text-[9px] text-blue-500 font-bold">优选 (Lv2)</div>
+                                                <div className="font-mono font-bold text-blue-600">{stats.tier2Crops}</div>
+                                            </div>
+                                            <div className="text-center">
+                                                <div className="text-[9px] text-amber-500 font-bold">传说 (Lv3)</div>
+                                                <div className="font-mono font-bold text-amber-600">{stats.tier3Crops}</div>
+                                            </div>
+                                        </div>
+                                        
+                                        {/* Item List */}
+                                        <div className="space-y-1">
+                                            {categorizedItems.AGRI.length > 0 ? categorizedItems.AGRI.map(({id, count}) => (
+                                                <div key={id} className="flex justify-between pl-6 pr-2 py-0.5 hover:bg-gray-100 rounded">
+                                                    <span className="flex items-center gap-1 text-gray-600">
+                                                        <span className="w-1 h-1 bg-green-400 rounded-full"></span>
+                                                        {ITEMS[id].name}
+                                                    </span>
+                                                    <span className="font-mono text-gray-800">{count}</span>
+                                                </div>
+                                            )) : <div className="text-center text-gray-400 italic py-2">无产出</div>}
+                                        </div>
+                                    </div>
+                                )}
                             </div>
-                        </div>
 
-                        {/* 2. HR */}
-                        <div className="mb-2">
-                            <h4 className="text-xs font-bold text-gray-500 uppercase mb-1 flex items-center gap-1"><User size={12}/> 人力资源部</h4>
-                            <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs pl-2 border-l-2 border-gray-300">
-                                <div className="flex justify-between"><span>入职冤大头</span> <span className="font-mono font-bold">{stats.workersHired}</span></div>
-                                <div className="flex justify-between text-red-600"><span>优化毕业</span> <span className="font-mono font-bold">{stats.workersFired}</span></div>
+                            {/* 2. Husbandry Tree */}
+                            <div className="border border-gray-300 rounded bg-white overflow-hidden">
+                                <div 
+                                    className="bg-orange-50 p-2 flex items-center justify-between cursor-pointer hover:bg-orange-100 transition-colors"
+                                    onClick={() => toggleSection('HUSBANDRY')}
+                                >
+                                    <div className="flex items-center gap-2 font-bold text-orange-800 text-sm">
+                                        {expandedSections['HUSBANDRY'] ? <ChevronDown size={14}/> : <ChevronRight size={14}/>}
+                                        <Egg size={14}/> 畜牧 (Husbandry)
+                                    </div>
+                                    <div className="font-mono font-bold">{stats.husbandryYield}</div>
+                                </div>
+                                {expandedSections['HUSBANDRY'] && (
+                                    <div className="p-2 border-t border-gray-200 bg-gray-50/50 text-xs space-y-1">
+                                        {categorizedItems.HUSBANDRY.length > 0 ? categorizedItems.HUSBANDRY.map(({id, count}) => (
+                                            <div key={id} className="flex justify-between pl-6 pr-2 py-0.5 hover:bg-gray-100 rounded">
+                                                <span className="flex items-center gap-1 text-gray-600">
+                                                    <span className="w-1 h-1 bg-orange-400 rounded-full"></span>
+                                                    {ITEMS[id].name}
+                                                </span>
+                                                <span className="font-mono text-gray-800">{count}</span>
+                                            </div>
+                                        )) : <div className="text-center text-gray-400 italic py-2">无产出</div>}
+                                    </div>
+                                )}
                             </div>
-                        </div>
 
-                        {/* 3. Agriculture */}
-                        <div>
-                            <h4 className="text-xs font-bold text-gray-500 uppercase mb-1 flex items-center gap-1"><Sprout size={12}/> 农业农村部</h4>
-                            <div className="space-y-1 text-xs pl-2 border-l-2 border-gray-300">
-                                <div className="flex justify-between items-center bg-gray-50 px-1">
-                                    <span>普通收成</span> 
-                                    <span className="font-mono">{stats.tier1Crops}</span>
+                            {/* 3. Fishing Tree */}
+                            <div className="border border-gray-300 rounded bg-white overflow-hidden">
+                                <div 
+                                    className="bg-blue-50 p-2 flex items-center justify-between cursor-pointer hover:bg-blue-100 transition-colors"
+                                    onClick={() => toggleSection('FISH')}
+                                >
+                                    <div className="flex items-center gap-2 font-bold text-blue-800 text-sm">
+                                        {expandedSections['FISH'] ? <ChevronDown size={14}/> : <ChevronRight size={14}/>}
+                                        <Fish size={14}/> 渔业 (Fishery)
+                                    </div>
+                                    <div className="font-mono font-bold">{stats.fishingYield}</div>
                                 </div>
-                                <div className="flex justify-between items-center bg-blue-50 px-1 text-blue-700">
-                                    <span>✨ 稀有产出</span> 
-                                    <span className="font-mono font-bold">{stats.tier2Crops}</span>
-                                </div>
-                                <div className="flex justify-between items-center bg-amber-50 px-1 text-amber-700">
-                                    <span>👑 传说产出</span> 
-                                    <span className="font-mono font-bold">{stats.tier3Crops > 0 ? stats.tier3Crops : '颗粒无收'}</span>
-                                </div>
-                                <div className="flex justify-between items-center border-t border-dashed border-gray-300 pt-1 mt-1">
-                                    <span className="flex items-center gap-1"><Egg size={10}/> 畜牧副产</span>
-                                    <span className="font-mono font-bold">{stats.animalProducts}</span>
-                                </div>
+                                {expandedSections['FISH'] && (
+                                    <div className="p-2 border-t border-gray-200 bg-gray-50/50 text-xs space-y-1">
+                                        {categorizedItems.FISH.length > 0 ? categorizedItems.FISH.map(({id, count}) => (
+                                            <div key={id} className="flex justify-between pl-6 pr-2 py-0.5 hover:bg-gray-100 rounded">
+                                                <span className="flex items-center gap-1 text-gray-600">
+                                                    <span className="w-1 h-1 bg-blue-400 rounded-full"></span>
+                                                    {ITEMS[id].name}
+                                                </span>
+                                                <span className="font-mono text-gray-800">{count}</span>
+                                            </div>
+                                        )) : <div className="text-center text-gray-400 italic py-2">无产出</div>}
+                                    </div>
+                                )}
                             </div>
+
+                            {/* 4. Mining/Gathering Tree */}
+                            <div className="border border-gray-300 rounded bg-white overflow-hidden">
+                                <div 
+                                    className="bg-stone-50 p-2 flex items-center justify-between cursor-pointer hover:bg-stone-100 transition-colors"
+                                    onClick={() => toggleSection('MINING')}
+                                >
+                                    <div className="flex items-center gap-2 font-bold text-stone-700 text-sm">
+                                        {expandedSections['MINING'] ? <ChevronDown size={14}/> : <ChevronRight size={14}/>}
+                                        <Mountain size={14}/> 采集 (Gathering)
+                                    </div>
+                                    <div className="font-mono font-bold">{stats.miningYield}</div>
+                                </div>
+                                {expandedSections['MINING'] && (
+                                    <div className="p-2 border-t border-gray-200 bg-gray-50/50 text-xs space-y-1">
+                                        {categorizedItems.MINING.length > 0 ? categorizedItems.MINING.map(({id, count}) => (
+                                            <div key={id} className="flex justify-between pl-6 pr-2 py-0.5 hover:bg-gray-100 rounded">
+                                                <span className="flex items-center gap-1 text-gray-600">
+                                                    <span className="w-1 h-1 bg-stone-400 rounded-full"></span>
+                                                    {ITEMS[id].name}
+                                                </span>
+                                                <span className="font-mono text-gray-800">{count}</span>
+                                            </div>
+                                        )) : <div className="text-center text-gray-400 italic py-2">无产出</div>}
+                                    </div>
+                                )}
+                            </div>
+
                         </div>
                     </div>
 
-                    {/* RIGHT COLUMN (KPI & Luck) - Span 3 */}
-                    <div className="col-span-3 flex flex-col gap-4 border-l border-black/10 pl-4">
+                    {/* RIGHT COLUMN: KPI & Luck */}
+                    <div className="col-span-3 flex flex-col gap-4">
                         
                         {/* STAMP & GRADE */}
                         <div className="relative h-24 flex items-center justify-center border border-black/20 bg-white">
@@ -188,21 +332,29 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
                         </div>
 
                         {/* FINANCIALS */}
-                        <div className="bg-white border-y border-gray-300 py-2">
-                            <div className="text-[10px] font-bold uppercase text-gray-400 mb-1">本季净利</div>
-                            <div className={`text-xl font-mono font-bold text-center ${profit >= 0 ? 'text-red-600' : 'text-green-600'}`}>
-                                {profit >= 0 ? '+' : ''}{profit}G
+                        <div className="bg-white border-y border-gray-300 py-3">
+                            <div className="text-[10px] font-bold uppercase text-gray-400 mb-1 flex items-center gap-1">
+                                <Coins size={10}/> 本季净利 (Net Profit)
                             </div>
-                            <div className="flex justify-between text-[9px] text-gray-500 mt-1 px-1">
-                                <span>营收: {stats.tradeRevenue}</span>
-                                <span>支出: {stats.tradeExpense}</span>
+                            <div className={`text-2xl font-mono font-bold text-center ${profit >= 0 ? 'text-red-600' : 'text-green-600'}`}>
+                                {profit >= 0 ? '+' : ''}{profit.toLocaleString()}G
+                            </div>
+                            <div className="flex flex-col gap-1 mt-2 px-1">
+                                <div className="flex justify-between text-[10px] text-gray-500">
+                                    <span>营收 Revenue</span>
+                                    <span className="font-mono">{stats.tradeRevenue.toLocaleString()}</span>
+                                </div>
+                                <div className="flex justify-between text-[10px] text-gray-500">
+                                    <span>支出 Expense</span>
+                                    <span className="font-mono">-{stats.tradeExpense.toLocaleString()}</span>
+                                </div>
                             </div>
                         </div>
 
                         {/* FORECAST */}
                         <div className="flex-1 flex flex-col justify-end">
                             <h3 className="font-bold text-xs mb-1 text-center border-b border-black pb-1">下季运势</h3>
-                            <div className="bg-yellow-50 p-2 border border-yellow-200 text-xs text-yellow-800 leading-tight rounded relative mt-2 text-center">
+                            <div className="bg-yellow-50 p-3 border border-yellow-200 text-xs text-yellow-800 leading-relaxed rounded relative mt-2 text-center font-serif-sc">
                                 {isLoading ? "..." : content.luckyTip}
                             </div>
                         </div>

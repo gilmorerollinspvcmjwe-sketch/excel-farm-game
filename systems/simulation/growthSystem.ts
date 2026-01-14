@@ -31,7 +31,7 @@ export const processDayCycle = (
         tier1Crops: 0,
         tier2Crops: 0,
         tier3Crops: 0,
-        animalProducts: 0
+        itemProduction: {}
     };
 
     const currentWeather = environment ? environment.currentWeather : WeatherType.SUNNY;
@@ -58,9 +58,18 @@ export const processDayCycle = (
     // Merge Automation Stats
     if (automationResult.statsUpdate) {
         Object.entries(automationResult.statsUpdate).forEach(([key, val]) => {
-            const k = key as keyof SeasonalStats;
-            // @ts-ignore
-            cycleStats[k] = (cycleStats[k] || 0) + (val as number);
+            if (key === 'itemProduction') {
+                const incoming = val as Record<string, number>;
+                const current = cycleStats.itemProduction || {};
+                Object.entries(incoming).forEach(([itemId, count]) => {
+                    current[itemId] = (current[itemId] || 0) + count;
+                });
+                cycleStats.itemProduction = current;
+            } else {
+                const k = key as keyof SeasonalStats;
+                // @ts-ignore
+                cycleStats[k] = (cycleStats[k] || 0) + (val as number);
+            }
         });
     }
 

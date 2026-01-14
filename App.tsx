@@ -69,10 +69,12 @@ export default function App() {
     handleFillOrder,
     handleCancelOrder,
     handleManualSave,
-    handleCloseReport, // New Hook Export
+    handleCloseReport, 
     fetchRooms,
     publicRooms,
     lastSession,
+    handleCraft,
+    setOverlayMode, // NEW
     setState 
   } = useGameState();
 
@@ -253,6 +255,7 @@ export default function App() {
                   activeEffects={state.activeEffects}
                   onlinePlayers={state.network.activePlayers} 
                   zoomLevel={zoomLevel} 
+                  overlayMode={state.overlayMode} // Passed down
                 />
                 
                 <Sidebar
@@ -277,6 +280,7 @@ export default function App() {
                   onBuyLand={handleBuyLand}
                   onBatchBuyLand={handleBatchBuyLand}
                   onSetPreferredSeed={handleSetPreferredSeed}
+                  onCraft={handleCraft}
                   playerId={state.playerId}
                   environment={state.environment}
                   onlinePlayers={state.network.activePlayers} 
@@ -358,6 +362,8 @@ export default function App() {
           onNextDay={handleNextDay}
           zoomLevel={zoomLevel}
           onZoomChange={setZoomLevel}
+          overlayMode={state.overlayMode} // Passed down
+          setOverlayMode={setOverlayMode} // Passed down
       />
     </div>
   );

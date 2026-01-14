@@ -14,7 +14,8 @@ import {
     WorkerData,
     EffectEvent,
     SeasonType,
-    SeasonalStats
+    SeasonalStats,
+    MapOverlay
 } from '../types';
 import * as BuildingSystem from '../systems/buildingSystem';
 import * as FarmingSystem from '../systems/farmingSystem';
@@ -307,9 +308,18 @@ export function useGameState() {
             // Merge stats from simulation
             if (statsUpdate) {
                 Object.entries(statsUpdate).forEach(([key, val]) => {
-                    const k = key as keyof SeasonalStats;
-                    // @ts-ignore
-                    currentStats[k] = (currentStats[k] || 0) + (val as number);
+                    if (key === 'itemProduction') {
+                        const incoming = val as Record<string, number>;
+                        const current = currentStats.itemProduction || {};
+                        Object.entries(incoming).forEach(([itemId, count]) => {
+                            current[itemId] = (current[itemId] || 0) + count;
+                        });
+                        currentStats.itemProduction = current;
+                    } else {
+                        const k = key as keyof SeasonalStats;
+                        // @ts-ignore
+                        currentStats[k] = (currentStats[k] || 0) + (val as number);
+                    }
                 });
             }
 
@@ -332,12 +342,18 @@ export function useGameState() {
                     landExpanded: 0,
                     workersHired: 0,
                     workersFired: 0,
+                    
+                    agricultureYield: 0,
+                    husbandryYield: 0,
+                    fishingYield: 0,
+                    miningYield: 0,
+
                     tier1Crops: 0,
                     tier2Crops: 0,
                     tier3Crops: 0,
-                    animalProducts: 0,
                     tradeRevenue: 0,
-                    tradeExpense: 0
+                    tradeExpense: 0,
+                    itemProduction: {}
                 };
             }
 
@@ -544,6 +560,98 @@ export function useGameState() {
         }
     }
 
+    // --- MERGE BUILDINGS LOGIC ---
+    const handleMergeBuildings = useCallback(() => {
+        setState(prev => {
+            const cells = prev.selectedCells;
+            if (cells.length < 2) {
+                addLog("至少需要选择2个地块才能合并。", { severity: 'warning' });
+                return prev;
+            }
+
+            // 1. Calculate Bounds
+            let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+            cells.forEach(c => {
+                if (c.x < minX) minX = c.x;
+                if (c.x > maxX) maxX = c.x;
+                if (c.y < minY) minY = c.y;
+                if (c.y > maxY) maxY = c.y;
+            });
+
+            const width = maxX - minX + 1;
+            const height = maxY - minY + 1;
+
+            // 2. Check if selection forms a complete rectangle
+            if (cells.length !== width * height) {
+                addLog("选区必须是完整的矩形。", { severity: 'warning' });
+                return prev;
+            }
+
+            // 3. Validate Building Types & Ownership
+            const firstCell = prev.grid[cells[0].y][cells[0].x];
+            const targetType = firstCell.type;
+            
+            // Cannot merge Empty, Camp, or already merged (for now, simplify by disallowing re-merge)
+            if (targetType === CellType.EMPTY || targetType === CellType.CAMP) {
+                addLog("无法合并空地或主基地。", { severity: 'warning' });
+                return prev;
+            }
+
+            for (const c of cells) {
+                const cell = prev.grid[c.y][c.x];
+                if (cell.type !== targetType) {
+                    addLog("只能合并相同类型的建筑。", { severity: 'warning' });
+                    return prev;
+                }
+                if (cell.ownerId !== prev.playerId) {
+                    addLog("只能合并自己的建筑。", { severity: 'warning' });
+                    return prev;
+                }
+                if (cell.mergeData) {
+                    addLog("包含已合并的建筑，请先拆分。", { severity: 'warning' });
+                    return prev;
+                }
+            }
+
+            // 4. Perform Merge
+            const newGrid = prev.grid.map(row => row.map(c => ({...c})));
+            const masterId = `${minX},${minY}`; // Use Top-Left as ID key derived or just use its actual ID
+            const masterCellId = newGrid[minY][minX].id;
+
+            const memberIds = cells.map(c => newGrid[c.y][c.x].id);
+
+            // Update Master
+            newGrid[minY][minX].mergeData = {
+                isMaster: true,
+                masterId: null, // It is the master
+                width,
+                height,
+                memberCells: memberIds
+            };
+
+            // Update Slaves
+            cells.forEach(c => {
+                if (c.x === minX && c.y === minY) return; // Skip master
+                newGrid[c.y][c.x].mergeData = {
+                    isMaster: false,
+                    masterId: masterCellId,
+                    width: 0,
+                    height: 0,
+                    memberCells: []
+                };
+                // Slaves essentially become hidden/proxies visually handled by Cell.tsx
+            });
+
+            // Update Network
+            if (prev.network.isConnected) {
+                cells.forEach(c => syncNetworkCell(newGrid[c.y][c.x]));
+            }
+
+            addLog(`成功合并了 ${width}x${height} 的建筑群！效率提升。`, { severity: 'success' });
+            return { ...prev, grid: newGrid };
+        });
+    }, [state.selectedCells, state.grid, state.playerId]);
+
     const onActionSuccess = useCallback((update: GameState | ((prev: GameState) => GameState)) => {
         setState(prev => {
             const next = typeof update === 'function' ? update(prev) : update;
@@ -569,19 +677,6 @@ export function useGameState() {
     const onToolActionSuccess = useCallback((result: any) => {
         setState(prev => {
             let next = { ...prev };
-            // Manually merge known tool result structure if logic was lifted here,
-            // but useGridInteraction handles state update. 
-            // We need to inject logic into useGridInteraction or handle state update wrapper.
-            // Actually `useGridInteraction` takes `setState` via `onActionSuccess`.
-            // So I should modify `useGridInteraction` to read `statsUpdate` from result.
-            
-            // Wait, useGridInteraction handles `FarmingSystem.handleToolAction` result locally then calls `setState`.
-            // I need to modify `useGridInteraction` to merge stats.
-            
-            // Since I cannot modify useGridInteraction in this response block (I missed it in the list), 
-            // I will assume `handleCellClick` in `useGridInteraction` needs update.
-            // Ah, I missed adding `hooks/useGridInteraction.ts` to the plan.
-            // I will add it now to the response below.
             return next;
         });
     }, []);
@@ -589,27 +684,27 @@ export function useGameState() {
     const handleDevCheat = useCallback(() => {
         setState(prev => {
             const allTechIds = Object.keys(TECHS);
+            // Reveal Map
+            const newGrid = prev.grid.map(row => row.map(c => ({...c, visibility: VisibilityState.VISIBLE})));
+            
             return {
                 ...prev,
+                grid: newGrid,
                 resources: {
                     ...prev.resources,
-                    gold: prev.resources.gold + 10000,
+                    gold: 99999, // Set to 99999 as requested
                     wood: prev.resources.wood + 5000,
                     stamina: prev.resources.maxStamina
                 },
                 unlockedTechs: Array.from(new Set([...prev.unlockedTechs, ...allTechIds])),
             };
         });
-        addLog("DEBUG: 已启用开发者权限。获得 $10,000, 🪵5,000 并解锁全部科技。", { severity: 'success', isSticky: true });
+        addLog("DEBUG: 已启用开发者权限。地图全开，资金设定为 99,999, 🪵5,000 并解锁全部科技。", { severity: 'success', isSticky: true });
     }, [setState, addLog]);
 
     const { handleCellClick, handleSpawnSelect, handleExplore, handleBoxSelect } = useGridInteraction(
         state, 
         (update) => {
-            // Intercept setState to check for stats update if possible?
-            // `update` here is the new GameState. 
-            // `useGridInteraction` constructs the new GameState.
-            // I need to modify `useGridInteraction` to include stats merging logic.
             onActionSuccess(update);
         },
         (msg, type) => addLog(msg, {type: type as any}), 
@@ -660,7 +755,7 @@ export function useGameState() {
              const element = document.getElementById(`cell-${id}`);
              if (element) element.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }, 
-        handleMergeBuildings: () => {}, 
+        handleMergeBuildings, 
         handleSetPreferredSeed: (id: any, s: any) => {
             setState(prev => {
                 const newGrid = prev.grid.map(r => r.map(c => c.id === id ? { ...c, preferredSeed: s } : c));
@@ -681,6 +776,7 @@ export function useGameState() {
         handleHoverCell, fetchRooms, publicRooms, lastSession,
         handlePlaceOrder, handleFillOrder, handleCancelOrder, handleClaimEarnings,
         handleManualSave, handleCloseReport, handleCraft,
+        setOverlayMode: (mode: MapOverlay) => setState(prev => ({ ...prev, overlayMode: mode })),
         setState 
     };
 }

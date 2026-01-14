@@ -9,9 +9,10 @@ import {
     WeatherType, 
     AIModPack, 
     VisibilityState, 
-    SeasonType,
+    SeasonType, 
     AIProvider,
-    CellType
+    CellType,
+    MapOverlay
 } from '../types';
 import * as NetworkSystem from '../systems/networkSystem';
 import * as MapGenerator from '../systems/mapGenerator';
@@ -37,12 +38,19 @@ const initialStats = {
     landExpanded: 0,
     workersHired: 0,
     workersFired: 0,
+    
+    agricultureYield: 0,
+    husbandryYield: 0,
+    fishingYield: 0,
+    miningYield: 0,
+
     tier1Crops: 0,
     tier2Crops: 0,
     tier3Crops: 0,
-    animalProducts: 0,
+    
     tradeRevenue: 0,
-    tradeExpense: 0
+    tradeExpense: 0,
+    itemProduction: {} 
 };
 
 // PERSISTENCE LOGIC (Fallback for Guest)
@@ -115,6 +123,7 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
         null 
     ],
     aiProvider: AIProvider.DEEPSEEK,
+    overlayMode: MapOverlay.NONE,
     showReport: false,
     seasonalStartGold: 600,
     reportData: undefined,

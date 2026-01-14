@@ -1,7 +1,7 @@
 
 import React from 'react';
-import { NetworkState } from '../../types';
-import { ChevronLeft, ChevronRight, Plus, Check, Loader2, PieChart, LayoutGrid, ArrowRightLeft, Bot, ZoomIn, ZoomOut, Minus } from 'lucide-react';
+import { NetworkState, MapOverlay } from '../../types';
+import { ChevronLeft, ChevronRight, Plus, Check, Loader2, PieChart, LayoutGrid, ArrowRightLeft, Bot, ZoomIn, ZoomOut, Minus, Map as MapIcon, Layers, Sprout, Pickaxe, Shield } from 'lucide-react';
 
 export type SheetView = 'DASHBOARD' | 'MAP' | 'EXCHANGE' | 'MANAGEMENT';
 
@@ -13,10 +13,12 @@ interface SheetTabsProps {
     onNextDay: () => void;
     zoomLevel: number;
     onZoomChange: (level: number) => void;
+    overlayMode: MapOverlay;
+    setOverlayMode: (mode: MapOverlay) => void;
 }
 
 export const SheetTabs: React.FC<SheetTabsProps> = ({ 
-    activeView, onViewChange, networkState, playerId, onNextDay, zoomLevel, onZoomChange 
+    activeView, onViewChange, networkState, playerId, onNextDay, zoomLevel, onZoomChange, overlayMode, setOverlayMode
 }) => {
     // Determine Voting Status
     const votes = networkState.turnState?.votes || [];
@@ -51,7 +53,7 @@ export const SheetTabs: React.FC<SheetTabsProps> = ({
     );
 
     return (
-        <div className="h-8 bg-[#f3f2f1] border-t border-gray-300 flex items-center px-2 select-none relative z-50 shadow-[0_-2px_5px_rgba(0,0,0,0.05)]">
+        <div className="h-9 bg-[#f3f2f1] border-t border-gray-300 flex items-center px-2 select-none relative z-50 shadow-[0_-2px_5px_rgba(0,0,0,0.05)]">
             {/* Navigation Arrows (Visual) */}
             <div className="flex items-center text-gray-400 mr-2">
                 <button className="hover:text-gray-600 disabled:opacity-30"><ChevronLeft size={14}/></button>
@@ -88,6 +90,47 @@ export const SheetTabs: React.FC<SheetTabsProps> = ({
 
             {/* Spacer */}
             <div className="flex-1"></div>
+
+            {/* Map Overlay Controls (Moved Here) */}
+            {activeView === 'MAP' && (
+                <div className="flex gap-1 mr-4 bg-gray-200/50 px-2 py-0.5 rounded-full items-center">
+                    <button 
+                        onClick={() => setOverlayMode(overlayMode === MapOverlay.NONE ? MapOverlay.NONE : MapOverlay.NONE)} 
+                        className={`p-1 rounded hover:bg-white ${overlayMode === MapOverlay.NONE ? 'text-black font-bold bg-white shadow-sm' : 'text-gray-500'}`}
+                        title="默认视图"
+                    >
+                        <MapIcon size={12}/>
+                    </button>
+                    <button 
+                        onClick={() => setOverlayMode(overlayMode === MapOverlay.ZONES ? MapOverlay.NONE : MapOverlay.ZONES)} 
+                        className={`p-1 rounded hover:bg-white ${overlayMode === MapOverlay.ZONES ? 'text-indigo-600 font-bold bg-white shadow-sm' : 'text-gray-500'}`}
+                        title="显示区划"
+                    >
+                        <Layers size={12}/>
+                    </button>
+                    <button 
+                        onClick={() => setOverlayMode(overlayMode === MapOverlay.FERTILITY ? MapOverlay.NONE : MapOverlay.FERTILITY)} 
+                        className={`p-1 rounded hover:bg-white ${overlayMode === MapOverlay.FERTILITY ? 'text-green-600 font-bold bg-white shadow-sm' : 'text-gray-500'}`}
+                        title="显示肥力"
+                    >
+                        <Sprout size={12}/>
+                    </button>
+                    <button 
+                        onClick={() => setOverlayMode(overlayMode === MapOverlay.RICHNESS ? MapOverlay.NONE : MapOverlay.RICHNESS)} 
+                        className={`p-1 rounded hover:bg-white ${overlayMode === MapOverlay.RICHNESS ? 'text-amber-600 font-bold bg-white shadow-sm' : 'text-gray-500'}`}
+                        title="显示资源"
+                    >
+                        <Pickaxe size={12}/>
+                    </button>
+                    <button 
+                        onClick={() => setOverlayMode(overlayMode === MapOverlay.OWNERSHIP ? MapOverlay.NONE : MapOverlay.OWNERSHIP)} 
+                        className={`p-1 rounded hover:bg-white ${overlayMode === MapOverlay.OWNERSHIP ? 'text-blue-600 font-bold bg-white shadow-sm' : 'text-gray-500'}`}
+                        title="显示领地"
+                    >
+                        <Shield size={12}/>
+                    </button>
+                </div>
+            )}
 
             {/* Zoom Controls */}
             <div className="flex items-center gap-2 mr-4 bg-gray-200/50 px-2 py-0.5 rounded-full">

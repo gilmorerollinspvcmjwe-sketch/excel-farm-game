@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { CellData, GamePhase, VisibilityState, WeatherType, ZoneData, MapOverlay, EffectEvent, OnlinePlayer } from '../../types';
 import { Cell } from './Cell';
-import { Layers, Sprout, Pickaxe, Map as MapIcon, Shield, Home, MousePointer2 } from 'lucide-react';
+import { Home, MousePointer2 } from 'lucide-react';
 
 interface GridMapProps {
   grid: CellData[][];
@@ -19,7 +19,8 @@ interface GridMapProps {
   playerId?: string;
   activeEffects: EffectEvent[]; 
   onlinePlayers?: OnlinePlayer[]; 
-  zoomLevel: number; // Controlled by Parent now
+  zoomLevel: number; 
+  overlayMode: MapOverlay; // NEW PROP
 }
 
 // Generate consistent color from string
@@ -33,10 +34,9 @@ const stringToColor = (str: string) => {
 }
 
 export const GridMap: React.FC<GridMapProps> = ({ 
-    grid, selectedCell, selectedCells = [], gamePhase, onCellClick, onSpawnSelect, onBoxSelect, onJumpToCamp, onHoverCell, weather, zones = [], playerId = "PLAYER_1", activeEffects = [], onlinePlayers = [], zoomLevel
+    grid, selectedCell, selectedCells = [], gamePhase, onCellClick, onSpawnSelect, onBoxSelect, onJumpToCamp, onHoverCell, weather, zones = [], playerId = "PLAYER_1", activeEffects = [], onlinePlayers = [], zoomLevel, overlayMode
 }) => {
   const [isCtrlPressed, setIsCtrlPressed] = useState(false);
-  const [overlayMode, setOverlayMode] = useState<MapOverlay>(MapOverlay.NONE);
   
   // Drag Selection State
   const [isDragging, setIsDragging] = useState(false);
@@ -217,50 +217,10 @@ export const GridMap: React.FC<GridMapProps> = ({
           </div>
       </div>
 
-      {/* Map Controls (Overlay Switches Only, Zoom moved to Footer) */}
+      {/* Map Controls (Floating Camp Button Only) */}
       <div className="fixed bottom-12 right-4 flex gap-2 z-50">
-           {/* Navigation Controls */}
            <div className="flex gap-1 bg-white/90 p-1 rounded-full shadow-lg border border-gray-200 backdrop-blur mr-2">
                <button onClick={onJumpToCamp} className="p-2 rounded-full hover:bg-blue-100 text-blue-600" title="回到基地"><Home size={16}/></button>
-           </div>
-
-           {/* Overlay Controls */}
-           <div className="flex gap-2 bg-white/90 p-1 rounded-full shadow-lg border border-gray-200 backdrop-blur">
-               <button 
-                    onClick={() => setOverlayMode(overlayMode === MapOverlay.NONE ? MapOverlay.NONE : MapOverlay.NONE)} 
-                    className={`p-2 rounded-full transition-all ${overlayMode === MapOverlay.NONE ? 'bg-gray-200 text-black' : 'hover:bg-gray-100 text-gray-500'}`}
-                    title="默认视图"
-               >
-                   <MapIcon size={16}/>
-               </button>
-               <button 
-                    onClick={() => setOverlayMode(overlayMode === MapOverlay.ZONES ? MapOverlay.NONE : MapOverlay.ZONES)} 
-                    className={`p-2 rounded-full transition-all ${overlayMode === MapOverlay.ZONES ? 'bg-indigo-100 text-indigo-600' : 'hover:bg-gray-100 text-gray-500'}`}
-                    title="显示区划"
-               >
-                   <Layers size={16}/>
-               </button>
-               <button 
-                    onClick={() => setOverlayMode(overlayMode === MapOverlay.FERTILITY ? MapOverlay.NONE : MapOverlay.FERTILITY)} 
-                    className={`p-2 rounded-full transition-all ${overlayMode === MapOverlay.FERTILITY ? 'bg-green-100 text-green-600' : 'hover:bg-gray-100 text-gray-500'}`}
-                    title="显示肥力"
-               >
-                   <Sprout size={16}/>
-               </button>
-               <button 
-                    onClick={() => setOverlayMode(overlayMode === MapOverlay.RICHNESS ? MapOverlay.NONE : MapOverlay.RICHNESS)} 
-                    className={`p-2 rounded-full transition-all ${overlayMode === MapOverlay.RICHNESS ? 'bg-amber-100 text-amber-600' : 'hover:bg-gray-100 text-gray-500'}`}
-                    title="显示资源"
-               >
-                   <Pickaxe size={16}/>
-               </button>
-               <button 
-                    onClick={() => setOverlayMode(overlayMode === MapOverlay.OWNERSHIP ? MapOverlay.NONE : MapOverlay.OWNERSHIP)} 
-                    className={`p-2 rounded-full transition-all ${overlayMode === MapOverlay.OWNERSHIP ? 'bg-blue-100 text-blue-600' : 'hover:bg-gray-100 text-gray-500'}`}
-                    title="显示领地"
-               >
-                   <Shield size={16}/>
-               </button>
            </div>
       </div>
 

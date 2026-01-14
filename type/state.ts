@@ -1,5 +1,5 @@
 
-import { GamePhase, CellType, ToolType, ItemType, AIProvider } from './enums';
+import { GamePhase, CellType, ToolType, ItemType, AIProvider, MapOverlay } from './enums';
 import { CellData, ZoneData } from './buildings';
 import { ResourceState } from './items';
 import { LogEntry, WorkerData, QuestData, NetworkState, AIModPack, EnvironmentState, EffectEvent, SeasonalStats } from './systems';
@@ -44,6 +44,7 @@ export interface GameState {
   activeEffects: EffectEvent[];
   hotbar: (string | null)[]; // NEW: Stores ItemType or ToolType IDs for the belt (8 slots)
   aiProvider: AIProvider; // NEW: Selected AI Model Provider
+  overlayMode: MapOverlay; // NEW: Global map overlay state
 
   // Seasonal Report State
   showReport: boolean;

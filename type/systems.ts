@@ -10,12 +10,21 @@ export interface SeasonalStats {
     landExpanded: number;
     workersHired: number;
     workersFired: number;
+    
+    // Detailed Yields
+    agricultureYield: number; // Crops
+    husbandryYield: number;   // Animal Products
+    fishingYield: number;     // Fish
+    miningYield: number;      // Stones, Ores, Foraging
+    
+    // Quality Tracking
     tier1Crops: number; // Common
     tier2Crops: number; // Uncommon/Rare
     tier3Crops: number; // Legendary
-    animalProducts: number;
+    
     tradeRevenue: number;
     tradeExpense: number;
+    itemProduction: Record<string, number>; // Track specific item counts
 }
 
 export interface MarketOrder {
