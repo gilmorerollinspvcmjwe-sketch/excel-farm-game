@@ -71,13 +71,18 @@ export function useEconomy(
     };
 
     const handleBatchBuyLand = (cells: {x: number, y: number}[]) => {
-        const LAND_COST = 100;
+        const BASE_COST = 100;
         
         setState(prev => {
             let currentGold = prev.resources.gold;
             const newGrid = prev.grid.map(row => row.map(c => ({...c})));
             let boughtCount = 0;
+            let totalCost = 0;
             const syncedCells: CellData[] = [];
+            
+            // Find Base for distance calculation
+            const flatGrid = newGrid.flat();
+            const base = flatGrid.find(c => c.type === CellType.CAMP && c.ownerId === prev.playerId);
             
             let changed = true;
             const pendingCells = [...cells]; 
@@ -106,7 +111,16 @@ export function useEconomy(
                     }
 
                     if (hasOwnedNeighbor) {
-                        if (currentGold >= LAND_COST) {
+                        // Dynamic Price Logic: Base * (1.5 ^ Distance)
+                        let distance = 0;
+                        if (base) {
+                            distance = Math.abs(cell.x - base.x) + Math.abs(cell.y - base.y);
+                        }
+                        // If no base, use distance from "center" or spawn (fallback to 0 if starting fresh)
+                        
+                        const dynamicCost = Math.floor(BASE_COST * Math.pow(1.5, Math.max(0, distance - 2))); // -2 buffer for initial circle
+
+                        if (currentGold >= dynamicCost) {
                             // Update Cell
                             newGrid[target.y][target.x].ownerId = prev.playerId;
                             newGrid[target.y][target.x].visibility = VisibilityState.VISIBLE; 
@@ -114,7 +128,8 @@ export function useEconomy(
                             // Track for Sync
                             syncedCells.push(newGrid[target.y][target.x]);
 
-                            currentGold -= LAND_COST;
+                            currentGold -= dynamicCost;
+                            totalCost += dynamicCost;
                             boughtCount++;
                             pendingCells.splice(i, 1);
                             changed = true; 
@@ -128,14 +143,14 @@ export function useEconomy(
             }
 
             if (boughtCount > 0) {
-                addLog(`购买了 ${boughtCount} 块新土地。`, 'system');
+                addLog(`耗资 $${totalCost} 购买了 ${boughtCount} 块新土地。`, 'system');
                 return {
                     ...prev,
                     grid: newGrid,
                     currentSeasonStats: {
                         ...prev.currentSeasonStats,
                         landExpanded: prev.currentSeasonStats.landExpanded + boughtCount,
-                        tradeExpense: prev.currentSeasonStats.tradeExpense + (boughtCount * LAND_COST)
+                        tradeExpense: prev.currentSeasonStats.tradeExpense + totalCost
                     },
                     resources: { ...prev.resources, gold: currentGold }
                 };

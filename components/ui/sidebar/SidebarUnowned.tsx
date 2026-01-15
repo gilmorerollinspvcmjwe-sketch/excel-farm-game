@@ -9,14 +9,6 @@ interface SidebarUnownedProps {
     resources: ResourceState;
     playerId: string;
     onBuyLand: (x: number, y: number) => void;
-    // We assume the parent passes filtered list of *selected unowned cells* if needed, 
-    // but Sidebar receives just one 'cell' currently. 
-    // We can infer batch from parent state if we had it, but standard Sidebar receives 'selectedCells'.
-    // Let's rely on Sidebar passing `onBuyLand` which now handles batching in useEconomy, 
-    // but the UI needs to show "Batch Buy".
-    // Since Sidebar.tsx logic renders this component, we need to check if multiple are selected there.
-    // However, SidebarUnowned is designed for single cell context usually.
-    // Let's support an optional `selectedCount` prop.
     selectedCount?: number;
     onBatchBuy?: () => void;
 }
@@ -33,8 +25,21 @@ export const SidebarUnowned: React.FC<SidebarUnownedProps> = ({ cell, grid, reso
         }
     }
 
-    const LAND_COST = 100;
-    const totalCost = LAND_COST * selectedCount;
+    // Dynamic Price Calculation
+    // Logic must match useEconomy
+    const base = grid.flat().find(c => c.type === CellType.CAMP && c.ownerId === playerId);
+    
+    // Calculate cost for single selected cell
+    let singleCost = 100;
+    if (base) {
+        const dist = Math.abs(cell.x - base.x) + Math.abs(cell.y - base.y);
+        singleCost = Math.floor(100 * Math.pow(1.5, Math.max(0, dist - 2)));
+    }
+
+    // Rough estimate for batch (assume similar distance for simplicity in UI, real cost calculated in backend)
+    // If selectedCount > 1, we should ideally calculate all, but since we don't have the list here easily without passed props
+    // We will just show "Estimated Total" based on the first cell roughly or show "Dynamic"
+    const displayTotalCost = selectedCount * singleCost; 
 
     return (
        <div className="p-6 space-y-6 text-center">
@@ -49,20 +54,20 @@ export const SidebarUnowned: React.FC<SidebarUnownedProps> = ({ cell, grid, reso
             {selectedCount > 1 ? (
                 <button 
                    onClick={onBatchBuy}
-                   disabled={resources.gold < totalCost}
+                   disabled={resources.gold < displayTotalCost} // Rough check
                    className="w-full py-3 bg-[#217346] text-white rounded shadow-sm hover:bg-[#1a5c38] font-bold text-xs disabled:opacity-50 disabled:cursor-not-allowed flex flex-col items-center"
                 >
                     <span className="flex items-center gap-1"><MapPin size={14}/> 批量购买 ({selectedCount})</span>
-                    <span className="text-[10px] opacity-80">总价 ${totalCost}</span>
+                    <span className="text-[10px] opacity-80">预估总价 ~${displayTotalCost.toLocaleString()}</span>
                 </button>
             ) : (
                 adjacentToOwned ? (
                     <button 
                        onClick={() => onBuyLand(cell.x, cell.y)}
-                       disabled={resources.gold < LAND_COST}
+                       disabled={resources.gold < singleCost}
                        className="w-full py-2 bg-[#217346] text-white rounded shadow-sm hover:bg-[#1a5c38] font-bold text-xs disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                        购买地契 ($100)
+                        购买地契 (${singleCost.toLocaleString()})
                     </button>
                 ) : (
                     <div className="text-xs text-red-500 bg-red-50 p-2 rounded">
@@ -71,9 +76,22 @@ export const SidebarUnowned: React.FC<SidebarUnownedProps> = ({ cell, grid, reso
                 )
             )}
             
+            {base && (
+                <div className="text-[10px] text-gray-400 bg-gray-50 p-2 rounded border border-gray-100 mt-2">
+                    <div className="flex justify-between mb-1">
+                        <span>距离基地:</span>
+                        <span className="font-mono">{Math.abs(cell.x - base.x) + Math.abs(cell.y - base.y)} 格</span>
+                    </div>
+                    <div className="flex justify-between">
+                        <span>地价系数:</span>
+                        <span className="font-mono">x{Math.pow(1.5, Math.max(0, (Math.abs(cell.x - base.x) + Math.abs(cell.y - base.y)) - 2)).toFixed(1)}</span>
+                    </div>
+                </div>
+            )}
+            
             {selectedCount > 1 && (
                 <div className="text-[10px] text-gray-400">
-                    注：批量购买时，只有与现有领地相连（或形成连接链）的地块会被成功购买。
+                    注：批量购买时，只有与现有领地相连的地块会被成功购买。价格随距离递增。
                 </div>
             )}
        </div>

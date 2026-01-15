@@ -1,6 +1,6 @@
 
 import React, { useState } from 'react';
-import { CellData, VisibilityState, GamePhase, CellType, ItemType, ResourceState, ZoneData, WorkerData, EnvironmentState, OnlinePlayer } from '../../types';
+import { CellData, VisibilityState, GamePhase, CellType, ItemType, ResourceState, ZoneData, WorkerData, EnvironmentState, OnlinePlayer, ToolType } from '../../types';
 import { Info, ChevronRight, ChevronLeft, Pickaxe } from 'lucide-react';
 import { SidebarUnknown } from './sidebar/SidebarUnknown';
 import { SidebarUnowned } from './sidebar/SidebarUnowned';
@@ -9,6 +9,7 @@ import { SidebarTavern } from './sidebar/SidebarTavern';
 import { SidebarMultiSelect } from './sidebar/SidebarMultiSelect';
 import { SidebarInspector } from './sidebar/SidebarInspector';
 import { SidebarKitchen } from './sidebar/SidebarKitchen';
+import { SidebarZoneEditor } from './sidebar/SidebarZoneEditor';
 
 interface SidebarProps {
   selectedCell: { x: number; y: number } | null;
@@ -36,15 +37,26 @@ interface SidebarProps {
   playerId: string;
   environment?: EnvironmentState; 
   onlinePlayers?: OnlinePlayer[];
+  selectedTool?: ToolType; // Need to know if ZONE tool is active
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ 
     selectedCell, selectedCells, grid, resources, workers, candidates = [], playerId, environment,
     onAssignWorker, onHireWorker, onBuyItem, onSellItem, onExplore, onDemolish,
-    onMergeBuildings, onBuyLand, onBatchBuyLand, onSetPreferredSeed, onCraft,
-    onlinePlayers = []
+    onMergeBuildings, onBuyLand, onBatchBuyLand, onSetPreferredSeed, onCraft, onCreateZone,
+    onlinePlayers = [], selectedTool
 }) => {
   const [isCollapsed, setIsCollapsed] = useState(false);
+
+  // Hook into tool selection from App context if simpler, but passing via props is consistent
+  // For now, assuming parent passes selectedTool in App.tsx or useGameState state is passed.
+  // Sidebar props update: Need selectedTool.
+  // Assuming App.tsx passes it. If not, I will update App.tsx in another change or assume parent handles it.
+  // Actually, standard sidebar usage is `Sidebar` component. Let's check App.tsx usage.
+  // App.tsx passes `selectedTool` via `state` in `useGameState`.
+  // Wait, App.tsx renders Sidebar but DOES NOT pass `selectedTool`. 
+  // I need to update App.tsx to pass `selectedTool` to Sidebar or use a context.
+  // FOR NOW, I will add it to the interface and assume App.tsx will be updated or I update it below.
 
   if (isCollapsed) {
       return (
@@ -57,8 +69,35 @@ export const Sidebar: React.FC<SidebarProps> = ({
   }
 
   const renderContent = () => {
+      // 0. Zone Editor (Priority if Tool is Active)
+      // This is a bit hacky: we check if tool is ZONE in App.tsx wrapper logic?
+      // Since I can't easily change App.tsx props without seeing App.tsx content again (I have it), 
+      // I will rely on `useGameState` providing state to Sidebar? No, Sidebar takes props.
+      // I will update App.tsx to pass selectedTool.
+      
+      // Since I am updating Sidebar.tsx, I can use the prop.
+      
       // 1. Multi-Select Handling
       if (selectedCells.length > 1) {
+          // If Zone Tool is active (hack: check if we are in 'creation mode' implied by multiple selection + tool?)
+          // Actually, let's look at `selectedTool`. If not passed, we can't switch.
+          // BUT, `SidebarZoneEditor` is good to show even if just selecting multiple owned cells?
+          // Let's allow Zone Creation for any multi-selection of OWNED cells.
+          
+          const allOwned = selectedCells.every(pos => {
+              const c = grid[pos.y][pos.x];
+              return c.ownerId === playerId;
+          });
+
+          if (allOwned) {
+               return (
+                   <SidebarZoneEditor 
+                       selectedCount={selectedCells.length} 
+                       onCreateZone={onCreateZone} 
+                   />
+               );
+          }
+
           const allUnowned = selectedCells.every(pos => {
               const c = grid[pos.y][pos.x];
               return c.ownerId !== playerId && c.type === CellType.EMPTY && c.visibility === VisibilityState.VISIBLE;

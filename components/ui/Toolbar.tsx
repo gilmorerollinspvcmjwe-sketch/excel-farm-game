@@ -5,7 +5,7 @@ import { ITEMS } from '../../data/items';
 import { 
     MousePointer2, Hammer, Droplets, Sprout, Axe, ArrowRight, Hand, Cookie, 
     ZapOff, FlaskConical, Pickaxe, HardHat, Anchor, Plus, X, Package, Trash2,
-    Check, Clock
+    Check, Clock, Layers
 } from 'lucide-react';
 import { IconBarn, DynamicIcon } from '../Icons';
 import { useGameState } from '../../hooks/useGameState'; 
@@ -75,6 +75,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
       if (id === ToolType.FEED) return <Cookie size={size} className="text-amber-600"/>;
       if (id === ToolType.INTERACT) return <Hand size={size} className="text-pink-500"/>;
       if (id === ToolType.FERTILIZE) return <FlaskConical size={size} className="text-purple-500"/>;
+      if (id === ToolType.ZONE) return <Layers size={size} className="text-indigo-600"/>;
 
       // Items
       if (ITEMS[id]) {
@@ -92,7 +93,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           [ToolType.CURSOR]: '选择', [ToolType.HOE]: '耕地', [ToolType.WATER]: '浇水',
           [ToolType.HARVEST]: '收获', [ToolType.GATHER]: '采集', [ToolType.BUILD]: '建造',
           [ToolType.DESTROY]: '铲除', [ToolType.FEED]: '喂食', [ToolType.INTERACT]: '互动',
-          [ToolType.FERTILIZE]: '施肥'
+          [ToolType.FERTILIZE]: '施肥', [ToolType.ZONE]: '区域'
       };
       if (toolMap[id]) return toolMap[id];
       if (ITEMS[id]) return ITEMS[id].name;
@@ -140,7 +141,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
       const availableTools = [
           ToolType.CURSOR, ToolType.HOE, ToolType.WATER, ToolType.HARVEST, 
           ToolType.GATHER, ToolType.BUILD, ToolType.DESTROY, ToolType.FEED, 
-          ToolType.INTERACT, ToolType.FERTILIZE
+          ToolType.INTERACT, ToolType.FERTILIZE, ToolType.ZONE
       ];
 
       const allItems = Object.keys(ITEMS);

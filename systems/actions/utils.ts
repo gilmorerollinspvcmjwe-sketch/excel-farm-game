@@ -21,7 +21,8 @@ export const STAMINA_COSTS: Record<ToolType, number> = {
     [ToolType.INTERACT]: 1,
     [ToolType.HARVEST]: 3,
     [ToolType.DESTROY]: 5,
-    [ToolType.BUILD]: 10 
+    [ToolType.BUILD]: 10,
+    [ToolType.ZONE]: 0
 };
 
 export const createEffect = (cellId: string, content: string, type: 'RESOURCE' | 'CHAT' | 'EMOJI' = 'RESOURCE'): EffectEvent => ({

@@ -15,7 +15,8 @@ import {
     EffectEvent,
     SeasonType,
     SeasonalStats,
-    MapOverlay
+    MapOverlay,
+    ZonePolicy
 } from '../types';
 import * as BuildingSystem from '../systems/buildingSystem';
 import * as FarmingSystem from '../systems/farmingSystem';
@@ -24,6 +25,7 @@ import * as EnvironmentSystem from '../systems/environmentSystem';
 import * as NetworkSystem from '../systems/networkSystem';
 import * as KitchenSystem from '../systems/kitchenSystem'; // NEW
 import * as SaveService from '../services/saveService';
+import { generateWorkerDialogue } from '../services/geminiService'; // NEW
 import { TECHS } from '../data/gameData';
 import { useGameInit } from './useGameInit';
 import { useGridInteraction } from './useGridInteraction';
@@ -244,6 +246,56 @@ export function useGameState() {
         }
     }, [state.network.isConnected, state.network.roomId, setState, addLog]); 
 
+    // --- AI BUBBLE TRIGGER ---
+    useEffect(() => {
+        // Trigger every 8 days if workers exist
+        if (state.day > 1 && state.day % 8 === 0 && state.workers.length > 0) {
+            const randomWorker = state.workers[Math.floor(Math.random() * state.workers.length)];
+            
+            // Generate Dialogue Async
+            generateWorkerDialogue(randomWorker.name, randomWorker.personality, randomWorker.assignedCellId ? "正在工作" : "休息中", state.aiProvider)
+                .then(text => {
+                    setState(prev => {
+                        // 1. Add Effect Bubble
+                        const bubbleEffect: EffectEvent = {
+                            id: `chat-${Date.now()}`,
+                            cellId: randomWorker.assignedCellId || 'camp', // Fallback to 'camp' or handle floating
+                            type: 'CHAT',
+                            content: text,
+                            createdAt: Date.now()
+                        };
+                        
+                        // 2. Update Worker Diary
+                        const updatedWorkers = prev.workers.map(w => {
+                            if (w.id === randomWorker.id) {
+                                return {
+                                    ...w,
+                                    diaryHistory: [{ day: prev.day, content: `"${text}"` }, ...w.diaryHistory].slice(0, 10)
+                                };
+                            }
+                            return w;
+                        });
+
+                        // 3. Add Log
+                        const newLog: LogEntry = {
+                            id: `chat-log-${Date.now()}`,
+                            timestamp: `Day ${prev.day}`,
+                            message: `${randomWorker.name}: ${text}`,
+                            type: 'ai',
+                            workerId: randomWorker.id
+                        };
+
+                        return {
+                            ...prev,
+                            activeEffects: [...prev.activeEffects, bubbleEffect],
+                            workers: updatedWorkers,
+                            logs: [newLog, ...prev.logs].slice(0, 100)
+                        };
+                    });
+                });
+        }
+    }, [state.day]);
+
     // --- CORE SIMULATION ---
     const runSimulation = (environmentState: EnvironmentState) => {
         setState(prev => {
@@ -462,6 +514,39 @@ export function useGameState() {
             selectedBuilding: type 
         }));
         addLog(`已选择: ${BuildingSystem.getBuildingName(type)}，请点击领地内的空地开始建造。`);
+    };
+
+    const handleCreateZone = (name: string, color: string) => {
+        setState(prev => {
+            const selected = prev.selectedCells;
+            if (selected.length === 0) return prev;
+
+            const newZone = {
+                id: `zone-${Date.now()}`,
+                name: name || "新建区域",
+                color: color || "#217346",
+                policy: ZonePolicy.NONE,
+                cells: selected.map(pos => prev.grid[pos.y][pos.x].id)
+            };
+
+            const newGrid = prev.grid.map(row => row.map(c => {
+                if (selected.some(pos => pos.x === c.x && pos.y === c.y)) {
+                    const updatedCell = { ...c, zoneId: newZone.id };
+                    syncNetworkCell(updatedCell); // Sync zone change
+                    return updatedCell;
+                }
+                return c;
+            }));
+
+            addLog(`创建了区域: ${newZone.name} (包含 ${selected.length} 个地块)`, { severity: 'success' });
+
+            return {
+                ...prev,
+                zones: [...prev.zones, newZone],
+                grid: newGrid,
+                selectedTool: ToolType.CURSOR // Reset tool
+            };
+        });
     };
 
     const handleSetHotbarSlot = (index: number, itemId: string | null) => {
@@ -757,8 +842,7 @@ export function useGameState() {
         handleUnlockTech, handleAssignWorker, handleRecruitWorker, handleNextDay,
         handleSpawnSelect, handleBuyItem, handleSellItem, selectTool: (t: any) => setState(prev => ({ ...prev, selectedTool: t })), 
         selectSeed: (s: any) => setState(prev => ({ ...prev, selectedSeed: s })),
-        handleDevCheat, handleExplore, handleDemolish: () => {}, handleCreateZone: () => {},
-        handleUpdateZonePolicy: () => {}, handleBuyLand, handleToggleFoodPolicy,
+        handleDevCheat, handleExplore, handleDemolish: () => {}, handleCreateZone, handleUpdateZonePolicy: () => {}, handleBuyLand, handleToggleFoodPolicy,
         handleRenameWorker, handleFireWorker, handleManualFeed, handleHireWorker, 
         handlePraiseWorker, handleJumpToCell: (id: any) => {
              const element = document.getElementById(`cell-${id}`);

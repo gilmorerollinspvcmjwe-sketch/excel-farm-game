@@ -155,7 +155,8 @@ export enum ToolType {
   INTERACT = 'INTERACT', 
   HARVEST = 'HARVEST', 
   DESTROY = 'DESTROY',
-  BUILD = 'BUILD'
+  BUILD = 'BUILD',
+  ZONE = 'ZONE' // NEW: Zone Tool
 }
 
 export enum SoilState {
