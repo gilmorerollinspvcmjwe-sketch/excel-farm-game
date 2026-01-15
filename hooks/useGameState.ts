@@ -294,7 +294,11 @@ export function useGameState() {
             }
 
             const flatGrid = newGrid?.flat() || [];
-            const hasBase = flatGrid.some(c => c.type === CellType.CAMP && c.ownerId === prev.playerId);
+            // Check for completed Camp OR Camp under construction
+            const hasBase = flatGrid.some(c => 
+                (c.type === CellType.CAMP && c.ownerId === prev.playerId) ||
+                (c.type === CellType.CONSTRUCTION && c.constructionData?.targetBuildingType === CellType.CAMP && c.ownerId === prev.playerId)
+            );
 
             // --- SEASONAL REPORT CHECK ---
             const isNewSeason = (nextDay - 1) % 10 === 0 && nextDay > 1;
@@ -663,9 +667,14 @@ export function useGameState() {
                 });
             }
 
+            // Sync Base Status (Derived)
             if (!next || !next.grid) return next;
             const flatGrid = next.grid.flat();
-            const hasBase = flatGrid.some(c => c.type === CellType.CAMP && c.ownerId === next.playerId);
+            const hasBase = flatGrid.some(c => 
+                (c.type === CellType.CAMP && c.ownerId === next.playerId) ||
+                (c.type === CellType.CONSTRUCTION && c.constructionData?.targetBuildingType === CellType.CAMP && c.ownerId === next.playerId)
+            );
+            
             if (hasBase !== next.hasBase) {
                 return { ...next, hasBase };
             }

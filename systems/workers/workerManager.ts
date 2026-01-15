@@ -360,8 +360,8 @@ export const toggleWorkerAssignment = (state: GameState, cellId: string): { succ
       return { success: false, newState: state, message: "该员工因极度饥饿无法工作！请先喂食。" };
   }
 
-  // Update valid types
-  const validTypes: string[] = [CellType.FARM, CellType.BARN, CellType.WELL, CellType.COMPOST, CellType.SAWMILL, CellType.FISHING_HUT, CellType.CLINIC, CellType.MUSEUM, CellType.KITCHEN];
+  // Update valid types - Added CONSTRUCTION
+  const validTypes: string[] = [CellType.FARM, CellType.BARN, CellType.WELL, CellType.COMPOST, CellType.SAWMILL, CellType.FISHING_HUT, CellType.CLINIC, CellType.MUSEUM, CellType.KITCHEN, CellType.CONSTRUCTION];
   const isValidType = validTypes.includes(cell.type);
   const isResource = cell.type === CellType.EMPTY && cell.resourceAmount > 0;
   

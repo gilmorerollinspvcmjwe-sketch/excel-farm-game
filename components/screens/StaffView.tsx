@@ -5,37 +5,10 @@ import { ITEMS } from '../../data/items';
 import { TRAITS } from '../../data/traits';
 import { FOOD_TAGS } from '../../data/recipes';
 import { BUILDINGS } from '../../data/gameData';
-import { User, Heart, BookOpen, Ban, CheckCircle, Utensils, Smile, UserX, Edit3, ArrowRight, Thermometer, Frown, X, AlertTriangle, Beer, Navigation2, ThumbsUp, ThumbsDown, Filter } from 'lucide-react';
+import { User, Heart, BookOpen, Ban, CheckCircle, Utensils, Smile, UserX, Edit3, Thermometer, Frown, X, AlertTriangle, Beer, ThumbsUp, ThumbsDown, Filter } from 'lucide-react';
 import { DynamicIcon } from '../Icons';
 import { HUNGER_THRESHOLD } from '../../systems/workerSystem';
-
-// --- Avatar Component ---
-const WorkerAvatar: React.FC<{ worker: WorkerData, size?: number, className?: string }> = ({ worker, size = 48, className = "" }) => {
-    const avatarUrl = worker.avatarRef 
-        ? `https://xskonglfdjygjopypipe.supabase.co/storage/v1/object/public/Excel/${worker.avatarRef}.jpg` 
-        : null;
-    
-    if (avatarUrl) {
-        return (
-            <img 
-                src={avatarUrl} 
-                alt={worker.name} 
-                className={`object-cover rounded-lg border-2 border-gray-100 ${className}`}
-                style={{ width: size, height: size }}
-                onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
-            />
-        );
-    }
-
-    return (
-        <div 
-            className={`bg-gray-100 rounded-lg flex items-center justify-center border-2 border-gray-200 text-gray-400 ${className}`}
-            style={{ width: size, height: size }}
-        >
-            <User size={size * 0.6} className={worker.gender === '男' ? "text-blue-400" : "text-pink-400"} />
-        </div>
-    );
-};
+import { Avatar } from '../ui/Avatar'; // Import Shared Avatar
 
 type FoodTab = 'ALL' | 'RAW' | 'DISH' | 'MED';
 
@@ -189,14 +162,7 @@ export const StaffView: React.FC<any> = ({ workers = [], resources, grid, onTogg
                                 `}
                             >
                                 <div className="flex items-center gap-2 overflow-hidden">
-                                    <div className="flex-shrink-0 relative w-[32px] h-[32px]">
-                                        <WorkerAvatar worker={worker} size={32} className="bg-white" />
-                                        {worker.status !== 'ACTIVE' && (
-                                            <div className="absolute inset-0 bg-black/50 flex items-center justify-center rounded-lg z-10">
-                                                <Thermometer size={14} className="text-white"/>
-                                            </div>
-                                        )}
-                                    </div>
+                                    <Avatar worker={worker} size={32} className="bg-white" showStatus={true} />
                                     <div className="min-w-0">
                                         <div className="font-bold text-xs text-gray-800 flex items-center gap-2 truncate">
                                             {worker.name}
@@ -227,7 +193,7 @@ export const StaffView: React.FC<any> = ({ workers = [], resources, grid, onTogg
                         <div className="p-3 border-b border-gray-200 bg-gradient-to-r from-gray-50 to-white flex gap-3 items-start flex-shrink-0">
                             {/* Avatar */}
                             <div className="relative group w-[56px] h-[56px] flex-shrink-0">
-                                <WorkerAvatar worker={selectedWorker} size={56} className="bg-white shadow-sm" />
+                                <Avatar worker={selectedWorker} size={56} className="bg-white shadow-sm" />
                                 <div className="absolute -bottom-1 w-full text-center text-[8px] bg-white/90 text-gray-600 rounded-full border border-gray-200 shadow-sm">{selectedWorker.age}岁</div>
                             </div>
 
@@ -284,7 +250,7 @@ export const StaffView: React.FC<any> = ({ workers = [], resources, grid, onTogg
                                 <div className="text-[9px] text-gray-400 font-bold uppercase">当前岗位</div>
                                 <div className="flex items-center gap-2 text-[10px]">
                                     <div className={`px-2 py-0.5 rounded-full border flex items-center gap-1 max-w-[120px] ${selectedWorker.assignedCellId ? 'bg-green-50 border-green-200 text-green-700' : 'bg-gray-100 border-gray-200 text-gray-500'}`}>
-                                        <div className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${selectedWorker.assignedCellId ? 'bg-green-500 animate-pulse' : 'bg-gray-400'}`}></div>
+                                        <div className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${selectedWorker.assignedCellId ? 'bg-green-50 animate-pulse' : 'bg-gray-400'}`}></div>
                                         <span className="truncate">{getJobName(selectedWorker)}</span>
                                     </div>
                                 </div>

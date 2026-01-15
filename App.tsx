@@ -189,6 +189,7 @@ export default function App() {
               onClose={handleCloseReport}
               aiProvider={state.aiProvider}
               reportData={state.reportData}
+              workers={state.workers}
           />
       )}
 
