@@ -13,7 +13,11 @@ const serializeState = (state: GameState) => {
         workers: state.workers,
         candidates: state.candidates,
         lastTavernRefreshDay: state.lastTavernRefreshDay,
+        
+        // Quests
         quests: state.quests,
+        completedQuestIds: state.completedQuestIds,
+
         mapConfig: state.mapConfig,
         hasBase: state.hasBase,
         environment: state.environment,

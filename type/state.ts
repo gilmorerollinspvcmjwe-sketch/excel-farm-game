@@ -2,7 +2,8 @@
 import { GamePhase, CellType, ToolType, ItemType, AIProvider, MapOverlay } from './enums';
 import { CellData, ZoneData } from './buildings';
 import { ResourceState } from './items';
-import { LogEntry, WorkerData, QuestData, NetworkState, AIModPack, EnvironmentState, EffectEvent, SeasonalStats } from './systems';
+import { LogEntry, WorkerData, NetworkState, AIModPack, EnvironmentState, EffectEvent, SeasonalStats } from './systems';
+import { QuestInstance } from './quests';
 import { MapConfig } from './map';
 
 export interface ClipboardContent {
@@ -35,7 +36,11 @@ export interface GameState {
   workers: WorkerData[];
   candidates: WorkerData[];
   lastTavernRefreshDay: number;
-  quests: QuestData[];
+  
+  // --- QUEST SYSTEM ---
+  quests: QuestInstance[]; 
+  completedQuestIds: string[]; // History of completed Def IDs (for one-time quests)
+
   network: NetworkState;
   activeMods: AIModPack[];
   environment: EnvironmentState;

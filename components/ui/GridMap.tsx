@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { CellData, GamePhase, VisibilityState, WeatherType, ZoneData, MapOverlay, EffectEvent, OnlinePlayer } from '../../types';
 import { Cell } from './Cell';
-import { Home, MousePointer2 } from 'lucide-react';
+import { Home, MousePointer2, BookOpen } from 'lucide-react';
 
 interface GridMapProps {
   grid: CellData[][];
@@ -14,13 +14,15 @@ interface GridMapProps {
   onBoxSelect?: (start: {x: number, y: number}, end: {x: number, y: number}) => void; 
   onJumpToCamp?: () => void; 
   onHoverCell?: (x: number, y: number) => void; 
+  onOpenQuestLog?: () => void; // New
+  hasPendingRewards?: boolean; // New
   weather?: WeatherType;
   zones?: ZoneData[];
   playerId?: string;
   activeEffects: EffectEvent[]; 
   onlinePlayers?: OnlinePlayer[]; 
   zoomLevel: number; 
-  overlayMode: MapOverlay; // NEW PROP
+  overlayMode: MapOverlay; 
 }
 
 // Generate consistent color from string
@@ -34,7 +36,7 @@ const stringToColor = (str: string) => {
 }
 
 export const GridMap: React.FC<GridMapProps> = ({ 
-    grid, selectedCell, selectedCells = [], gamePhase, onCellClick, onSpawnSelect, onBoxSelect, onJumpToCamp, onHoverCell, weather, zones = [], playerId = "PLAYER_1", activeEffects = [], onlinePlayers = [], zoomLevel, overlayMode
+    grid, selectedCell, selectedCells = [], gamePhase, onCellClick, onSpawnSelect, onBoxSelect, onJumpToCamp, onHoverCell, onOpenQuestLog, hasPendingRewards, weather, zones = [], playerId = "PLAYER_1", activeEffects = [], onlinePlayers = [], zoomLevel, overlayMode
 }) => {
   const [isCtrlPressed, setIsCtrlPressed] = useState(false);
   
@@ -217,8 +219,23 @@ export const GridMap: React.FC<GridMapProps> = ({
           </div>
       </div>
 
-      {/* Map Controls (Floating Camp Button Only) */}
+      {/* Floating Controls */}
       <div className="fixed bottom-12 right-4 flex gap-2 z-50">
+           {/* QUEST BOOK */}
+           <div className="relative group">
+                <button 
+                    onClick={onOpenQuestLog} 
+                    className="flex gap-1 bg-amber-50 p-2 rounded-full shadow-lg border border-amber-200 backdrop-blur text-[#3e2723] hover:bg-amber-100 hover:scale-110 transition-all" 
+                    title="开拓者年鉴 (Quests)"
+                >
+                    <BookOpen size={16}/>
+                </button>
+                {hasPendingRewards && (
+                    <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full animate-bounce shadow-sm border border-white"></span>
+                )}
+           </div>
+
+           {/* CAMP JUMP */}
            <div className="flex gap-1 bg-white/90 p-1 rounded-full shadow-lg border border-gray-200 backdrop-blur mr-2">
                <button onClick={onJumpToCamp} className="p-2 rounded-full hover:bg-blue-100 text-blue-600" title="回到基地"><Home size={16}/></button>
            </div>

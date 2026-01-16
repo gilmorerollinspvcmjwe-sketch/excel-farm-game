@@ -17,9 +17,10 @@ import {
 import * as NetworkSystem from '../systems/networkSystem';
 import * as MapGenerator from '../systems/mapGenerator';
 import * as EnvironmentSystem from '../systems/environmentSystem';
+import * as QuestSystem from '../systems/questSystem'; // Import Quest System
 import { registerItem } from '../data/items';
 import { registerBuilding, registerTech } from '../data/gameData';
-import { getCurrentUser } from '../services/authService'; // Import Auth
+import { getCurrentUser } from '../services/authService';
 
 const defaultMapConfig: MapConfig = {
     width: 20,
@@ -94,7 +95,11 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
     workers: [],
     candidates: [], 
     lastTavernRefreshDay: 0, 
+    
+    // Quest Init
     quests: [],
+    completedQuestIds: [],
+
     network: NetworkSystem.initialNetworkState,
     mapConfig: config,
     hasBase: false,
@@ -186,7 +191,10 @@ export function useGameInit() {
         newState.environment.currentWeather = WeatherType.SUNNY;
         newState.environment.nextWeather = EnvironmentSystem.generateNextWeather(WeatherType.SUNNY, SeasonType.SPRING);
 
-        setState(newState);
+        // Initialize Quests
+        const questState = QuestSystem.initializeQuests(newState);
+        
+        setState(questState);
 
         setTimeout(() => {
             const { grid, suggestedStart } = MapGenerator.generateWorld(config);

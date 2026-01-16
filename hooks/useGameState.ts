@@ -23,9 +23,10 @@ import * as FarmingSystem from '../systems/farmingSystem';
 import * as WorkerSystem from '../systems/workerSystem';
 import * as EnvironmentSystem from '../systems/environmentSystem';
 import * as NetworkSystem from '../systems/networkSystem';
-import * as KitchenSystem from '../systems/kitchenSystem'; // NEW
+import * as KitchenSystem from '../systems/kitchenSystem'; 
+import * as QuestSystem from '../systems/questSystem'; // Import Quest System
 import * as SaveService from '../services/saveService';
-import { generateWorkerDialogue } from '../services/geminiService'; // NEW
+import { generateWorkerDialogue } from '../services/geminiService'; 
 import { TECHS } from '../data/gameData';
 import { useGameInit } from './useGameInit';
 import { useGridInteraction } from './useGridInteraction';
@@ -135,7 +136,6 @@ export function useGameState() {
                 setState(prev => ({ ...prev, workers }));
 
                 // FETCH EXISTING WORLD STATE (Important for Drop-in)
-                // Use Ref for gamePhase to avoid dependency loop
                 if (stateRef.current.gamePhase === GamePhase.PLAYING) {
                     const worldCells = await NetworkSystem.fetchWorldCells(roomId);
                     if (worldCells.length > 0) {
@@ -162,7 +162,6 @@ export function useGameState() {
                 }
             };
             
-            // Delay slightly to allow grid generation to finish if just initialized
             if (stateRef.current.gamePhase === GamePhase.PLAYING) {
                 setTimeout(fetchData, 1000);
             } else {
@@ -248,24 +247,18 @@ export function useGameState() {
 
     // --- AI BUBBLE TRIGGER ---
     useEffect(() => {
-        // Trigger every 8 days if workers exist
         if (state.day > 1 && state.day % 8 === 0 && state.workers.length > 0) {
             const randomWorker = state.workers[Math.floor(Math.random() * state.workers.length)];
-            
-            // Generate Dialogue Async
             generateWorkerDialogue(randomWorker.name, randomWorker.personality, randomWorker.assignedCellId ? "正在工作" : "休息中", state.aiProvider)
                 .then(text => {
                     setState(prev => {
-                        // 1. Add Effect Bubble
                         const bubbleEffect: EffectEvent = {
                             id: `chat-${Date.now()}`,
-                            cellId: randomWorker.assignedCellId || 'camp', // Fallback to 'camp' or handle floating
+                            cellId: randomWorker.assignedCellId || 'camp',
                             type: 'CHAT',
                             content: text,
                             createdAt: Date.now()
                         };
-                        
-                        // 2. Update Worker Diary
                         const updatedWorkers = prev.workers.map(w => {
                             if (w.id === randomWorker.id) {
                                 return {
@@ -275,8 +268,6 @@ export function useGameState() {
                             }
                             return w;
                         });
-
-                        // 3. Add Log
                         const newLog: LogEntry = {
                             id: `chat-log-${Date.now()}`,
                             timestamp: `Day ${prev.day}`,
@@ -284,7 +275,6 @@ export function useGameState() {
                             type: 'ai',
                             workerId: randomWorker.id
                         };
-
                         return {
                             ...prev,
                             activeEffects: [...prev.activeEffects, bubbleEffect],
@@ -307,7 +297,6 @@ export function useGameState() {
                 prev.grid, prev.resources, environmentState, prev.zones, prev.workers, prev.playerId, hasAuthority 
             );
 
-            // Host Logic: Sync Workers
             if (prev.network.isConnected && prev.network.isHost && prev.network.roomId) {
                 updatedWorkers.forEach(w => NetworkSystem.syncWorker(prev.network.roomId!, w, prev.playerId));
             }
@@ -346,13 +335,11 @@ export function useGameState() {
             }
 
             const flatGrid = newGrid?.flat() || [];
-            // Check for completed Camp OR Camp under construction
             const hasBase = flatGrid.some(c => 
                 (c.type === CellType.CAMP && c.ownerId === prev.playerId) ||
                 (c.type === CellType.CONSTRUCTION && c.constructionData?.targetBuildingType === CellType.CAMP && c.ownerId === prev.playerId)
             );
 
-            // --- SEASONAL REPORT CHECK ---
             const isNewSeason = (nextDay - 1) % 10 === 0 && nextDay > 1;
             
             let showReport = prev.showReport;
@@ -361,7 +348,6 @@ export function useGameState() {
             let currentStats = { ...prev.currentSeasonStats };
             let statsHistory = [...prev.statsHistory];
 
-            // Merge stats from simulation
             if (statsUpdate) {
                 Object.entries(statsUpdate).forEach(([key, val]) => {
                     if (key === 'itemProduction') {
@@ -381,16 +367,13 @@ export function useGameState() {
 
             if (isNewSeason) {
                 showReport = true;
-                // Add current stats to report data object so UI can use it
                 reportData = {
                     headline: "", 
                     gossip: "",
                     luckyTip: "",
                     stats: currentStats 
                 }; 
-                statsHistory.push({ ...currentStats }); // Archive
-                
-                // Reset stats for next season
+                statsHistory.push({ ...currentStats }); 
                 currentStats = {
                     season: (prev.currentSeasonStats.season || 0) + 1,
                     buildingsConstructed: 0,
@@ -398,12 +381,10 @@ export function useGameState() {
                     landExpanded: 0,
                     workersHired: 0,
                     workersFired: 0,
-                    
                     agricultureYield: 0,
                     husbandryYield: 0,
                     fishingYield: 0,
                     miningYield: 0,
-
                     tier1Crops: 0,
                     tier2Crops: 0,
                     tier3Crops: 0,
@@ -413,7 +394,7 @@ export function useGameState() {
                 };
             }
 
-            const nextState: GameState = {
+            let nextState: GameState = {
                 ...prev,
                 grid: newGrid,
                 resources: { ...newResources, stamina: newResources.maxStamina },
@@ -433,7 +414,10 @@ export function useGameState() {
                 statsHistory: statsHistory
             };
 
-            // AUTO SAVE (Single Player Only & Logged In)
+            // CHECK QUEST PROGRESS ON DAY CHANGE (Optional: could check survival quests)
+            nextState = QuestSystem.checkQuestProgress(nextState, { type: 'HAVE', targetId: 'LAND_COUNT', amount: flatGrid.filter(c=>c.ownerId === prev.playerId).length });
+            // You can add more automated checks here if needed, but actions cover most
+
             if (!prev.network.isConnected && prev.userEmail) {
                 SaveService.saveGameToCloud(prev.playerId, nextState).then(res => {
                     if (!res.success) console.error("Auto-save failed", res.error);
@@ -446,10 +430,8 @@ export function useGameState() {
 
     // --- MANUAL SAVE ---
     const handleManualSave = async () => {
-        if (state.network.isConnected) return; // No manual save in MP
-        
+        if (state.network.isConnected) return; 
         if (state.userEmail) {
-            // Logged In: Cloud Save
             const res = await SaveService.saveGameToCloud(state.playerId, state);
             if (res.success) {
                 addLog("已手动保存至云端。", { type: 'system', severity: 'success' });
@@ -457,7 +439,6 @@ export function useGameState() {
                 addLog(`保存失败: ${res.error}`, { severity: 'critical' });
             }
         } else {
-            // Guest: Local Export
             SaveService.exportSaveToFile(state);
             addLog("已导出存档文件 (.json)。", { type: 'system', severity: 'success' });
         }
@@ -467,26 +448,22 @@ export function useGameState() {
         setState(prev => ({
             ...prev,
             showReport: false,
-            seasonalStartGold: prev.resources.gold // Reset baseline for next season
+            seasonalStartGold: prev.resources.gold 
         }));
     };
 
     // --- NEXT DAY HANDLER ---
     const handleNextDay = () => {
-        // 1. Single Player
         if (!state.network.isConnected) {
             const { newState: newEnvState, logs: envLogs } = EnvironmentSystem.updateEnvironment(state.environment);
             envLogs.forEach(l => addLog(l));
             runSimulation(newEnvState);
             return;
         }
-
-        // 2. Multiplayer Vote
         const roomId = state.network.roomId;
         const currentTs = state.network.turnState;
         if (roomId && currentTs) {
-            if (currentTs.votes.includes(state.playerId)) return; // Already voted
-            
+            if (currentTs.votes.includes(state.playerId)) return;
             const newVotes = [...currentTs.votes, state.playerId];
             setState(prev => ({ ...prev, network: { ...prev.network, turnState: { ...currentTs, votes: newVotes } } }));
             NetworkSystem.updateTurnState(roomId, { ...currentTs, votes: newVotes });
@@ -505,6 +482,17 @@ export function useGameState() {
         }
     }, [state.network.turnState?.turnNumber, state.network.isConnected]);
 
+
+    // --- QUEST CLAIM ---
+    const handleClaimQuest = (questUid: string) => {
+        const res = QuestSystem.claimQuestReward(state, questUid);
+        if (res.success) {
+            setState(res.newState);
+            addLog(`任务奖励领取成功：${res.rewards.join(', ')}`, { severity: 'success' });
+        } else {
+            addLog("领取失败。", { severity: 'warning' });
+        }
+    };
 
     // --- ACTION HANDLERS ---
     const handleBuild = (type: CellType) => {
@@ -532,7 +520,7 @@ export function useGameState() {
             const newGrid = prev.grid.map(row => row.map(c => {
                 if (selected.some(pos => pos.x === c.x && pos.y === c.y)) {
                     const updatedCell = { ...c, zoneId: newZone.id };
-                    syncNetworkCell(updatedCell); // Sync zone change
+                    syncNetworkCell(updatedCell); 
                     return updatedCell;
                 }
                 return c;
@@ -544,7 +532,7 @@ export function useGameState() {
                 ...prev,
                 zones: [...prev.zones, newZone],
                 grid: newGrid,
-                selectedTool: ToolType.CURSOR // Reset tool
+                selectedTool: ToolType.CURSOR 
             };
         });
     };
@@ -592,10 +580,13 @@ export function useGameState() {
     const handleHireWorker = (id: string) => {
         const result = WorkerSystem.hireWorker(state, id);
         if (result.success) {
-            setState(prev => ({
-                ...result.newState,
-                currentSeasonStats: { ...prev.currentSeasonStats, workersHired: prev.currentSeasonStats.workersHired + 1 }
-            }));
+            setState(prev => {
+                const next = QuestSystem.checkQuestProgress(result.newState, { type: 'HIRE', targetId: 'ANY', amount: 1 });
+                return {
+                    ...next,
+                    currentSeasonStats: { ...prev.currentSeasonStats, workersHired: prev.currentSeasonStats.workersHired + 1 }
+                };
+            });
             addLog(result.message, { severity: 'success' });
             const newWorker = result.newState.workers[result.newState.workers.length - 1];
             syncNetworkWorker(newWorker);
@@ -607,7 +598,10 @@ export function useGameState() {
     const handleManualFeed = (workerId: string, foodType: ItemType) => {
         const result = WorkerSystem.manualFeedWorker(state, workerId, foodType);
         if (result.success) {
-            setState(result.newState);
+            setState(prev => {
+                const next = QuestSystem.checkQuestProgress(result.newState, { type: 'INTERACT', targetId: 'ANY', amount: 1 });
+                return next;
+            });
             addLog(result.message, { severity: 'success' });
             const worker = result.newState.workers.find(w => w.id === workerId);
             if (worker) syncNetworkWorker(worker);
@@ -649,16 +643,11 @@ export function useGameState() {
         }
     }
 
-    // --- MERGE BUILDINGS LOGIC ---
     const handleMergeBuildings = useCallback(() => {
         setState(prev => {
             const cells = prev.selectedCells;
-            if (cells.length < 2) {
-                addLog("至少需要选择2个地块才能合并。", { severity: 'warning' });
-                return prev;
-            }
+            if (cells.length < 2) return prev;
 
-            // 1. Calculate Bounds
             let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
             cells.forEach(c => {
                 if (c.x < minX) minX = c.x;
@@ -670,17 +659,14 @@ export function useGameState() {
             const width = maxX - minX + 1;
             const height = maxY - minY + 1;
 
-            // 2. Check if selection forms a complete rectangle
             if (cells.length !== width * height) {
                 addLog("选区必须是完整的矩形。", { severity: 'warning' });
                 return prev;
             }
 
-            // 3. Validate Building Types & Ownership
             const firstCell = prev.grid[cells[0].y][cells[0].x];
             const targetType = firstCell.type;
             
-            // Cannot merge Empty, Camp, or already merged (for now, simplify by disallowing re-merge)
             if (targetType === CellType.EMPTY || targetType === CellType.CAMP) {
                 addLog("无法合并空地或主基地。", { severity: 'warning' });
                 return prev;
@@ -688,39 +674,27 @@ export function useGameState() {
 
             for (const c of cells) {
                 const cell = prev.grid[c.y][c.x];
-                if (cell.type !== targetType) {
-                    addLog("只能合并相同类型的建筑。", { severity: 'warning' });
-                    return prev;
-                }
-                if (cell.ownerId !== prev.playerId) {
-                    addLog("只能合并自己的建筑。", { severity: 'warning' });
-                    return prev;
-                }
-                if (cell.mergeData) {
-                    addLog("包含已合并的建筑，请先拆分。", { severity: 'warning' });
+                if (cell.type !== targetType || cell.ownerId !== prev.playerId || cell.mergeData) {
+                    addLog("合并条件不满足。", { severity: 'warning' });
                     return prev;
                 }
             }
 
-            // 4. Perform Merge
             const newGrid = prev.grid.map(row => row.map(c => ({...c})));
-            const masterId = `${minX},${minY}`; // Use Top-Left as ID key derived or just use its actual ID
+            const masterId = `${minX},${minY}`; 
             const masterCellId = newGrid[minY][minX].id;
-
             const memberIds = cells.map(c => newGrid[c.y][c.x].id);
 
-            // Update Master
             newGrid[minY][minX].mergeData = {
                 isMaster: true,
-                masterId: null, // It is the master
+                masterId: null,
                 width,
                 height,
                 memberCells: memberIds
             };
 
-            // Update Slaves
             cells.forEach(c => {
-                if (c.x === minX && c.y === minY) return; // Skip master
+                if (c.x === minX && c.y === minY) return; 
                 newGrid[c.y][c.x].mergeData = {
                     isMaster: false,
                     masterId: masterCellId,
@@ -728,10 +702,8 @@ export function useGameState() {
                     height: 0,
                     memberCells: []
                 };
-                // Slaves essentially become hidden/proxies visually handled by Cell.tsx
             });
 
-            // Update Network
             if (prev.network.isConnected) {
                 cells.forEach(c => syncNetworkCell(newGrid[c.y][c.x]));
             }
@@ -743,7 +715,7 @@ export function useGameState() {
 
     const onActionSuccess = useCallback((update: GameState | ((prev: GameState) => GameState)) => {
         setState(prev => {
-            const next = typeof update === 'function' ? update(prev) : update;
+            let next = typeof update === 'function' ? update(prev) : update;
             
             if (next.activeEffects.length > prev.activeEffects.length && next.network.isConnected && next.network.roomId) {
                 const newEffects = next.activeEffects.slice(prev.activeEffects.length);
@@ -752,7 +724,6 @@ export function useGameState() {
                 });
             }
 
-            // Sync Base Status (Derived)
             if (!next || !next.grid) return next;
             const flatGrid = next.grid.flat();
             const hasBase = flatGrid.some(c => 
@@ -761,39 +732,34 @@ export function useGameState() {
             );
             
             if (hasBase !== next.hasBase) {
-                return { ...next, hasBase };
+                next = { ...next, hasBase };
             }
+            
+            // Check Land Count Quest on any grid change
+            const ownedLand = flatGrid.filter(c => c.ownerId === next.playerId).length;
+            next = QuestSystem.checkQuestProgress(next, { type: 'HAVE', targetId: 'LAND_COUNT', amount: ownedLand });
+
             return next;
         });
     }, [setState]);
 
-    // Handle Tool Result including Stats
-    const onToolActionSuccess = useCallback((result: any) => {
-        setState(prev => {
-            let next = { ...prev };
-            return next;
-        });
-    }, []);
-
     const handleDevCheat = useCallback(() => {
         setState(prev => {
             const allTechIds = Object.keys(TECHS);
-            // Reveal Map
             const newGrid = prev.grid.map(row => row.map(c => ({...c, visibility: VisibilityState.VISIBLE})));
-            
             return {
                 ...prev,
                 grid: newGrid,
                 resources: {
                     ...prev.resources,
-                    gold: 99999, // Set to 99999 as requested
+                    gold: 99999, 
                     wood: prev.resources.wood + 5000,
                     stamina: prev.resources.maxStamina
                 },
                 unlockedTechs: Array.from(new Set([...prev.unlockedTechs, ...allTechIds])),
             };
         });
-        addLog("DEBUG: 已启用开发者权限。地图全开，资金设定为 99,999, 🪵5,000 并解锁全部科技。", { severity: 'success', isSticky: true });
+        addLog("DEBUG: 已启用开发者权限。", { severity: 'success', isSticky: true });
     }, [setState, addLog]);
 
     const { handleCellClick, handleSpawnSelect, handleExplore, handleBoxSelect } = useGridInteraction(
@@ -805,12 +771,11 @@ export function useGameState() {
         syncNetworkCell
     );
     
-    // --- ECONOMY HOOK ---
     const { 
         handleBuyItem, handleSellItem, handleBuyLand, handleBatchBuyLand, handleUnlockTech, 
         handleToggleFoodPolicy, handlePlaceOrder, handleFillOrder, handleCancelOrder, handleClaimEarnings
     } = useEconomy(
-        state, setState, 
+        state, (update) => onActionSuccess(update), // Wrap with quest checker
         (msg, typeOrOptions) => {
             if (typeof typeOrOptions === 'string') {
                 addLog(msg, { type: typeOrOptions as any });
@@ -821,14 +786,17 @@ export function useGameState() {
         syncNetworkCell
     );
 
-    // --- CRAFTING HOOK (NEW) ---
     const handleCraft = (recipeId: string) => {
         const result = KitchenSystem.craftRecipe(recipeId, state.resources);
         if (result.success) {
-            setState(prev => ({
-                ...prev,
-                resources: result.newResources
-            }));
+            setState(prev => {
+                let next = {
+                    ...prev,
+                    resources: result.newResources
+                };
+                next = QuestSystem.checkQuestProgress(next, { type: 'CRAFT', targetId: recipeId, amount: 1 });
+                return next;
+            });
             addLog(result.message, { severity: 'success' });
         } else {
             addLog(result.message, { severity: 'warning' });
@@ -868,7 +836,7 @@ export function useGameState() {
         setAIProvider, handleCreateRoom, handleJoinRoom, handleLeaveRoom, 
         handleHoverCell, fetchRooms, publicRooms, lastSession,
         handlePlaceOrder, handleFillOrder, handleCancelOrder, handleClaimEarnings,
-        handleManualSave, handleCloseReport, handleCraft,
+        handleManualSave, handleCloseReport, handleCraft, handleClaimQuest,
         setOverlayMode: (mode: MapOverlay) => setState(prev => ({ ...prev, overlayMode: mode })),
         setState 
     };

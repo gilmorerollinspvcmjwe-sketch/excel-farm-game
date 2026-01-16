@@ -99,14 +99,6 @@ export interface WorkerData {
   dialogueQueue?: string[];
 }
 
-export interface QuestData {
-  id: string;
-  title: string;
-  description: string;
-  isCompleted: boolean;
-  reward: Partial<ResourceState>;
-}
-
 export interface LogEntry {
   id: string;
   timestamp: string;

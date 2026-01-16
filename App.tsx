@@ -17,7 +17,8 @@ import { DashboardView } from './components/screens/DashboardView';
 import { ExchangeView } from './components/screens/ExchangeView'; 
 import { AIAgentView } from './components/screens/AIAgentView'; 
 import { StaffView } from './components/screens/StaffView';
-import { SeasonalReport } from './components/ui/SeasonalReport'; // Import Report
+import { SeasonalReport } from './components/ui/SeasonalReport'; 
+import { QuestLog } from './components/ui/QuestLog'; // New
 import { loadGameConfig } from './services/configService';
 import { onAuthStateChange } from './services/authService'; 
 import { Loader2 } from 'lucide-react';
@@ -74,7 +75,8 @@ export default function App() {
     publicRooms,
     lastSession,
     handleCraft,
-    setOverlayMode, // NEW
+    handleClaimQuest, // New
+    setOverlayMode, 
     setState 
   } = useGameState();
 
@@ -82,12 +84,12 @@ export default function App() {
   const [configLoaded, setConfigLoaded] = useState(false);
   const [loadingMsg, setLoadingMsg] = useState("正在连接云端数据库...");
   const [zoomLevel, setZoomLevel] = useState(1.0); 
+  const [showQuestLog, setShowQuestLog] = useState(false); // New State
 
   // --- AUTH LISTENER ---
   useEffect(() => {
       const { data: { subscription } } = onAuthStateChange((user) => {
           if (user) {
-              // User Logged In: Update ID and Email
               console.log("App: User logged in:", user.email);
               setState(prev => ({
                   ...prev,
@@ -95,7 +97,6 @@ export default function App() {
                   userEmail: user.email
               }));
           } else {
-              // User Logged Out: State is usually reset via reload in MainMenu, but just in case
               console.log("App: User logged out");
           }
       });
@@ -117,6 +118,9 @@ export default function App() {
       };
       init();
   }, []);
+
+  // Check for pending rewards
+  const hasPendingRewards = state.quests.some(q => q.isCompleted && !q.isClaimed);
 
   if (!configLoaded) {
       return (
@@ -176,12 +180,10 @@ export default function App() {
   return (
     <div className="flex flex-col h-screen w-screen bg-white overflow-hidden text-gray-800 select-none font-sans relative">
       
-      {/* Seasonal Report Modal */}
+      {/* Modals */}
       {state.showReport && (
           <SeasonalReport 
-              season={state.environment.currentSeason === SeasonType.SPRING ? SeasonType.WINTER : // Previous season logic
-                      state.environment.currentSeason === SeasonType.SUMMER ? SeasonType.SPRING :
-                      state.environment.currentSeason === SeasonType.AUTUMN ? SeasonType.SUMMER : SeasonType.AUTUMN}
+              season={state.environment.currentSeason} // Simplified pass (Logic handled inside)
               nextSeason={state.environment.currentSeason}
               day={state.day}
               profit={state.resources.gold - state.seasonalStartGold}
@@ -190,6 +192,15 @@ export default function App() {
               aiProvider={state.aiProvider}
               reportData={state.reportData}
               workers={state.workers}
+          />
+      )}
+
+      {showQuestLog && (
+          <QuestLog 
+              quests={state.quests}
+              completedIds={state.completedQuestIds}
+              onClose={() => setShowQuestLog(false)}
+              onClaim={handleClaimQuest}
           />
       )}
 
@@ -250,13 +261,15 @@ export default function App() {
                   onBoxSelect={handleBoxSelect}
                   onJumpToCamp={handleJumpToCamp}
                   onHoverCell={handleHoverCell} 
+                  onOpenQuestLog={() => setShowQuestLog(true)} // Pass handler
+                  hasPendingRewards={hasPendingRewards}
                   weather={state.environment.currentWeather}
                   zones={state.zones}
                   playerId={state.playerId}
                   activeEffects={state.activeEffects}
                   onlinePlayers={state.network.activePlayers} 
                   zoomLevel={zoomLevel} 
-                  overlayMode={state.overlayMode} // Passed down
+                  overlayMode={state.overlayMode} 
                 />
                 
                 <Sidebar
@@ -285,6 +298,7 @@ export default function App() {
                   playerId={state.playerId}
                   environment={state.environment}
                   onlinePlayers={state.network.activePlayers} 
+                  selectedTool={state.selectedTool}
                 />
                 
                 {state.gamePhase === GamePhase.PLAYING && (
@@ -363,8 +377,8 @@ export default function App() {
           onNextDay={handleNextDay}
           zoomLevel={zoomLevel}
           onZoomChange={setZoomLevel}
-          overlayMode={state.overlayMode} // Passed down
-          setOverlayMode={setOverlayMode} // Passed down
+          overlayMode={state.overlayMode} 
+          setOverlayMode={setOverlayMode} 
       />
     </div>
   );
