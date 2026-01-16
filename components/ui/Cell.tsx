@@ -208,8 +208,8 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
       <div 
         className={`flex flex-col items-center justify-center w-full h-full p-1 relative transition-all duration-300`}
         style={isMerged && isMaster ? { 
-            width: `calc(${cell.mergeData!.width * 6}rem)`, 
-            height: `calc(${cell.mergeData!.height * 4}rem)`,
+            width: `${cell.mergeData!.width * 100}%`, 
+            height: `${cell.mergeData!.height * 100}%`,
             zIndex: 30, position: 'absolute', top: 0, left: 0,
             background: 'inherit', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
             borderRadius: '0.2rem', border: '2px solid rgba(0,0,0,0.1)',
