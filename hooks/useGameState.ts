@@ -16,7 +16,8 @@ import {
     SeasonType,
     SeasonalStats,
     MapOverlay,
-    ZonePolicy
+    ZonePolicy,
+    SoilState
 } from '../types';
 import * as BuildingSystem from '../systems/buildingSystem';
 import * as FarmingSystem from '../systems/farmingSystem';
@@ -129,13 +130,10 @@ export function useGameState() {
         const isConnected = state.network.isConnected;
 
         if (isConnected && roomId) {
-            
-            // 1. Initial Data Fetch (Workers AND World Cells for drop-in)
             const fetchData = async () => {
                 const workers = await NetworkSystem.fetchWorkers(roomId);
                 setState(prev => ({ ...prev, workers }));
 
-                // FETCH EXISTING WORLD STATE (Important for Drop-in)
                 if (stateRef.current.gamePhase === GamePhase.PLAYING) {
                     const worldCells = await NetworkSystem.fetchWorldCells(roomId);
                     if (worldCells.length > 0) {
@@ -168,7 +166,6 @@ export function useGameState() {
                 fetchData();
             }
 
-            // 2. Subscriptions
             const onConfigUpdate = (config: MapConfig) => {
                 if (stateRef.current.gamePhase === GamePhase.LOBBY && !stateRef.current.network.isHost) {
                     initializeGameRef.current(config);
@@ -414,9 +411,15 @@ export function useGameState() {
                 statsHistory: statsHistory
             };
 
-            // CHECK QUEST PROGRESS ON DAY CHANGE (Optional: could check survival quests)
-            nextState = QuestSystem.checkQuestProgress(nextState, { type: 'HAVE', targetId: 'LAND_COUNT', amount: flatGrid.filter(c=>c.ownerId === prev.playerId).length });
-            // You can add more automated checks here if needed, but actions cover most
+            // CHECK QUEST PROGRESS ON DAY CHANGE
+            const ownedLand = flatGrid.filter(c => c.ownerId === prev.playerId).length;
+            const tilledLand = flatGrid.filter(c => c.ownerId === prev.playerId && c.type === CellType.FARM && c.soilState === SoilState.TILLED).length;
+            const hasWater = newResources.inventory[ItemType.WATER] || 0;
+
+            nextState = QuestSystem.checkQuestProgress(nextState, { type: 'HAVE', targetId: 'LAND_COUNT', amount: ownedLand });
+            nextState = QuestSystem.checkQuestProgress(nextState, { type: 'HAVE', targetId: 'WATER', amount: hasWater });
+            // Add custom check for tilled soil
+            nextState = QuestSystem.checkQuestProgress(nextState, { type: 'HAVE_TILLED_SOIL' as any, targetId: 'FARM', amount: tilledLand });
 
             if (!prev.network.isConnected && prev.userEmail) {
                 SaveService.saveGameToCloud(prev.playerId, nextState).then(res => {
@@ -428,7 +431,6 @@ export function useGameState() {
         });
     };
 
-    // --- MANUAL SAVE ---
     const handleManualSave = async () => {
         if (state.network.isConnected) return; 
         if (state.userEmail) {
@@ -452,7 +454,6 @@ export function useGameState() {
         }));
     };
 
-    // --- NEXT DAY HANDLER ---
     const handleNextDay = () => {
         if (!state.network.isConnected) {
             const { newState: newEnvState, logs: envLogs } = EnvironmentSystem.updateEnvironment(state.environment);
@@ -471,7 +472,6 @@ export function useGameState() {
         }
     };
 
-    // --- TRIGGER SIMULATION ON NETWORK TURN CHANGE ---
     useEffect(() => {
         if (state.network.isConnected && state.network.turnState) {
             const currentTurn = state.network.turnState.turnNumber;
@@ -483,7 +483,6 @@ export function useGameState() {
     }, [state.network.turnState?.turnNumber, state.network.isConnected]);
 
 
-    // --- QUEST CLAIM ---
     const handleClaimQuest = (questUid: string) => {
         const res = QuestSystem.claimQuestReward(state, questUid);
         if (res.success) {
@@ -494,7 +493,6 @@ export function useGameState() {
         }
     };
 
-    // --- ACTION HANDLERS ---
     const handleBuild = (type: CellType) => {
         setState(prev => ({ 
             ...prev, 
@@ -528,12 +526,15 @@ export function useGameState() {
 
             addLog(`创建了区域: ${newZone.name} (包含 ${selected.length} 个地块)`, { severity: 'success' });
 
-            return {
+            // QUEST TRIGGER
+            const next = QuestSystem.checkQuestProgress({
                 ...prev,
                 zones: [...prev.zones, newZone],
                 grid: newGrid,
                 selectedTool: ToolType.CURSOR 
-            };
+            }, { type: 'ACTION', targetId: 'ZONE', amount: 1 });
+
+            return next;
         });
     };
 
@@ -599,7 +600,8 @@ export function useGameState() {
         const result = WorkerSystem.manualFeedWorker(state, workerId, foodType);
         if (result.success) {
             setState(prev => {
-                const next = QuestSystem.checkQuestProgress(result.newState, { type: 'INTERACT', targetId: 'ANY', amount: 1 });
+                let next = QuestSystem.checkQuestProgress(result.newState, { type: 'INTERACT', targetId: 'ANY', amount: 1 });
+                next = QuestSystem.checkQuestProgress(next, { type: 'ACTION', targetId: 'FEED', amount: 1 });
                 return next;
             });
             addLog(result.message, { severity: 'success' });
@@ -644,6 +646,12 @@ export function useGameState() {
     }
 
     const handleMergeBuildings = useCallback(() => {
+        // ... (Merged into useGridInteraction, just stub logic here to be safe or remove if unused, but App uses it. 
+        // Wait, handleMergeBuildings is actually used in Toolbar/Sidebar logic, but useGridInteraction handles the "Box Select" merge. 
+        // Sidebar button logic is handled in `useGridInteraction` box select? No, Sidebar button is just a trigger?
+        // Actually, SidebarMultiSelect calls `onMergeBuildings` which calls this `handleMergeBuildings`. 
+        // We should trigger Quest here too.
+        
         setState(prev => {
             const cells = prev.selectedCells;
             if (cells.length < 2) return prev;
@@ -709,7 +717,10 @@ export function useGameState() {
             }
 
             addLog(`成功合并了 ${width}x${height} 的建筑群！效率提升。`, { severity: 'success' });
-            return { ...prev, grid: newGrid };
+            
+            // QUEST TRIGGER
+            const next = QuestSystem.checkQuestProgress({ ...prev, grid: newGrid }, { type: 'ACTION', targetId: 'MERGE', amount: 1 });
+            return next;
         });
     }, [state.selectedCells, state.grid, state.playerId]);
 
@@ -738,6 +749,10 @@ export function useGameState() {
             // Check Land Count Quest on any grid change
             const ownedLand = flatGrid.filter(c => c.ownerId === next.playerId).length;
             next = QuestSystem.checkQuestProgress(next, { type: 'HAVE', targetId: 'LAND_COUNT', amount: ownedLand });
+
+            // NEW: Check Tilled Land Quest instantly
+            const tilledLand = flatGrid.filter(c => c.ownerId === next.playerId && c.type === CellType.FARM && c.soilState === SoilState.TILLED).length;
+            next = QuestSystem.checkQuestProgress(next, { type: 'HAVE_TILLED_SOIL' as any, targetId: 'FARM', amount: tilledLand });
 
             return next;
         });

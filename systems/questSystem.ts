@@ -5,14 +5,14 @@ import { ITEMS } from '../data/items';
 import { addToInventory } from './actions/utils';
 import { TECHS } from '../data/gameData';
 
-// Helpers to replace templates: "Sell {count} {target}" -> "Sell 5 Wheat"
+// Helpers to replace templates
 export const formatQuestText = (template: string, quest: QuestInstance): string => {
     const def = QUESTS[quest.defId];
     if (!def) return template;
 
     let text = template;
     
-    // Context Variable Replacement (from NPC etc)
+    // Context Variable Replacement
     Object.keys(quest.context).forEach(key => {
         const val = quest.context[key];
         text = text.replace(new RegExp(`{${key}}`, 'g'), String(val));
@@ -26,6 +26,7 @@ export const formatQuestText = (template: string, quest: QuestInstance): string 
         if (targetName === 'LAND_COUNT') targetName = '土地';
         if (targetName === 'ANY_CROP') targetName = '农作物';
         if (targetName === 'ANY') targetName = '物品';
+        if (targetName === 'WATER') targetName = '淡水';
         
         text = text.replace(new RegExp(`{target}`, 'g'), targetName);
         text = text.replace(new RegExp(`{count}`, 'g'), String(goal.count));
@@ -43,8 +44,8 @@ export const formatQuestText = (template: string, quest: QuestInstance): string 
 // Event payload to trigger checks
 export interface QuestEvent {
     type: QuestGoalType;
-    targetId: string; // e.g. "WHEAT", "FARM"
-    amount: number;   // e.g. 5 harvested
+    targetId: string; 
+    amount: number;   
 }
 
 export const checkQuestProgress = (state: GameState, event: QuestEvent): GameState => {
@@ -74,9 +75,8 @@ export const checkQuestProgress = (state: GameState, event: QuestEvent): GameSta
             if (goal.targetId === 'ANY') isMatch = true;
             if (goal.targetId === 'ANY_CROP' && ITEMS[event.targetId]?.category === 'CROP') isMatch = true;
             
-            // Handle State-based Goals (HAVE) differently than Action-based (HARVEST)
-            // 'HAVE' checks snapshot state, usually passed as amount
-            // 'HARVEST', 'SELL', 'BUILD' are accumulative
+            // Special handlers
+            if (goal.type === 'HAVE_TILLED_SOIL') isMatch = true; // State check usually
             
             if (isMatch) {
                 if (goal.type === 'HAVE') {
@@ -105,8 +105,6 @@ export const checkQuestProgress = (state: GameState, event: QuestEvent): GameSta
 
     if (!hasUpdates) return state;
 
-    // Handle Auto-Complete Logic if needed (currently we wait for Claim)
-    
     return {
         ...state,
         quests: newQuests
@@ -121,7 +119,7 @@ export const acceptQuest = (state: GameState, defId: string, context: any = {}):
     
     // Check duplication
     if (state.quests.some(q => q.defId === defId)) return state;
-    if (state.completedQuestIds.includes(defId)) return state; // Already finished history
+    if (state.completedQuestIds.includes(defId)) return state; 
 
     const instance: QuestInstance = {
         uid: `Q-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
@@ -175,11 +173,6 @@ export const claimQuestReward = (state: GameState, questUid: string): { newState
         }
     });
 
-    // Mark Claimed (Move to history or keep as claimed?)
-    // Strategy: Move to completedQuestIds and REMOVE from active quests list to keep it clean.
-    // BUT we might want to show "Just finished" in UI.
-    // Let's remove from quests array and add to history.
-    
     newState.quests = newState.quests.filter(q => q.uid !== questUid);
     newState.completedQuestIds = [...newState.completedQuestIds, def.id];
 
@@ -189,27 +182,27 @@ export const claimQuestReward = (state: GameState, questUid: string): { newState
     return { newState, success: true, rewards: rewardLog };
 };
 
-// Initial Quests Generation (e.g. for New Game)
 export const initializeQuests = (state: GameState): GameState => {
-    // Start with Chapter 1 First Quest
-    const firstQuestId = "MAIN_CH1_01";
+    // Start with TUT_01
+    const firstQuestId = "TUT_01";
     if (QUESTS[firstQuestId]) {
         return acceptQuest(state, firstQuestId);
+    }
+    // Fallback if data missing
+    if (QUESTS["MAIN_CH1_01"]) {
+        return acceptQuest(state, "MAIN_CH1_01");
     }
     return state;
 };
 
-// Check for newly unlocked quests based on conditions
 export const checkForNewQuests = (state: GameState): GameState => {
     let nextState = { ...state };
     const activeDefIds = new Set(nextState.quests.map(q => q.defId));
     const completedIds = new Set(nextState.completedQuestIds || []);
 
     Object.values(QUESTS).forEach(def => {
-        // Skip if active or completed (unless repeatable - logic for later)
         if (activeDefIds.has(def.id) || completedIds.has(def.id)) return;
 
-        // Check Conditions
         if (def.unlockCondition) {
             const { prevQuestId, minDay } = def.unlockCondition;
             
@@ -219,13 +212,11 @@ export const checkForNewQuests = (state: GameState): GameState => {
             // Min Day
             if (minDay && state.day < minDay) return;
         } else {
-            // If No Condition?
-            // For MAIN quests without prevQuestId, usually meant to be starters, but we init starter manually.
-            // Safe to ignore unless we want pool-based.
-            return; 
+            // No Condition = available? 
+            // For now only chain-link via prevQuestId for main quests
+            if (def.category === 'MAIN') return;
         }
 
-        // All checks passed
         nextState = acceptQuest(nextState, def.id);
     });
 

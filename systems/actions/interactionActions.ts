@@ -17,7 +17,11 @@ export const handleFeed = (cell: CellData, resources: ResourceState, staminaCost
             const newResources = deductStamina(consumeRes.newResources, staminaCost);
             newCell.fedToday = true;
             const effects = [createEffect(cell.id, `❤️`, 'EMOJI')];
-            return { success: true, newCell, newResources, actionLog: "喂食成功。", effects };
+            
+            // QUEST TRIGGER
+            const questEvents = [{ type: 'ACTION', targetId: 'FEED', amount: 1 }] as any;
+
+            return { success: true, newCell, newResources, actionLog: "喂食成功。", effects, questEvents };
         } else {
             return { success: false, newCell, newResources: resources, actionLog: `饲料不足 (需要 ${feedCost})！` };
         }

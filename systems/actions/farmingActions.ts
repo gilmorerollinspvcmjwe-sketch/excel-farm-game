@@ -9,6 +9,10 @@ export const handleHoe = (cell: CellData, resources: ResourceState, staminaCost:
     if (cell.type === CellType.FARM) {
         if (cell.soilState === SoilState.UNTILLED) {
             newCell.soilState = SoilState.TILLED;
+            // Trigger QUEST EVENT: HAVE_TILLED_SOIL is a state check, not an action event usually, 
+            // but we can trigger a check refresh or use an action count if we wanted "Till 10 times". 
+            // The tutorial uses "HAVE_TILLED_SOIL 2", which behaves like "HAVE". 
+            // We don't need explicit event if we check state on tick/action, but let's just return success.
             return { success: true, newCell, newResources: deductStamina(resources, staminaCost), actionLog: "土地已耕作。" };
         } else {
             return { success: false, newCell, newResources: resources, actionLog: "这块地已经耕过了。" };
@@ -19,11 +23,32 @@ export const handleHoe = (cell: CellData, resources: ResourceState, staminaCost:
 
 export const handleWater = (cell: CellData, resources: ResourceState, staminaCost: number): ToolResult => {
     const newCell = { ...cell };
+    const mergeSize = (newCell.mergeData?.width || 1) * (newCell.mergeData?.height || 1);
+
     if (cell.type === CellType.FARM) {
         if (cell.soilState === SoilState.TILLED) {
             if (!cell.isWatered) {
+                // CONSUME WATER RESOURCE
+                const waterCost = 1 * mergeSize;
+                const consumeRes = consumeFromInventory(resources, ItemType.WATER, waterCost);
+                
+                if (!consumeRes.success) {
+                    return { success: false, newCell, newResources: resources, actionLog: "没有淡水了！请去河边采集或建造水井。" };
+                }
+
                 newCell.isWatered = true;
-                return { success: true, newCell, newResources: deductStamina(resources, staminaCost), actionLog: "浇水成功。" };
+                const newResources = deductStamina(consumeRes.newResources, staminaCost);
+                
+                // QUEST TRIGGER
+                const questEvents = [{ type: 'WATER_FARM', targetId: 'FARM', amount: 1 }] as any;
+
+                return { 
+                    success: true, 
+                    newCell, 
+                    newResources, 
+                    actionLog: "浇水成功。",
+                    questEvents
+                };
             }
             return { success: false, newCell, newResources: resources, actionLog: "土地已经湿润了。" };
         }
@@ -70,7 +95,11 @@ export const handleSeed = (cell: CellData, resources: ResourceState, staminaCost
             if (fishRes.success) {
                 const newResources = deductStamina(consumeRes.newResources, staminaCost);
                 const effects = [createEffect(cell.id, `🪱 下饵`, 'EMOJI')];
-                return { success: true, newCell: fishRes.newCell, newResources, actionLog: fishRes.message, effects };
+                
+                // QUEST TRIGGER
+                const questEvents = [{ type: 'ACTION', targetId: 'BAIT', amount: 1 }] as any;
+
+                return { success: true, newCell: fishRes.newCell, newResources, actionLog: fishRes.message, effects, questEvents };
             } else {
                 return { success: false, newCell, newResources: resources, actionLog: fishRes.message };
             }
@@ -123,7 +152,11 @@ export const handleSeed = (cell: CellData, resources: ResourceState, staminaCost
             newCell.growth = 0;
             newCell.currentStage = 0;
             newCell.witheringCount = 0;
-            return { success: true, newCell, newResources, actionLog: `种植了: ${ITEMS[plantedCrop].name}` };
+            
+            // QUEST TRIGGER
+            const questEvents = [{ type: 'PLANT', targetId: plantedCrop, amount: 1 }] as any;
+
+            return { success: true, newCell, newResources, actionLog: `种植了: ${ITEMS[plantedCrop].name}`, questEvents };
         }
         return { success: false, newCell, newResources: resources, actionLog: "作物需要种在耕过的空地上。" };
     } 
@@ -144,7 +177,11 @@ export const handleSeed = (cell: CellData, resources: ResourceState, staminaCost
                 newCell.fedToday = false;
                 newCell.interactedToday = false;
                 newCell.manureCount = 0;
-                return { success: true, newCell, newResources, actionLog: `放置了: ${itemDef.name}` };
+
+                // QUEST TRIGGER
+                const questEvents = [{ type: 'PLANT', targetId: selectedSeed, amount: 1 }] as any;
+
+                return { success: true, newCell, newResources, actionLog: `放置了: ${itemDef.name}`, questEvents };
             }
             return { success: false, newCell, newResources: resources, actionLog: "动物需要养在空闲的[畜棚]里。" };
     }

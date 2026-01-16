@@ -27,33 +27,44 @@ export const handleGather = (cell: CellData, resources: ResourceState, staminaCo
         statsUpdate.husbandryYield = amount;
         if(statsUpdate.itemProduction) statsUpdate.itemProduction[ItemType.MANURE] = amount;
 
-        return { success: true, newCell, newResources, actionLog: `清理了 ${amount} 堆粪便。`, effects, statsUpdate };
+        // Quest Trigger: HAVE MANURE
+        const currentManure = newResources.inventory[ItemType.MANURE] || 0;
+        const questEvents = [{ type: 'HAVE', targetId: ItemType.MANURE, amount: currentManure }] as any;
+
+        return { success: true, newCell, newResources, actionLog: `清理了 ${amount} 堆粪便。`, effects, statsUpdate, questEvents };
     }
 
     if (cell.type !== CellType.EMPTY && cell.type !== CellType.CAMP) {
             return { success: false, newCell, newResources: resources, actionLog: "无法在已有建筑上采集资源。" };
     }
-    if (cell.resourceAmount <= 0) {
-        return { success: false, newCell, newResources: resources, actionLog: "该地块资源已枯竭。" };
-    }
     
+    // --- GATHER LOGIC ---
     let droppedItem: ItemType | null = null;
     let amount = 1; 
     let chance = Math.random();
+    let actionDesc = "采集获得";
 
-    if (cell.terrain === TerrainType.MOUNTAIN) {
+    // 1. Water Gathering (Infinite resource if on Water tile)
+    if (cell.terrain === TerrainType.WATER) {
+        droppedItem = ItemType.WATER;
+        amount = 3; // Manual gathering is tedious but gives 3
+        actionDesc = "取水获得";
+    }
+    // 2. Resource Nodes (Finite)
+    else if (cell.resourceAmount <= 0) {
+        return { success: false, newCell, newResources: resources, actionLog: "该地块资源已枯竭。" };
+    }
+    else if (cell.terrain === TerrainType.MOUNTAIN) {
         if (chance < 0.7) droppedItem = ItemType.STONE;
         else if (chance < 0.9) droppedItem = ItemType.COAL;
         else droppedItem = ItemType.IRON_ORE;
-    } else if (cell.biome === BiomeType.FOREST && cell.terrain !== TerrainType.WATER) {
+    } else if (cell.biome === BiomeType.FOREST) {
         if (chance < 0.8) droppedItem = ItemType.WOOD;
         else if (chance < 0.9) droppedItem = ItemType.BERRY;
         else droppedItem = ItemType.HERB;
     } else if (cell.terrain === TerrainType.PLAINS) {
             if (chance < 0.6) droppedItem = ItemType.FIBER;
             else droppedItem = ItemType.BERRY;
-    } else if (cell.terrain === TerrainType.WATER) {
-        return { success: false, newCell, newResources: resources, actionLog: "你需要工具才能在水中作业。" };
     }
 
     if (droppedItem) {
@@ -70,7 +81,11 @@ export const handleGather = (cell: CellData, resources: ResourceState, staminaCo
             return { success: false, newCell, newResources: resources, actionLog: "仓库已满！" };
         }
         const newResources = deductStamina(addRes.newResources, staminaCost);
-        newCell.resourceAmount -= 1;
+        
+        // Deduct resource amount ONLY if it's not Water
+        if (cell.terrain !== TerrainType.WATER) {
+            newCell.resourceAmount -= 1;
+        }
         
         effects.push(createEffect(cell.id, `+${amount} ${ITEMS[droppedItem].name}`));
         
@@ -80,13 +95,18 @@ export const handleGather = (cell: CellData, resources: ResourceState, staminaCo
         }
         statsUpdate.miningYield = amount; // Gathering counts as mining/foraging yield
 
+        // Quest Trigger: HAVE Item
+        const currentTotal = newResources.inventory[droppedItem] || 0;
+        const questEvents = [{ type: 'HAVE', targetId: droppedItem, amount: currentTotal }] as any;
+
         return { 
             success: true, 
             newCell, 
             newResources, 
-            actionLog: `采集获得: ${ITEMS[droppedItem].name} x${amount} (剩余储量: ${newCell.resourceAmount})`,
+            actionLog: `${actionDesc}: ${ITEMS[droppedItem].name} x${amount} ${cell.terrain !== TerrainType.WATER ? `(剩余: ${newCell.resourceAmount})` : ''}`,
             effects,
-            statsUpdate
+            statsUpdate,
+            questEvents
         };
     }
     
@@ -98,6 +118,7 @@ export const handleHarvest = (cell: CellData, resources: ResourceState, staminaC
     const effects = [];
     const mergeSize = (newCell.mergeData?.width || 1) * (newCell.mergeData?.height || 1);
     const statsUpdate: Partial<SeasonalStats> = { itemProduction: {} };
+    const questEvents: any[] = [];
 
     // 1. FISHING HUT HARVEST
     if (cell.type === CellType.FISHING_HUT) {
@@ -115,7 +136,11 @@ export const handleHarvest = (cell: CellData, resources: ResourceState, staminaC
                     statsUpdate.itemProduction[fishItem.item] = fishItem.count;
                 }
                 
-                return { success: true, newCell: fishRes.newCell, newResources, actionLog: fishRes.message, effects, statsUpdate };
+                questEvents.push({ type: 'HARVEST', targetId: fishItem.item, amount: fishItem.count });
+                // Also trigger HAVE check for consistency
+                questEvents.push({ type: 'HAVE', targetId: fishItem.item, amount: newResources.inventory[fishItem.item] || 0 });
+
+                return { success: true, newCell: fishRes.newCell, newResources, actionLog: fishRes.message, effects, statsUpdate, questEvents };
             } else {
                 return { success: false, newCell, newResources: resources, actionLog: "仓库已满！" };
             }
@@ -181,6 +206,10 @@ export const handleHarvest = (cell: CellData, resources: ResourceState, staminaC
             }
 
             effects.push(createEffect(cell.id, `+${totalCount} ${itemName}`));
+            
+            questEvents.push({ type: 'HARVEST', targetId: finalItemId, amount: totalCount });
+            // Also trigger HAVE check
+            questEvents.push({ type: 'HAVE', targetId: finalItemId, amount: newResources.inventory[finalItemId] || 0 });
 
             if (itemDef.regrows) {
                 newCell.readyToHarvest = false;
@@ -194,7 +223,7 @@ export const handleHarvest = (cell: CellData, resources: ResourceState, staminaC
                 newCell.currentStage = 0;
                 newCell.readyToHarvest = false;
             }
-            return { success: true, newCell, newResources, actionLog: msg, effects, statsUpdate };
+            return { success: true, newCell, newResources, actionLog: msg, effects, statsUpdate, questEvents };
         }
 
         if (itemDef.isAnimal && cell.productReady) {
@@ -229,7 +258,10 @@ export const handleHarvest = (cell: CellData, resources: ResourceState, staminaC
                     statsUpdate.itemProduction[finalProduct] = count;
                 }
                 
-                return { success: true, newCell, newResources, actionLog: `收集: ${prodName} x${count}`, effects, statsUpdate };
+                questEvents.push({ type: 'HARVEST', targetId: finalProduct, amount: count });
+                questEvents.push({ type: 'HAVE', targetId: finalProduct, amount: newResources.inventory[finalProduct] || 0 });
+
+                return { success: true, newCell, newResources, actionLog: `收集: ${prodName} x${count}`, effects, statsUpdate, questEvents };
             }
         }
 

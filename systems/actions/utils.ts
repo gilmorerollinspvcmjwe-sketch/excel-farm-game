@@ -1,5 +1,12 @@
 
 import { ResourceState, ItemType, EffectEvent, ToolType, CellData, SeasonalStats } from '../../types';
+import { QuestGoalType } from '../../type/quests'; // Import properly
+
+export interface QuestEvent {
+    type: QuestGoalType;
+    targetId: string; 
+    amount: number;
+}
 
 export interface ToolResult {
     newCell: CellData;
@@ -7,7 +14,8 @@ export interface ToolResult {
     actionLog?: string;
     success: boolean;
     effects?: EffectEvent[];
-    statsUpdate?: Partial<SeasonalStats>; // NEW: Track stats
+    statsUpdate?: Partial<SeasonalStats>; 
+    questEvents?: QuestEvent[]; // NEW: Trigger quests
 }
 
 export const STAMINA_COSTS: Record<ToolType, number> = {
@@ -22,7 +30,8 @@ export const STAMINA_COSTS: Record<ToolType, number> = {
     [ToolType.HARVEST]: 3,
     [ToolType.DESTROY]: 5,
     [ToolType.BUILD]: 10,
-    [ToolType.ZONE]: 0
+    [ToolType.ZONE]: 0,
+    [ToolType.MERGE]: 0
 };
 
 export const createEffect = (cellId: string, content: string, type: 'RESOURCE' | 'CHAT' | 'EMOJI' = 'RESOURCE'): EffectEvent => ({

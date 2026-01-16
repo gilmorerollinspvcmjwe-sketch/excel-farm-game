@@ -13,7 +13,11 @@ export type QuestGoalType =
     | 'EXPLORE'   // Reveal X cells
     | 'TECH'      // Unlock specific tech
     | 'CRAFT'     // Cook/Craft X item
-    | 'INTERACT'; // Interact (Pet/Feed) X times
+    | 'INTERACT'  // Interact (Pet/Feed) X times
+    | 'PLANT'     // NEW: Plant X crops/animals
+    | 'WATER_FARM'// NEW: Water X times
+    | 'HAVE_TILLED_SOIL' // NEW: Check for tilled soil
+    | 'ACTION';   // NEW: Generic actions (MERGE, ZONE, BAIT)
 
 export interface QuestGoal {
     type: QuestGoalType;
