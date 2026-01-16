@@ -966,6 +966,7 @@ export function useGameState() {
         handlePlaceOrder, handleFillOrder, handleCancelOrder, handleClaimEarnings,
         handleManualSave, handleCloseReport, handleCraft, handleClaimQuest,
         setOverlayMode: (mode: MapOverlay) => setState(prev => ({ ...prev, overlayMode: mode })),
+        addLog, // Expose addLog for FacilityManager
         setState 
     };
 }

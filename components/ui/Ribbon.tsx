@@ -23,8 +23,8 @@ interface RibbonProps {
   onUnlockTech: (id: string) => void;
   onDevCheat: () => void; 
   hasBase?: boolean;
-  onViewChange: (view: 'MAP' | 'STAFF') => void;
-  activeView: 'MAP' | 'STAFF';
+  onViewChange: (view: 'MAP' | 'STAFF' | 'MANAGEMENT') => void;
+  activeView: string;
 }
 
 export const Ribbon: React.FC<RibbonProps> = ({ 
@@ -98,6 +98,14 @@ export const Ribbon: React.FC<RibbonProps> = ({
         return (
             <div className="flex items-center px-6 h-full text-gray-500 italic text-sm">
                 正在管理员工档案... (点击上方其他选项卡返回地图)
+            </div>
+        );
+    }
+
+    if (activeView === 'MANAGEMENT') {
+        return (
+            <div className="flex items-center px-6 h-full text-gray-500 italic text-sm">
+                正在管理农场资产与设施... (点击上方其他选项卡返回地图)
             </div>
         );
     }
@@ -330,8 +338,20 @@ export const Ribbon: React.FC<RibbonProps> = ({
         ))}
 
         <button
-            onClick={() => onViewChange('STAFF')}
+            onClick={() => onViewChange('MANAGEMENT')}
             className={`px-4 py-1 text-xs rounded-t transition-colors ml-4
+                ${activeView === 'MANAGEMENT'
+                    ? 'bg-[#f3f2f1] text-[#217346] font-bold'
+                    : 'text-white/90 hover:bg-[#1e6b41]'
+                }
+            `}
+        >
+            设施 (Facilities)
+        </button>
+
+        <button
+            onClick={() => onViewChange('STAFF')}
+            className={`px-4 py-1 text-xs rounded-t transition-colors ml-1
                 ${activeView === 'STAFF'
                     ? 'bg-[#f3f2f1] text-[#217346] font-bold'
                     : 'text-white/90 hover:bg-[#1e6b41]'

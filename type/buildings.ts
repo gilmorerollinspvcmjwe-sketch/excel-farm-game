@@ -8,9 +8,9 @@ import {
   BiomeType, 
   VisibilityState, 
   DiscoveryType, 
-  DisasterType,
-  ZonePolicy,
-  HazardType
+  DisasterType, 
+  ZonePolicy, 
+  HazardType 
 } from './enums';
 
 export interface ZoneData {
@@ -114,4 +114,19 @@ export interface BuildingDef {
   storageBonus?: number;
   iconName?: string;
   buildTime: number; 
+}
+
+// NEW: For Facility Manager View
+export interface FacilityEntry {
+    id: string;
+    type: CellType;
+    name: string;
+    coordinates: { x: number; y: number };
+    zoneId?: string;
+    workerId?: string | null;
+    status: 'ACTIVE' | 'IDLE' | 'BLOCKED' | 'HAZARD' | 'CONSTRUCTION';
+    efficiency: number; // 0-100+
+    progress: number; // 0-100
+    config?: string; // Display string for current item/recipe
+    item?: ItemType; // For filtering
 }

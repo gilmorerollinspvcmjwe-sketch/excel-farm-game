@@ -1,0 +1,280 @@
+
+import React, { useMemo, useCallback } from 'react';
+import { GameState, CellType, ItemType, ToolType, LogEntry, FacilityEntry, HazardType, WeatherType, ZonePolicy } from '../types';
+import { BUILDINGS, ITEMS } from '../data/gameData';
+import * as WorkerSystem from '../systems/workerSystem';
+import { handleToolAction } from '../systems/actions/toolHandler';
+
+export function useFacilityManager(
+    state: GameState,
+    setState: React.Dispatch<React.SetStateAction<GameState>>,
+    addLog: (message: string, options?: Partial<LogEntry>) => void
+) {
+    // --- 1. AGGREGATE FACILITIES ---
+    const facilities = useMemo((): FacilityEntry[] => {
+        const list: FacilityEntry[] = [];
+        const { grid, playerId, environment, zones } = state;
+
+        if (!grid) return [];
+
+        grid.forEach(row => {
+            row.forEach(cell => {
+                // Filter: Owned & Not Empty
+                if (cell.ownerId !== playerId) return;
+                if (cell.type === CellType.EMPTY) return; 
+                
+                // Filter: Only Master Cells for merged buildings
+                if (cell.mergeData && !cell.mergeData.isMaster) return;
+
+                const def = BUILDINGS[cell.type];
+                if (!def) return;
+
+                // --- CALC STATUS ---
+                let status: FacilityEntry['status'] = 'ACTIVE';
+                let progress = 0;
+                let config = '';
+                let efficiency = 100; // Base
+
+                // Hazards override everything
+                if (cell.hazardType && cell.hazardType !== HazardType.NONE) {
+                    status = 'HAZARD';
+                }
+                // Construction
+                else if (cell.type === CellType.CONSTRUCTION) {
+                    status = 'CONSTRUCTION';
+                    if (cell.constructionData) {
+                        progress = Math.floor((cell.constructionData.currentProgress / cell.constructionData.totalDuration) * 100);
+                        config = `目标: ${BUILDINGS[cell.constructionData.targetBuildingType]?.name || '未知'}`;
+                    }
+                }
+                // Blocked (Output full)
+                else if (cell.readyToHarvest || cell.productReady || cell.fishingData?.caughtItem) {
+                    status = 'BLOCKED';
+                    progress = 100;
+                    config = '产出待收集';
+                }
+                // Idle (Needs worker but has none)
+                else if (def.workerCapacity > 0 && !cell.workerId) {
+                    status = 'IDLE';
+                }
+
+                // --- CALC PROGRESS & CONFIG ---
+                if (cell.type === CellType.FARM && cell.item) {
+                    config = ITEMS[cell.item]?.name || cell.item;
+                    progress = Math.floor(cell.growth);
+                } else if (cell.type === CellType.BARN && cell.item) {
+                    config = ITEMS[cell.item]?.name || cell.item;
+                    progress = Math.floor(cell.growth);
+                } else if (cell.type === CellType.FISHING_HUT && cell.fishingData) {
+                    config = cell.fishingData.activeBait ? ITEMS[cell.fishingData.activeBait]?.name : (cell.fishingData.isFishing ? '捕鱼中' : '无诱饵');
+                    progress = cell.fishingData.isFishing ? 50 : 0; // Rough estimate
+                } else if (cell.preferredSeed) {
+                    config = `偏好: ${ITEMS[cell.preferredSeed]?.name || cell.preferredSeed}`;
+                }
+
+                // --- CALC EFFICIENCY (Simplified Estimate) ---
+                // Base fertility
+                efficiency = Math.floor(cell.fertility * 100);
+                
+                // Modifiers
+                if (cell.fertilizerTurns && cell.fertilizerTurns > 0) efficiency += 80;
+                
+                // Weather
+                if (environment) {
+                    if (environment.currentWeather === WeatherType.RAIN) efficiency += 20;
+                    if (environment.currentWeather === WeatherType.DROUGHT) efficiency -= 30;
+                    if (environment.currentWeather === WeatherType.SNOW) efficiency -= 100; // Freeze
+                }
+
+                // Zone Policy
+                if (cell.zoneId && zones) {
+                    const zone = zones.find(z => z.id === cell.zoneId);
+                    if (zone) {
+                        if (zone.policy === ZonePolicy.AGRICULTURE_SUPPORT && def.category === 'FOOD') efficiency += 20;
+                    }
+                }
+                
+                // Merge Bonus
+                if (cell.mergeData && cell.mergeData.isMaster) {
+                    efficiency += (cell.mergeData.width * cell.mergeData.height * 5);
+                }
+
+                list.push({
+                    id: cell.id,
+                    type: cell.type,
+                    name: def.name,
+                    coordinates: { x: cell.x, y: cell.y },
+                    zoneId: cell.zoneId,
+                    workerId: cell.workerId,
+                    status,
+                    efficiency,
+                    progress,
+                    config,
+                    item: cell.item
+                });
+            });
+        });
+
+        return list;
+    }, [state.grid, state.workers, state.playerId, state.environment, state.zones]);
+
+    // --- 2. BATCH OPERATIONS ---
+
+    const batchAssignWorkers = useCallback((facilityIds: string[]) => {
+        if (facilityIds.length === 0) return;
+
+        setState(prev => {
+            let currentState = { ...prev };
+            let successCount = 0;
+
+            // Iterate through requested IDs
+            facilityIds.forEach(id => {
+                // Find facility in current state snapshot
+                let cellExists = false;
+                let cellData = null;
+                
+                // Need to find the cell (ID lookup not efficient in 2D array but necessary)
+                for(let r=0; r<currentState.grid.length; r++) {
+                    for(let c=0; c<currentState.grid[0].length; c++) {
+                        if (currentState.grid[r][c].id === id) {
+                            cellData = currentState.grid[r][c];
+                            cellExists = true;
+                            break;
+                        }
+                    }
+                    if (cellExists) break;
+                }
+
+                if (!cellExists || !cellData) return;
+                
+                // Only try to assign if currently empty
+                if (!cellData.workerId) {
+                    // Reuse existing single-assign logic which finds first idle worker
+                    const res = WorkerSystem.toggleWorkerAssignment(currentState, id);
+                    if (res.success) {
+                        currentState = res.newState;
+                        successCount++;
+                    }
+                }
+            });
+
+            if (successCount > 0) {
+                addLog(`批量分配了 ${successCount} 名员工。`, { severity: 'success' });
+                return currentState;
+            }
+            addLog("没有可用员工或选中的设施已满员。", { severity: 'warning' });
+            return prev;
+        });
+    }, [setState, addLog]);
+
+    const batchDismissWorkers = useCallback((facilityIds: string[]) => {
+        if (facilityIds.length === 0) return;
+
+        setState(prev => {
+            let currentState = { ...prev };
+            let successCount = 0;
+
+            facilityIds.forEach(id => {
+                // Check if cell has worker
+                let hasWorker = false;
+                let cellData = null;
+                for(let r=0; r<currentState.grid.length; r++) {
+                    for(let c=0; c<currentState.grid[0].length; c++) {
+                        if (currentState.grid[r][c].id === id) {
+                            cellData = currentState.grid[r][c];
+                            if (cellData.workerId) hasWorker = true;
+                            break;
+                        }
+                    }
+                    if (hasWorker) break;
+                }
+
+                if (hasWorker) {
+                    // Use toggle to unassign
+                    const res = WorkerSystem.toggleWorkerAssignment(currentState, id);
+                    if (res.success) {
+                        currentState = res.newState;
+                        successCount++;
+                    }
+                }
+            });
+
+            if (successCount > 0) {
+                addLog(`批量撤回了 ${successCount} 个岗位的员工。`, { severity: 'success' });
+                return currentState;
+            }
+            return prev;
+        });
+    }, [setState, addLog]);
+
+    const batchSetConfig = useCallback((facilityIds: string[], seed: ItemType | undefined) => {
+        if (facilityIds.length === 0) return;
+
+        setState(prev => {
+            const newGrid = prev.grid.map(row => row.map(cell => {
+                if (facilityIds.includes(cell.id)) {
+                    return { ...cell, preferredSeed: seed };
+                }
+                return cell;
+            }));
+            
+            const seedName = seed ? ITEMS[seed]?.name : "自动托管";
+            addLog(`已将 ${facilityIds.length} 个设施的生产偏好设置为: ${seedName}`, { severity: 'success' });
+            return { ...prev, grid: newGrid };
+        });
+    }, [setState, addLog]);
+
+    const batchDemolish = useCallback((facilityIds: string[]) => {
+        if (facilityIds.length === 0) return;
+        if (!confirm(`确定要拆除这 ${facilityIds.length} 个建筑吗？此操作不可撤销。`)) return;
+
+        setState(prev => {
+            let currentGrid = prev.grid.map(row => row.map(c => ({...c}))); // Clone Grid
+            let currentRes = { ...prev.resources };
+            let successCount = 0;
+
+            // Find coordinates for all IDs first
+            const targets: {x: number, y: number}[] = [];
+            currentGrid.forEach(row => row.forEach(c => {
+                if (facilityIds.includes(c.id)) targets.push({x: c.x, y: c.y});
+            }));
+
+            // Execute Demolish
+            targets.forEach(({x, y}) => {
+                const cell = currentGrid[y][x];
+                // Reuse existing destroy tool logic
+                // ignoreStamina = true for administrative actions (simplified)
+                const res = handleToolAction(cell, ToolType.DESTROY, null, currentRes, { ignoreStamina: true, playerId: prev.playerId });
+                
+                if (res.success) {
+                    currentGrid[y][x] = res.newCell;
+                    currentRes = res.newResources;
+                    
+                    // Handle Merged Members clearing (Extra cells return from destroy logic)
+                    if (res.extraCells) {
+                        res.extraCells.forEach(ex => {
+                            if (currentGrid[ex.y] && currentGrid[ex.y][ex.x]) {
+                                currentGrid[ex.y][ex.x] = { ...currentGrid[ex.y][ex.x], ...ex };
+                            }
+                        });
+                    }
+                    successCount++;
+                }
+            });
+
+            if (successCount > 0) {
+                addLog(`批量拆除了 ${successCount} 个建筑。`, { severity: 'success' });
+                return { ...prev, grid: currentGrid, resources: currentRes };
+            }
+            return prev;
+        });
+    }, [setState, addLog]);
+
+    return {
+        facilities,
+        batchAssignWorkers,
+        batchDismissWorkers,
+        batchSetConfig,
+        batchDemolish
+    };
+}

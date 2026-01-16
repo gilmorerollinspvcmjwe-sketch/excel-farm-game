@@ -15,10 +15,10 @@ import { ChatBox } from './components/ui/ChatBox';
 import { SheetTabs, SheetView } from './components/ui/SheetTabs'; 
 import { DashboardView } from './components/screens/DashboardView'; 
 import { ExchangeView } from './components/screens/ExchangeView'; 
-import { AIAgentView } from './components/screens/AIAgentView'; 
+import { FacilityManager } from './components/screens/FacilityManager'; 
 import { StaffView } from './components/screens/StaffView';
 import { SeasonalReport } from './components/ui/SeasonalReport'; 
-import { QuestLog } from './components/ui/QuestLog'; // New
+import { QuestLog } from './components/ui/QuestLog'; 
 import { loadGameConfig } from './services/configService';
 import { onAuthStateChange } from './services/authService'; 
 import { Loader2 } from 'lucide-react';
@@ -69,14 +69,16 @@ export default function App() {
     handlePlaceOrder,
     handleFillOrder,
     handleCancelOrder,
+    handleClaimEarnings,
     handleManualSave,
     handleCloseReport, 
     fetchRooms,
     publicRooms,
     lastSession,
     handleCraft,
-    handleClaimQuest, // New
-    setOverlayMode, 
+    handleClaimQuest, 
+    setOverlayMode,
+    addLog, 
     setState 
   } = useGameState();
 
@@ -84,7 +86,7 @@ export default function App() {
   const [configLoaded, setConfigLoaded] = useState(false);
   const [loadingMsg, setLoadingMsg] = useState("正在连接云端数据库...");
   const [zoomLevel, setZoomLevel] = useState(1.0); 
-  const [showQuestLog, setShowQuestLog] = useState(false); // New State
+  const [showQuestLog, setShowQuestLog] = useState(false); 
 
   // --- AUTH LISTENER ---
   useEffect(() => {
@@ -172,8 +174,6 @@ export default function App() {
               }
           }
           
-          // Log it?
-          // addLog not directly available here in App, but okay.
           return { ...prev, grid: newGrid };
       });
   };
@@ -242,7 +242,7 @@ export default function App() {
       {/* Modals */}
       {state.showReport && (
           <SeasonalReport 
-              season={state.environment.currentSeason} // Simplified pass (Logic handled inside)
+              season={state.environment.currentSeason} 
               nextSeason={state.environment.currentSeason}
               day={state.day}
               profit={state.resources.gold - state.seasonalStartGold}
@@ -293,8 +293,8 @@ export default function App() {
         onUnlockTech={handleUnlockTech}
         onDevCheat={handleDevCheat}
         hasBase={state.hasBase}
-        onViewChange={(view) => setActiveView(view === 'STAFF' ? 'STAFF' : 'MAP')} 
-        activeView={activeView === 'STAFF' ? 'STAFF' : 'MAP'} 
+        onViewChange={(view) => setActiveView(view as any)} 
+        activeView={activeView} 
       />
 
       <div className="flex flex-1 overflow-hidden relative bg-[#f3f2f1]">
@@ -320,7 +320,7 @@ export default function App() {
                   onBoxSelect={handleBoxSelect}
                   onJumpToCamp={handleJumpToCamp}
                   onHoverCell={handleHoverCell} 
-                  onOpenQuestLog={() => setShowQuestLog(true)} // Pass handler
+                  onOpenQuestLog={() => setShowQuestLog(true)} 
                   hasPendingRewards={hasPendingRewards}
                   weather={state.environment.currentWeather}
                   zones={state.zones}
@@ -354,7 +354,7 @@ export default function App() {
                   onBatchBuyLand={handleBatchBuyLand}
                   onSetPreferredSeed={handleSetPreferredSeed}
                   onCraft={handleCraft}
-                  onSplit={handleSplit} // Wire up Split
+                  onSplit={handleSplit}
                   playerId={state.playerId}
                   environment={state.environment}
                   onlinePlayers={state.network.activePlayers} 
@@ -388,21 +388,27 @@ export default function App() {
                 onPlaceOrder={handlePlaceOrder}
                 onFillOrder={handleFillOrder}
                 onCancelOrder={handleCancelOrder}
+                handleClaimEarnings={handleClaimEarnings}
             />
         )}
 
+        {/* SHEET 4: FACILITY MANAGER (Replaced AIAgentView) */}
         {activeView === 'MANAGEMENT' && (
-            <AIAgentView 
-                workers={state.workers} 
-                resources={state.resources}
-                grid={state.grid}
+            <FacilityManager 
+                state={state} 
+                setState={setState} 
+                addLog={addLog}
+                onJumpToCell={(id) => {
+                    setActiveView('MAP');
+                    setTimeout(() => handleJumpToCell(id), 100);
+                }}
             />
         )}
 
         {activeView === 'STAFF' && (
             <StaffView 
                 workers={state.workers} 
-                resources={state.resources}
+                resources={state.resources} 
                 grid={state.grid}
                 onToggleFoodPolicy={handleToggleFoodPolicy}
                 onRenameWorker={handleRenameWorker}
