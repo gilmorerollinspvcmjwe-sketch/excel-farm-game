@@ -15,8 +15,8 @@ export const processDayCycle = (
     environment: EnvironmentState | undefined,
     zones: any[] | undefined,
     workers: WorkerData[],
-    playerId: string, // NEW: Current Player ID
-    isHost: boolean   // NEW: Is Host
+    playerId: string, 
+    isHost: boolean   
 ): { newGrid: CellData[][], newResources: ResourceState, income: number, structuredLogs: StructuredLog[], updatedWorkers: WorkerData[], effects: EffectEvent[], statsUpdate: Partial<SeasonalStats> } => {
     let income = 0; 
     let cycleStructuredLogs: StructuredLog[] = [];
@@ -25,7 +25,6 @@ export const processDayCycle = (
     let newRes = { ...currentResources, stamina: currentResources.maxStamina };
     let newWorkers = [...workers];
     
-    // Stats tracking for this cycle
     const cycleStats: Partial<SeasonalStats> = {
         buildingsConstructed: 0,
         tier1Crops: 0,
@@ -55,7 +54,6 @@ export const processDayCycle = (
         cycleEffects.push(...automationResult.effects);
     }
     
-    // Merge Automation Stats
     if (automationResult.statsUpdate) {
         Object.entries(automationResult.statsUpdate).forEach(([key, val]) => {
             if (key === 'itemProduction') {
@@ -86,8 +84,14 @@ export const processDayCycle = (
             return cell; 
         }
 
+        // SKIP NON-MASTER CELLS
+        if (cell.mergeData && !cell.mergeData.isMaster) {
+            return cell;
+        }
+
         let newCell = { ...cell };
         const bDef = BUILDINGS[newCell.type];
+        const mergeSize = newCell.mergeData ? (newCell.mergeData.width * newCell.mergeData.height) : 1;
         
         // --- CONSTRUCTION LOGIC ---
         if (newCell.type === CellType.CONSTRUCTION && newCell.constructionData && newCell.workerId) {
@@ -113,8 +117,8 @@ export const processDayCycle = (
                     cycleStructuredLogs.push({ message: `${targetDef.name} 建造完成！工人已释放。`, severity: 'success', cellId: newCell.id });
                 }
 
-                if (targetDef.storageBonus) newRes.storageCapacity += targetDef.storageBonus;
-                if (targetDef.type === CellType.HOUSE) newRes.maxPopulation += 2;
+                if (targetDef.storageBonus) newRes.storageCapacity += targetDef.storageBonus * mergeSize;
+                if (targetDef.type === CellType.HOUSE) newRes.maxPopulation += 2 * mergeSize;
                 if (targetDef.type === CellType.CAMP) newRes.maxPopulation += 1;
                 if (targetDef.type === CellType.FISHING_HUT) newCell.fishingData = FishingSystem.initializeFishingHut();
 
@@ -158,14 +162,21 @@ export const processDayCycle = (
                  if (newCell.growth >= 100 && newCell.fedToday && !newCell.productReady) {
                      if (Math.random() < (newCell.happiness / 100)) {
                          newCell.productReady = true;
-                         newCell.productCount = getRandomInt(itemDef.productMin || 1, itemDef.productMax || 1);
-                         cycleStructuredLogs.push({ message: `${newCell.id} 的 ${itemDef.name} 产出了副产品。`, severity: 'normal', cellId: newCell.id });
+                         // Scale yield by Merge Size
+                         const baseYield = getRandomInt(itemDef.productMin || 1, itemDef.productMax || 1);
+                         newCell.productCount = baseYield * mergeSize;
+                         cycleStructuredLogs.push({ message: `${newCell.id} 的 ${itemDef.name} 产出了副产品 x${newCell.productCount}。`, severity: 'normal', cellId: newCell.id });
                      }
                  }
                  newCell.fedToday = false;
              }
         }
         newCell.isWatered = false;
+        
+        if ((newCell.fertilizerTurns || 0) > 0) {
+            newCell.fertilizerTurns = (newCell.fertilizerTurns || 0) - 1;
+        }
+
         return newCell;
     }));
 
@@ -189,6 +200,6 @@ export const processDayCycle = (
         structuredLogs: cycleStructuredLogs, 
         updatedWorkers: newWorkers, 
         effects: cycleEffects,
-        statsUpdate: cycleStats // Return stats
+        statsUpdate: cycleStats
     };
 };

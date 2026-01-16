@@ -15,7 +15,8 @@ export interface ToolResult {
     success: boolean;
     effects?: EffectEvent[];
     statsUpdate?: Partial<SeasonalStats>; 
-    questEvents?: QuestEvent[]; // NEW: Trigger quests
+    questEvents?: QuestEvent[]; 
+    extraCells?: CellData[]; // NEW: For updating neighbors (e.g. destroy merge)
 }
 
 export const STAMINA_COSTS: Record<ToolType, number> = {

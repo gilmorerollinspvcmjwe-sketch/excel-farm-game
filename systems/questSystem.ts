@@ -1,5 +1,5 @@
 
-import { GameState, QuestDef, QuestInstance, QuestGoal, QuestGoalType, CellType, ItemType } from '../types';
+import { GameState, QuestDef, QuestInstance, QuestGoal, QuestGoalType, CellType, ItemType, SoilState } from '../types';
 import { QUESTS } from '../data/quests';
 import { ITEMS } from '../data/items';
 import { addToInventory } from './actions/utils';
@@ -113,6 +113,42 @@ export const checkQuestProgress = (state: GameState, event: QuestEvent): GameSta
 
 // --- MANAGEMENT ---
 
+// Helper to scan state for initial progress
+const evaluateInitialProgress = (state: GameState, def: QuestDef): number[] => {
+    return def.goals.map(goal => {
+        // Inventory Check
+        if (goal.type === 'HAVE') {
+            if (goal.targetId === 'LAND_COUNT') {
+                return state.grid.flat().filter(c => c.ownerId === state.playerId).length;
+            }
+            return state.resources.inventory[goal.targetId as ItemType] || 0;
+        }
+        
+        // Building Check
+        if (goal.type === 'BUILD') {
+            return state.grid.flat().filter(c => c.type === goal.targetId && c.ownerId === state.playerId).length;
+        }
+
+        // Planting Check
+        if (goal.type === 'PLANT') {
+            return state.grid.flat().filter(c => c.item === goal.targetId && c.ownerId === state.playerId).length;
+        }
+
+        // Tilled Soil Check
+        if (goal.type === 'HAVE_TILLED_SOIL') {
+            return state.grid.flat().filter(c => 
+                c.type === CellType.FARM && 
+                c.soilState === SoilState.TILLED && 
+                c.ownerId === state.playerId
+            ).length;
+        }
+
+        // For action-based goals (WATER_FARM, HARVEST, ACTION), we cannot retroactive easily without stats history.
+        // We default to 0.
+        return 0;
+    });
+};
+
 export const acceptQuest = (state: GameState, defId: string, context: any = {}): GameState => {
     const def = QUESTS[defId];
     if (!def) return state;
@@ -121,12 +157,16 @@ export const acceptQuest = (state: GameState, defId: string, context: any = {}):
     if (state.quests.some(q => q.defId === defId)) return state;
     if (state.completedQuestIds.includes(defId)) return state; 
 
+    // Retroactive Check
+    const initialProgress = evaluateInitialProgress(state, def);
+    const isCompleted = def.goals.every((g, i) => initialProgress[i] >= g.count);
+
     const instance: QuestInstance = {
         uid: `Q-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
         defId,
         context,
-        progress: def.goals.map(() => 0),
-        isCompleted: false,
+        progress: initialProgress,
+        isCompleted: isCompleted,
         isClaimed: false,
         acceptedDay: state.day
     };

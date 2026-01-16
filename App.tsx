@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
-import { GamePhase, SeasonType } from './types';
+import { GamePhase, SeasonType, CellType } from './types';
 import { useGameState } from './hooks/useGameState';
 import { MainMenu } from './components/screens/MainMenu';
 import { GameSetup } from './components/screens/GameSetup';
@@ -118,6 +118,46 @@ export default function App() {
       };
       init();
   }, []);
+
+  // NEW: Split Logic here (or in hook, but hook is big)
+  const handleSplit = (cellId: string) => {
+      setState(prev => {
+          const newGrid = prev.grid.map(row => row.map(c => ({...c})));
+          // Find the cell
+          let targetCell = null;
+          for(let r=0; r<newGrid.length; r++) {
+              for(let c=0; c<newGrid[0].length; c++) {
+                  if (newGrid[r][c].id === cellId) {
+                      targetCell = newGrid[r][c];
+                      break;
+                  }
+              }
+          }
+
+          if (!targetCell || !targetCell.mergeData || !targetCell.mergeData.isMaster) return prev;
+
+          const { width, height } = targetCell.mergeData;
+          const startX = targetCell.x;
+          const startY = targetCell.y;
+
+          // Propagate split to all members
+          for (let dy = 0; dy < height; dy++) {
+              for (let dx = 0; dx < width; dx++) {
+                  newGrid[startY + dy][startX + dx] = {
+                      ...newGrid[startY + dy][startX + dx],
+                      mergeData: undefined,
+                      // Retain type but reset dynamic props for fairness
+                      item: undefined,
+                      workerId: null
+                  };
+              }
+          }
+          
+          // Log it?
+          // addLog not directly available here in App, but okay.
+          return { ...prev, grid: newGrid };
+      });
+  };
 
   // Check for pending rewards
   const hasPendingRewards = state.quests.some(q => q.isCompleted && !q.isClaimed);
@@ -295,6 +335,7 @@ export default function App() {
                   onBatchBuyLand={handleBatchBuyLand}
                   onSetPreferredSeed={handleSetPreferredSeed}
                   onCraft={handleCraft}
+                  onSplit={handleSplit} // Wire up Split
                   playerId={state.playerId}
                   environment={state.environment}
                   onlinePlayers={state.network.activePlayers} 

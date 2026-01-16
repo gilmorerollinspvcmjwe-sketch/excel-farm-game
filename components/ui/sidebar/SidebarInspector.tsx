@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { CellData, CellType, ItemType, ResourceState, WorkerData, EnvironmentState, WeatherType, SeasonType, HazardType, OnlinePlayer } from '../../../types';
 import { BUILDINGS, ITEMS, TERRAINS } from '../../../data/gameData';
 import { BAIT_STATS } from '../../../systems/fishingSystem';
-import { Maximize, Map, Trash2, Users, UserPlus, MinusCircle, Sprout, Pickaxe, Settings, Anchor, Fish, AlertTriangle, TrendingUp, Flame, CheckCircle, BarChart2, ZapOff, Landmark, Gem } from 'lucide-react';
+import { Maximize, Map, Trash2, Users, UserPlus, MinusCircle, Sprout, Pickaxe, Settings, Anchor, Fish, AlertTriangle, TrendingUp, Flame, CheckCircle, BarChart2, ZapOff, Landmark, Gem, Split } from 'lucide-react';
 import { DynamicIcon } from '../../Icons';
 
 interface SidebarInspectorProps {
@@ -15,11 +15,12 @@ interface SidebarInspectorProps {
     onAssignWorker: (cellId: string) => void;
     onDemolish: () => void;
     onSetPreferredSeed: (cellId: string, seed: ItemType | undefined) => void;
+    onSplit?: (cellId: string) => void; // NEW: Callback for unmerge
     playerId?: string;
 }
 
 export const SidebarInspector: React.FC<SidebarInspectorProps> = ({ 
-    cell, grid, workers, resources, environment, onAssignWorker, onDemolish, onSetPreferredSeed, playerId
+    cell, grid, workers, resources, environment, onAssignWorker, onDemolish, onSetPreferredSeed, onSplit, playerId
 }) => {
     const bDef = BUILDINGS[cell.type];
     const terrainName = TERRAINS[cell.terrain] ? TERRAINS[cell.terrain].name : cell.terrain;
@@ -110,7 +111,6 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
         }
     };
 
-    // Filter Legendary Items for Museum
     const legendaryItems = Object.keys(resources.inventory).filter(k => {
         const i = ITEMS[k];
         return i && (i.rarity === 'LEGENDARY' || i.tier === 3);
@@ -212,6 +212,14 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
                             <div>规模: <span className="font-bold">{cell.mergeData.width}x{cell.mergeData.height}</span></div>
                             <div>效率加成: <span className="font-bold text-purple-600">+{(cell.mergeData.width * cell.mergeData.height * 2)}%</span></div>
                         </div>
+                        {isOwner && onSplit && (
+                            <button 
+                                onClick={() => onSplit(cell.id)}
+                                className="w-full mt-2 py-1.5 bg-purple-100 text-purple-700 border border-purple-300 rounded hover:bg-purple-200 flex items-center justify-center gap-1 font-bold text-[10px] transition-colors"
+                            >
+                                <Split size={12}/> 解除合并 (Split)
+                            </button>
+                        )}
                     </div>
                 )}
 
@@ -276,7 +284,6 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
                 {/* FISHING HUT INFO */}
                 {cell.type === CellType.FISHING_HUT && (
                     <>
-                    {/* 1. Status */}
                     <div className="bg-blue-50 border border-blue-200 p-3 rounded-lg space-y-2 text-blue-900">
                         <div className="font-bold flex items-center gap-1"><Anchor size={14}/> 捕鱼状态</div>
                         {cell.fishingData?.isFishing ? (
@@ -303,8 +310,8 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
                             )
                         )}
                     </div>
-                    
-                    {/* 2. Hidden Efficiency Data */}
+
+                    {/* Hidden Efficiency Data */}
                     <div className="bg-white p-3 rounded-lg border border-gray-200 shadow-sm mt-2">
                         <div className="font-bold text-gray-700 flex items-center gap-2 mb-2">
                             <TrendingUp size={14} /> 效率分析 (隐性数据)
@@ -315,7 +322,7 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
                                 <div className="text-[10px] text-red-500 flex gap-1 items-start bg-red-50 p-2 rounded">
                                     <AlertTriangle size={12} className="flex-shrink-0 mt-0.5"/>
                                     <div>
-                                        <span className="font-bold">警告: 水域拥挤</span>
+                                        <span className="font-bold">警告：水域拥挤</span>
                                         <div>检测到 {neighbors} 个相邻捕鱼屋。效率降低50% (随机停滞)。</div>
                                     </div>
                                 </div>
@@ -325,7 +332,7 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
                                 </div>
                             )
                         })()}
-                        
+
                         <div className="mt-2 pt-2 border-t border-gray-100">
                             <div className="text-[10px] text-gray-500 mb-1 font-bold">诱饵手册:</div>
                             <div className="grid grid-cols-3 gap-1 text-[9px] text-center">
@@ -334,15 +341,15 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
                                         <div className="font-bold text-gray-700">{ITEMS[bid].name}</div>
                                         <div className="text-gray-400">{stat.duration}天</div>
                                         <div className="text-blue-500 truncate">
-                                            {ITEMS[Object.entries(stat.catchRates).sort((a,b)=>b[1]-a[1])[0][0]]?.name || '垃圾'}
+                                            {ITEMS[Object.entries(stat.catchRates).sort((a,b)=>b[1]-a[1])[0][0]]?.name || '杂物'}
                                         </div>
                                     </div>
                                 ))}
                             </div>
                         </div>
                     </div>
-
-                    {/* 3. Preferences */}
+                    
+                    {/* Preferences */}
                     {workerAssigned && isOwner && (
                         <div className="bg-white p-3 rounded-lg border border-gray-200 shadow-sm mt-2">
                             <div className="font-bold text-gray-700 flex items-center gap-2 mb-2">
@@ -371,8 +378,9 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
                 )}
 
 
-                {/* Farm/Stats Details with breakdown */}
+                {/* Farm Stats */}
                 {cell.type === CellType.FARM && (
+                    <>
                     <div className="bg-emerald-50 border border-emerald-200 p-3 rounded-lg space-y-2 text-emerald-900">
                         <div className="font-bold flex items-center gap-1"><Sprout size={14}/> 耕作状态</div>
                         
@@ -385,7 +393,7 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
                         {/* Detailed Growth Breakdown */}
                         {cell.item && environment && (
                             <div className="bg-white/50 p-2 rounded mt-2 text-[10px]">
-                                <div className="font-bold text-gray-600 mb-1 border-b border-gray-200 pb-1">生长效率分析:</div>
+                                <div className="font-bold text-gray-600 mb-1 border-b border-gray-200 pb-1">生长速率分析</div>
                                 {(() => {
                                     const details = calculateGrowthModifiers(cell);
                                     if (!details) return null;
@@ -403,7 +411,7 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
                                             </div>
                                             {/* Estimate */}
                                             <div className="text-[9px] text-gray-400 mt-1 text-right">
-                                                预计还需 {Math.ceil((100 - cell.growth) / ((100 / (ITEMS[cell.item].daysToGrow || 1)) * details.total))} 天成熟
+                                                预计还需 {Math.ceil((100 - cell.growth) / ((100 / (ITEMS[cell.item].daysToGrow || 1)) * details.total))} 天
                                             </div>
                                         </>
                                     );
@@ -421,9 +429,10 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
                             </div>
                         )}
                     </div>
+                    </>
                 )}
                 
-                {/* Preferences for Farm (Existing) */}
+                {/* Preferences for Farm */}
                 {workerAssigned && cell.type === CellType.FARM && isOwner && (
                     <div className="bg-white p-3 rounded-lg border border-gray-200 shadow-sm mt-2">
                         <div className="font-bold text-gray-700 flex items-center gap-2 mb-2">

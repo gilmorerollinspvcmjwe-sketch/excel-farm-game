@@ -645,6 +645,119 @@ export function useGameState() {
         }
     }
 
+    const handleDemolish = useCallback(() => {
+        setState(prev => {
+            const selected = prev.selectedCells;
+            if (selected.length === 0) return prev;
+
+            let currentGrid = prev.grid.map(row => row.map(c => ({...c})));
+            let currentRes = { ...prev.resources };
+            const extraLog: LogEntry[] = [];
+            let statsUpdate: Partial<SeasonalStats> = {};
+            let updatedWorkers = [...prev.workers];
+            let workersChanged = false;
+
+            let successCount = 0;
+
+            for (const pos of selected) {
+                const cell = currentGrid[pos.y][pos.x];
+                
+                // Permission check
+                if (cell.ownerId !== prev.playerId) {
+                    extraLog.push({ id: `err-${Date.now()}`, timestamp: `Day ${prev.day}`, message: "无法拆除别人的建筑", type: 'system', severity: 'warning' });
+                    continue;
+                }
+
+                // Check and unassign worker before destroy
+                if (cell.workerId) {
+                    const wIdx = updatedWorkers.findIndex(w => w.id === cell.workerId);
+                    if (wIdx !== -1) {
+                        updatedWorkers[wIdx] = { ...updatedWorkers[wIdx], assignedCellId: null };
+                        workersChanged = true;
+                    }
+                }
+
+                // Call the destroy logic
+                const result = FarmingSystem.handleToolAction(cell, ToolType.DESTROY, null, currentRes, { 
+                    unlockedTechs: prev.unlockedTechs, 
+                    hasBase: prev.hasBase, 
+                    playerId: prev.playerId 
+                });
+
+                if (result.success) {
+                    currentGrid[pos.y][pos.x] = result.newCell;
+                    currentRes = result.newResources;
+                    
+                    // Handle Merged Members clearing (extraCells)
+                    if (result.extraCells) {
+                        result.extraCells.forEach(ex => {
+                            if (currentGrid[ex.y] && currentGrid[ex.y][ex.x]) {
+                                // Clear worker on members too if present (unlikely for members but safe to check)
+                                const memberCell = currentGrid[ex.y][ex.x];
+                                if (memberCell.workerId) {
+                                    const wIdx = updatedWorkers.findIndex(w => w.id === memberCell.workerId);
+                                    if (wIdx !== -1) {
+                                        updatedWorkers[wIdx] = { ...updatedWorkers[wIdx], assignedCellId: null };
+                                        workersChanged = true;
+                                    }
+                                }
+
+                                currentGrid[ex.y][ex.x] = { ...currentGrid[ex.y][ex.x], ...ex };
+                                if (prev.network.isConnected && prev.network.roomId) {
+                                    NetworkSystem.syncCell(prev.network.roomId, currentGrid[ex.y][ex.x]);
+                                }
+                            }
+                        });
+                    }
+                    
+                    if (prev.network.isConnected && prev.network.roomId) {
+                        NetworkSystem.syncCell(prev.network.roomId, currentGrid[pos.y][pos.x]);
+                    }
+
+                    if (result.statsUpdate) {
+                        // Merge stats
+                        Object.entries(result.statsUpdate).forEach(([k, v]) => {
+                             // @ts-ignore
+                             statsUpdate[k] = (statsUpdate[k] || 0) + v;
+                        });
+                    }
+                    successCount++;
+                } else {
+                    if (result.actionLog) extraLog.push({ id: `err-${Date.now()}`, timestamp: `Day ${prev.day}`, message: result.actionLog, type: 'system', severity: 'warning' });
+                }
+            }
+
+            if (successCount === 0) return prev;
+
+            addLog(successCount > 1 ? `批量拆除了 ${successCount} 个建筑。` : "建筑已拆除。", { severity: 'success' });
+            extraLog.forEach(l => addLog(l.message, { severity: l.severity }));
+
+            if (workersChanged && prev.network.isConnected && prev.network.roomId) {
+                updatedWorkers.forEach(w => {
+                    // Sync only changed workers (optimization possible but sync all safe)
+                    if (prev.workers.find(pw => pw.id === w.id)?.assignedCellId !== w.assignedCellId) {
+                        NetworkSystem.syncWorker(prev.network.roomId!, w, prev.playerId);
+                    }
+                });
+            }
+
+            // Update stats
+            const newStats = { ...prev.currentSeasonStats };
+            Object.entries(statsUpdate).forEach(([k, v]) => {
+                 // @ts-ignore
+                 newStats[k] = (newStats[k] || 0) + v;
+            });
+
+            return {
+                ...prev,
+                grid: currentGrid,
+                resources: currentRes,
+                currentSeasonStats: newStats,
+                workers: workersChanged ? updatedWorkers : prev.workers
+            };
+        });
+    }, [setState, addLog]);
+
     const handleMergeBuildings = useCallback(() => {
         // ... (Merged into useGridInteraction, just stub logic here to be safe or remove if unused, but App uses it. 
         // Wait, handleMergeBuildings is actually used in Toolbar/Sidebar logic, but useGridInteraction handles the "Box Select" merge. 
@@ -825,7 +938,7 @@ export function useGameState() {
         handleUnlockTech, handleAssignWorker, handleRecruitWorker, handleNextDay,
         handleSpawnSelect, handleBuyItem, handleSellItem, selectTool: (t: any) => setState(prev => ({ ...prev, selectedTool: t })), 
         selectSeed: (s: any) => setState(prev => ({ ...prev, selectedSeed: s })),
-        handleDevCheat, handleExplore, handleDemolish: () => {}, handleCreateZone, handleUpdateZonePolicy: () => {}, handleBuyLand, handleToggleFoodPolicy,
+        handleDevCheat, handleExplore, handleDemolish, handleCreateZone, handleUpdateZonePolicy: () => {}, handleBuyLand, handleToggleFoodPolicy,
         handleRenameWorker, handleFireWorker, handleManualFeed, handleHireWorker, 
         handlePraiseWorker, handleJumpToCell: (id: any) => {
              const element = document.getElementById(`cell-${id}`);

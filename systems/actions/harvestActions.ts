@@ -34,6 +34,22 @@ export const handleGather = (cell: CellData, resources: ResourceState, staminaCo
         return { success: true, newCell, newResources, actionLog: `清理了 ${amount} 堆粪便。`, effects, statsUpdate, questEvents };
     }
 
+    // SPECIAL: Gather Water from Well
+    if (cell.type === CellType.WELL) {
+        const amount = 2; // Manual gathering from Well
+        const addRes = addToInventory(resources, ItemType.WATER, amount);
+        if (!addRes.success) return { success: false, newCell, newResources: resources, actionLog: "仓库已满！" };
+
+        const newResources = deductStamina(addRes.newResources, staminaCost);
+        effects.push(createEffect(cell.id, `+${amount} 淡水`));
+        
+        // Quest Trigger: HAVE WATER
+        const currentWater = newResources.inventory[ItemType.WATER] || 0;
+        const questEvents = [{ type: 'HAVE', targetId: ItemType.WATER, amount: currentWater }] as any;
+
+        return { success: true, newCell, newResources, actionLog: "从水井中打水。", effects, questEvents };
+    }
+
     if (cell.type !== CellType.EMPTY && cell.type !== CellType.CAMP) {
             return { success: false, newCell, newResources: resources, actionLog: "无法在已有建筑上采集资源。" };
     }
@@ -47,7 +63,7 @@ export const handleGather = (cell: CellData, resources: ResourceState, staminaCo
     // 1. Water Gathering (Infinite resource if on Water tile)
     if (cell.terrain === TerrainType.WATER) {
         droppedItem = ItemType.WATER;
-        amount = 3; // Manual gathering is tedious but gives 3
+        amount = 3; // Manual gathering from river is efficient
         actionDesc = "取水获得";
     }
     // 2. Resource Nodes (Finite)

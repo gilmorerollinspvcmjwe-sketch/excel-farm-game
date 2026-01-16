@@ -90,11 +90,61 @@ export const handleBuildProgress = (cell: CellData, resources: ResourceState, st
 };
 
 export const handleDestroy = (cell: CellData, resources: ResourceState, staminaCost: number): ToolResult => {
-    const newCell = { ...cell };
+    let newCell = { ...cell };
+    const extraCells: CellData[] = [];
     
     // PROTECT CAMP
     if (newCell.type === CellType.CAMP) {
         return { success: false, newCell, newResources: resources, actionLog: "无法拆除主基地！" };
+    }
+
+    // Handle Merge Destruction: If it's a master merged cell, we need to clear all members
+    if (newCell.mergeData && newCell.mergeData.isMaster) {
+        const width = newCell.mergeData.width;
+        const height = newCell.mergeData.height;
+        const startX = newCell.x;
+        const startY = newCell.y;
+
+        // Reset Master
+        newCell = {
+            ...newCell,
+            type: CellType.EMPTY,
+            mergeData: undefined,
+            workerId: null,
+            constructionData: undefined
+        };
+
+        // Generate updates for members (skipping 0,0 which is newCell)
+        for (let dy = 0; dy < height; dy++) {
+            for (let dx = 0; dx < width; dx++) {
+                if (dx === 0 && dy === 0) continue;
+                // We construct a "patch" cell. The hook logic will merge this into the grid.
+                // We need to know the original cell to keep other props, but here we just return a skeleton 
+                // with coordinates and the properties we want to force-change.
+                // Wait, ToolResult needs full CellData usually. 
+                // Since we don't have access to the full grid here to clone members, 
+                // we will rely on the `useGridInteraction` logic to apply these changes intelligently 
+                // or we pass a flag. 
+                // BETTER APPROACH: We return partial updates and let the hook apply them to the actual grid cells.
+                // However, TS expects CellData. We can reconstruct a minimal valid CellData with correct X,Y.
+                extraCells.push({
+                    ...newCell, // Inherit empty properties
+                    id: `temp-${startX + dx}-${startY + dy}`, // Temporary ID, will be overwritten by grid index
+                    x: startX + dx,
+                    y: startY + dy,
+                    type: CellType.EMPTY,
+                    mergeData: undefined
+                } as CellData);
+            }
+        }
+        return { 
+            success: true, 
+            newCell, 
+            extraCells,
+            newResources: deductStamina(resources, staminaCost), 
+            actionLog: `已拆除 ${width}x${height} 的联合建筑。`, 
+            statsUpdate: { buildingsDemolished: 1 } 
+        };
     }
 
     if (newCell.disasterType && newCell.disasterType !== DisasterType.NONE) {
