@@ -16,7 +16,7 @@ interface SeasonalReportProps {
     totalGold: number;
     onClose: () => void;
     aiProvider: any;
-    reportData?: { headline: string, gossip: string, luckyTip: string, stats: SeasonalStats };
+    reportData?: { headline: string, gossip: string, luckyTip: string, stats: SeasonalStats, employeeVoices?: {name: string, quote: string}[] };
     workers: WorkerData[]; // Added workers prop
 }
 
@@ -24,7 +24,8 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
     const [content, setContent] = useState(reportData || {
         headline: "正在排版中...",
         gossip: "记者正在前线采访...",
-        luckyTip: "正在夜观天象..."
+        luckyTip: "正在夜观天象...",
+        employeeVoices: [] as {name: string, quote: string}[]
     });
     
     const stats = (reportData as any)?.stats as SeasonalStats || {
@@ -42,17 +43,6 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
         'MINING': false
     });
 
-    useEffect(() => {
-        if (!reportData?.headline) {
-            const fetchContent = async () => {
-                const data = await generateNewspaperContent(season, day, profit, stats, aiProvider);
-                setContent(data);
-                setIsLoading(false);
-            };
-            fetchContent();
-        }
-    }, [reportData, season, day, profit, aiProvider, stats]);
-
     // --- RANDOM WORKER CHATTER ---
     const randomWorkers = useMemo(() => {
         if (!workers || workers.length === 0) return [];
@@ -60,6 +50,17 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
         const shuffled = [...workers].sort(() => 0.5 - Math.random());
         return shuffled.slice(0, 3);
     }, [workers]); // Only run once on mount
+
+    useEffect(() => {
+        if (!reportData?.headline) {
+            const fetchContent = async () => {
+                const data = await generateNewspaperContent(season, day, profit, stats, aiProvider, randomWorkers);
+                setContent(data);
+                setIsLoading(false);
+            };
+            fetchContent();
+        }
+    }, [reportData, season, day, profit, aiProvider, stats, randomWorkers]);
 
     // --- DATA PROCESSING FOR TREE VIEW ---
     const categorizedItems = useMemo(() => {
@@ -174,10 +175,10 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
                             </p>
                         </div>
 
-                        <div className="flex-1"></div>
+                        {/* REMOVED FLEX-1 SPACER HERE to move stats up */}
 
                         {/* Quirky Stats */}
-                        <div className="border-t-2 border-black pt-2 font-sans">
+                        <div className="border-t-2 border-black pt-2 font-sans mt-2">
                             <div className="text-center font-bold text-sm mb-2">经营数据统计</div>
                             
                             <div className="mb-3">
@@ -372,24 +373,33 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
                                 <MessageSquareQuote size={12}/> 员工心声墙
                             </h3>
                             <div className="flex-1 overflow-y-auto custom-scrollbar space-y-3 pr-1">
-                                {randomWorkers.length > 0 ? (
-                                    randomWorkers.map(w => (
-                                        <div key={w.id} className="bg-white p-2 rounded border border-gray-200 shadow-sm">
-                                            <div className="flex items-center gap-2 mb-1">
-                                                <Avatar worker={w} size={24} className="border-gray-100" />
-                                                <div className="flex flex-col min-w-0">
-                                                    <span className="font-bold text-[10px] text-gray-800 truncate">{w.name}</span>
-                                                    <span className="text-[8px] text-gray-400 truncate">{w.personality}</span>
+                                {content.employeeVoices && content.employeeVoices.length > 0 ? (
+                                    content.employeeVoices.map((voice, idx) => {
+                                        // Match worker to get personality if available
+                                        const worker = workers.find(w => w.name === voice.name);
+                                        return (
+                                            <div key={idx} className="bg-white p-2 rounded border border-gray-200 shadow-sm">
+                                                <div className="flex items-center gap-2 mb-1">
+                                                    {/* Simple Avatar Placeholder or Component if available */}
+                                                    <div className="w-6 h-6 rounded bg-gray-200 flex items-center justify-center text-[10px]">
+                                                        {voice.name[0]}
+                                                    </div>
+                                                    <div className="flex flex-col min-w-0">
+                                                        <span className="font-bold text-[10px] text-gray-800 truncate">{voice.name}</span>
+                                                        <span className="text-[8px] text-gray-400 truncate">{worker?.personality || "匿名"}</span>
+                                                    </div>
+                                                </div>
+                                                <div className="text-[10px] text-gray-600 italic bg-gray-50 p-1.5 rounded relative font-serif-sc">
+                                                    <span className="absolute -top-1 left-2 text-gray-300 text-xs">“</span>
+                                                    {voice.quote}
                                                 </div>
                                             </div>
-                                            <div className="text-[10px] text-gray-600 italic bg-gray-50 p-1.5 rounded relative">
-                                                <span className="absolute -top-1 left-2 text-gray-300 text-xs">“</span>
-                                                {w.diaryHistory[0]?.content || "..."}
-                                            </div>
-                                        </div>
-                                    ))
+                                        );
+                                    })
                                 ) : (
-                                    <div className="text-center text-[10px] text-gray-400 py-4">这里空荡荡的...</div>
+                                    <div className="text-center text-[10px] text-gray-400 py-4">
+                                        {isLoading ? "正在采访员工..." : "这里空荡荡的..."}
+                                    </div>
                                 )}
                             </div>
                         </div>

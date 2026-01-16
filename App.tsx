@@ -119,6 +119,25 @@ export default function App() {
       init();
   }, []);
 
+  // --- AUTO-CENTER CAMERA ON SPAWN ---
+  useEffect(() => {
+      if (state.gamePhase === GamePhase.PLAYING) {
+          // If we have a selection (fresh game spawn point or loaded save selection)
+          if (state.selectedCells.length > 0) {
+              const centerCell = state.selectedCells[0]; 
+              // Need to ensure grid exists
+              if (state.grid[centerCell.y] && state.grid[centerCell.y][centerCell.x]) {
+                  const id = state.grid[centerCell.y][centerCell.x].id;
+                  // Slight delay to ensure GridMap is mounted/rendered
+                  setTimeout(() => handleJumpToCell(id), 100);
+              }
+          } else {
+              // Fallback for MP joiner with no selection: Jump to Camp if exists
+              setTimeout(() => handleJumpToCamp(), 1000); 
+          }
+      }
+  }, [state.gamePhase]);
+
   // NEW: Split Logic here (or in hook, but hook is big)
   const handleSplit = (cellId: string) => {
       setState(prev => {

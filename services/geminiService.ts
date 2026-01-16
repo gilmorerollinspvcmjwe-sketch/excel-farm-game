@@ -1,6 +1,6 @@
 
 import { GoogleGenAI } from "@google/genai";
-import { ItemType, CellType, TerrainType, BiomeType, DiscoveryType, AIModPack, AIProvider, SeasonType, SeasonalStats } from '../types';
+import { ItemType, CellType, TerrainType, BiomeType, DiscoveryType, AIModPack, AIProvider, SeasonType, SeasonalStats, WorkerData } from '../types';
 
 // SAFE ENVIRONMENT VARIABLE ACCESS
 const getEnvVar = (key: string): string => {
@@ -288,39 +288,68 @@ export const generateWorkerDialogue = async (name: string, personality: string =
     return text.trim() || "干活干活...";
 };
 
-export const generateNewspaperContent = async (season: SeasonType, day: number, goldDelta: number, stats: SeasonalStats, provider: AIProvider = AIProvider.DEEPSEEK): Promise<{ headline: string; gossip: string; luckyTip: string }> => {
+export const generateNewspaperContent = async (
+    season: SeasonType, 
+    day: number, 
+    goldDelta: number, 
+    stats: SeasonalStats, 
+    provider: AIProvider = AIProvider.DEEPSEEK,
+    workersSample: WorkerData[] = []
+): Promise<{ headline: string; gossip: string; luckyTip: string; employeeVoices: {name: string, quote: string}[] }> => {
     const seasonCN = season === 'SPRING' ? '春' : season === 'SUMMER' ? '夏' : season === 'AUTUMN' ? '秋' : '冬';
     const performance = goldDelta > 500 ? "盈利丰厚" : goldDelta > 0 ? "小有盈余" : "亏损严重";
     
     // Abstract Summary based on stats
     const statsSummary = `
-        本季新建建筑: ${stats.buildingsConstructed}, 拆除: ${stats.buildingsDemolished}, 扩地: ${stats.landExpanded}。
+        本季新建: ${stats.buildingsConstructed}, 拆除: ${stats.buildingsDemolished}, 扩地: ${stats.landExpanded}。
         人事: 招聘 ${stats.workersHired}, 解雇 ${stats.workersFired}。
-        产出: 普通作物 ${stats.tier1Crops}, 稀有作物 ${stats.tier2Crops}, 传说作物 ${stats.tier3Crops}, 动物产品 ${stats.husbandryYield}。
+        产出: 作物 ${stats.tier1Crops+stats.tier2Crops}, 动物产品 ${stats.husbandryYield}。
     `;
+
+    // Construct Workers Context
+    let workersContext = "";
+    if (workersSample.length > 0) {
+        workersContext = workersSample.map(w => {
+            const diaries = w.diaryHistory.slice(0, 10).map(d => d.content).join(" ");
+            return `员工[${w.name}](${w.personality}): "${diaries}"`;
+        }).join("\n");
+    }
 
     const prompt = `
         你是一份名为《摸鱼日报》的农场内刊编辑。
         当前季节：${seasonCN}季。
-        上个季度的财务表现：${performance} (净利润 ${goldDelta}G)。
+        财务表现：${performance} (净利 ${goldDelta}G)。
         关键数据：${statsSummary}
         
-        请生成一个 JSON 对象，包含三个字段（全中文）：
-        1. 'headline' (string): 一个夸张的、新闻体风格的头条标题，评价上一季度的表现。 (例如："震惊！老板竟然真的在赚钱" 或 "摸鱼成风，农场面临破产危机")。限制 20 字。
-        2. 'gossip' (string): 两句抽象的话总结他的表现。第一句关于管理风格，第二句关于运气。阴阳怪气或者职场黑话风格。 (例如：“本季度农场实行了‘狼性文化’，向社会输送了5名拥有丰富经验的人才。”)。限制 60 字。
-        3. 'luckyTip' (string): 下个季度的运势或简短建议。 (例如："宜：大量种植小麦。忌：和老板对视。")。限制 15 字。
+        员工近期日记摘要：
+        ${workersContext}
+        
+        请生成一个 JSON 对象，包含：
+        1. 'headline' (string): 夸张的、新闻体头条 (20字内)。
+        2. 'gossip' (string): 阴阳怪气的职场黑话总结本季表现 (60字内)。
+        3. 'luckyTip' (string): 下季运势建议 (15字内)。
+        4. 'employeeVoices' (Array): 针对提供的员工（最多3个），根据其日记总结出一句“职场黑话”或“神吐槽”作为他的心声。
+           格式: [{ "name": "员工名字", "quote": "吐槽内容(20字内)" }, ...]
+           如果没提供员工，返回空数组。
         
         只返回 JSON。
     `;
 
     const text = await generateContent(prompt, provider, true);
     try {
-        return JSON.parse(text);
+        const res = JSON.parse(text);
+        return {
+            headline: res.headline || "季度报告",
+            gossip: res.gossip || "农场运营平稳。",
+            luckyTip: res.luckyTip || "宜：努力工作。",
+            employeeVoices: res.employeeVoices || []
+        };
     } catch (e) {
         return {
             headline: "农场季度报告出炉",
             gossip: "大家都在努力工作...大概吧。",
-            luckyTip: "宜：保持微笑。"
+            luckyTip: "宜：保持微笑。",
+            employeeVoices: []
         };
     }
 };
