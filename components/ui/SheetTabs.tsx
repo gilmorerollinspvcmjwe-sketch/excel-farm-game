@@ -65,8 +65,7 @@ export const SheetTabs: React.FC<SheetTabsProps> = ({
                 {renderTab('DASHBOARD', 'Sheet1 (报表)', <PieChart size={12} />, 'text-blue-700')}
                 {renderTab('MAP', 'Sheet2 (世界)', <LayoutGrid size={12} />, 'text-[#217346]')}
                 {renderTab('EXCHANGE', 'Sheet3 (市场)', <ArrowRightLeft size={12} />, 'text-amber-700')}
-                {renderTab('MANAGEMENT', 'Sheet4 (资产)', <LayoutGrid size={12} />, 'text-purple-700')}
-
+                
                 {/* Multiplayer / Status Tab */}
                 {networkState.isConnected && (
                     <button 

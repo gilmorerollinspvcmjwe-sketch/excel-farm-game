@@ -1,9 +1,17 @@
 
 import React, { useMemo, useCallback } from 'react';
-import { GameState, CellType, ItemType, ToolType, LogEntry, FacilityEntry, HazardType, WeatherType, ZonePolicy } from '../types';
+import { GameState, CellType, ItemType, ToolType, LogEntry, FacilityEntry, HazardType, WeatherType, ZonePolicy, BuildingCategory } from '../types';
 import { BUILDINGS, ITEMS } from '../data/gameData';
 import * as WorkerSystem from '../systems/workerSystem';
 import { handleToolAction } from '../systems/actions/toolHandler';
+
+// Extend interface locally or assume it's updated in types (It was updated in type/buildings.ts previously but let's ensure we populate it)
+// We need to add 'category' and 'zoneName' to the return type for easier filtering
+export interface EnrichedFacilityEntry extends FacilityEntry {
+    category: BuildingCategory;
+    zoneName?: string;
+    zoneColor?: string;
+}
 
 export function useFacilityManager(
     state: GameState,
@@ -11,8 +19,8 @@ export function useFacilityManager(
     addLog: (message: string, options?: Partial<LogEntry>) => void
 ) {
     // --- 1. AGGREGATE FACILITIES ---
-    const facilities = useMemo((): FacilityEntry[] => {
-        const list: FacilityEntry[] = [];
+    const facilities = useMemo((): EnrichedFacilityEntry[] => {
+        const list: EnrichedFacilityEntry[] = [];
         const { grid, playerId, environment, zones } = state;
 
         if (!grid) return [];
@@ -68,6 +76,9 @@ export function useFacilityManager(
                 } else if (cell.type === CellType.FISHING_HUT && cell.fishingData) {
                     config = cell.fishingData.activeBait ? ITEMS[cell.fishingData.activeBait]?.name : (cell.fishingData.isFishing ? '捕鱼中' : '无诱饵');
                     progress = cell.fishingData.isFishing ? 50 : 0; // Rough estimate
+                } else if (cell.type === CellType.KITCHEN && cell.processingData) {
+                    config = "烹饪中";
+                    progress = Math.floor((cell.processingData.currentProgress / cell.processingData.maxProgress) * 100);
                 } else if (cell.preferredSeed) {
                     config = `偏好: ${ITEMS[cell.preferredSeed]?.name || cell.preferredSeed}`;
                 }
@@ -86,10 +97,14 @@ export function useFacilityManager(
                     if (environment.currentWeather === WeatherType.SNOW) efficiency -= 100; // Freeze
                 }
 
-                // Zone Policy
+                // Zone Policy & Info
+                let zoneName = undefined;
+                let zoneColor = undefined;
                 if (cell.zoneId && zones) {
                     const zone = zones.find(z => z.id === cell.zoneId);
                     if (zone) {
+                        zoneName = zone.name;
+                        zoneColor = zone.color;
                         if (zone.policy === ZonePolicy.AGRICULTURE_SUPPORT && def.category === 'FOOD') efficiency += 20;
                     }
                 }
@@ -103,8 +118,11 @@ export function useFacilityManager(
                     id: cell.id,
                     type: cell.type,
                     name: def.name,
+                    category: def.category, // Added
                     coordinates: { x: cell.x, y: cell.y },
                     zoneId: cell.zoneId,
+                    zoneName, // Added
+                    zoneColor, // Added
                     workerId: cell.workerId,
                     status,
                     efficiency,
