@@ -213,7 +213,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onNewGame, onLoadGame, versi
                       {step === 'EMAIL' ? (
                           <div className="space-y-4">
                               <div>
-                                  <label className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1 block">Email Address</label>
+                                  <label className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1 block">邮箱地址 (Email)</label>
                                   <input 
                                       type="email" 
                                       placeholder="name@company.com"
@@ -235,7 +235,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onNewGame, onLoadGame, versi
                       ) : (
                           <div className="space-y-4 animate-in slide-in-from-right-4">
                               <div>
-                                  <label className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1 block">Verification Code</label>
+                                  <label className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1 block">验证码 (Code)</label>
                                   <input 
                                       type="text" 
                                       placeholder="123456"
@@ -271,7 +271,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onNewGame, onLoadGame, versi
 
           {/* LEFT SIDEBAR */}
           <div className="w-[280px] bg-[#f8f9fa] p-6 space-y-3 border-r border-gray-200 flex flex-col">
-            <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 pl-1">Game Modes</div>
+            <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 pl-1">游戏模式 (GAME MODES)</div>
             
             <button onClick={onNewGame} className="w-full py-4 px-4 bg-white border border-gray-200 text-gray-700 rounded-lg hover:border-green-500 hover:text-green-700 hover:shadow-md flex items-center gap-3 transition-all group text-left">
               <div className="p-2 bg-green-50 text-green-600 rounded-md group-hover:bg-green-100"><Play size={20} /></div>
@@ -314,7 +314,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onNewGame, onLoadGame, versi
                 <div className="flex justify-between items-end">
                     <div className="text-[10px] text-gray-400">
                         {version}<br />
-                        <span className="opacity-70">Model: {aiProvider}</span>
+                        <span className="opacity-70">模型: {aiProvider}</span>
                     </div>
                     {/* RESET ID BUTTON for Testing */}
                     <button 

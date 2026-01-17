@@ -230,7 +230,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ initialConfig, onStart, on
                 <div className="bg-gray-50 p-5 rounded-lg border border-gray-200">
                     <div className="flex justify-between items-center mb-4">
                         <label className="block text-xs font-bold text-gray-500 uppercase flex items-center gap-1">
-                            <Mountain size={14}/> 地形分布 (Min 10%)
+                            <Mountain size={14}/> 地形分布 (最少 10%)
                         </label>
                         <div className={`text-xs font-mono font-bold ${terrainTotal === 100 ? 'text-green-600' : 'text-amber-600'}`}>
                             总计: {terrainTotal}%
@@ -258,7 +258,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ initialConfig, onStart, on
                                     className={`w-full cursor-pointer h-1.5 bg-gray-200 rounded-lg appearance-none ${c}`}
                                 />
                                 <div className="absolute top-6 left-0 text-[9px] text-gray-400 pl-1">10%</div>
-                                <div className="absolute top-6 right-0 text-[9px] text-gray-400 pr-1">Max</div>
+                                <div className="absolute top-6 right-0 text-[9px] text-gray-400 pr-1">最大</div>
                             </div>
                         ))}
                     </div>
@@ -311,7 +311,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ initialConfig, onStart, on
 
                 {/* AI PROVIDER HINT */}
                 <div className="mt-4 text-[10px] text-gray-400 text-right">
-                    Using AI Provider: {aiProvider}
+                    当前 AI 模型: {aiProvider}
                 </div>
 
                 <div className="pt-4 border-t border-gray-200 flex justify-between items-center">

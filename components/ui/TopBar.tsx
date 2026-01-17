@@ -61,7 +61,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title, weather, sea
       <div className="flex items-center space-x-4">
          <div className="flex items-center gap-2">
             <IconSheet />
-            <span className="font-semibold text-xs tracking-wide">Excel Farm</span>
+            <span className="font-semibold text-xs tracking-wide">摸鱼农场</span>
             {!isConnected && (
                 <button 
                     onClick={handleSaveClick}
