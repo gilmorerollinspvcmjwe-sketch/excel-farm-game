@@ -128,6 +128,17 @@ export const FacilityManager: React.FC<FacilityManagerProps> = ({ state, setStat
         }
     };
 
+    const getStatusLabel = (status: string) => {
+        switch(status) {
+            case 'ACTIVE': return '运作中';
+            case 'IDLE': return '空闲';
+            case 'BLOCKED': return '待处理';
+            case 'HAZARD': return '危机';
+            case 'CONSTRUCTION': return '建造中';
+            default: return status;
+        }
+    };
+
     const getStatusIcon = (status: string) => {
         switch(status) {
             case 'ACTIVE': return <CheckCircle size={10}/>;
@@ -291,14 +302,14 @@ export const FacilityManager: React.FC<FacilityManagerProps> = ({ state, setStat
                                             
                                             <td className="p-3 border-r border-gray-100">
                                                 <span className={`text-[10px] px-2 py-0.5 rounded-full border font-bold flex items-center gap-1 w-fit ${getStatusColor(f.status)}`}>
-                                                    {getStatusIcon(f.status)} {f.status}
+                                                    {getStatusIcon(f.status)} {getStatusLabel(f.status)}
                                                 </span>
                                             </td>
                                             
                                             <td className="p-3 border-r border-gray-100">
                                                 <div className="flex flex-col gap-1">
                                                     <div className="flex justify-between text-[10px] text-gray-500">
-                                                        <span>{f.progress > 0 ? 'Progress' : 'Eff.'}</span>
+                                                        <span>{f.progress > 0 ? '进度' : '效率'}</span>
                                                         <span className="font-mono font-bold">{f.progress > 0 ? `${f.progress}%` : `${f.efficiency}%`}</span>
                                                     </div>
                                                     <div className="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden">
@@ -401,7 +412,7 @@ export const FacilityManager: React.FC<FacilityManagerProps> = ({ state, setStat
                                 onClick={() => { batchSetConfig(Array.from(selectedIds), undefined); setShowConfigModal(false); }}
                                 className="p-2 border border-gray-300 rounded text-xs hover:bg-gray-100 font-bold text-gray-500"
                             >
-                                自动托管 (Auto)
+                                自动托管
                             </button>
                             {Object.values(ITEMS).filter(i => i.category === 'SEED' || (i.category === 'BAIT')).map(item => (
                                 <button

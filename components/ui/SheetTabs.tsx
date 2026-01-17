@@ -161,7 +161,7 @@ export const SheetTabs: React.FC<SheetTabsProps> = ({
             {/* Status Info */}
             <div className="flex items-center gap-4 text-gray-500 px-2">
                 <div className="flex items-center gap-1 text-[10px] uppercase font-bold tracking-wider opacity-60">
-                    {networkState.isConnected ? 'Connected' : 'Local'}
+                    {networkState.isConnected ? '已连接' : '本地模式'}
                 </div>
             </div>
         </div>

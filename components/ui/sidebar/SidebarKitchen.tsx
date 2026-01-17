@@ -51,7 +51,7 @@ export const SidebarKitchen: React.FC<SidebarKitchenProps> = ({ cell, resources,
                     <ChefHat size={18}/> 职工食堂
                 </div>
                 <div className="text-[10px] bg-white px-2 py-0.5 rounded-full border border-orange-100 shadow-sm">
-                    Lv.1
+                    1级
                 </div>
             </div>
 

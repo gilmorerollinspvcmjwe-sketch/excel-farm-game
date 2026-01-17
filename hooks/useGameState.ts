@@ -51,7 +51,7 @@ export function useGameState() {
         setState(prev => {
             const newLog: LogEntry = {
                 id: Date.now().toString() + Math.random().toString().slice(2, 6),
-                timestamp: `Day ${prev.day}`,
+                timestamp: `第 ${prev.day} 天`,
                 message,
                 type,
                 severity: options.severity || 'normal',
@@ -267,7 +267,7 @@ export function useGameState() {
                         });
                         const newLog: LogEntry = {
                             id: `chat-log-${Date.now()}`,
-                            timestamp: `Day ${prev.day}`,
+                            timestamp: `第 ${prev.day} 天`,
                             message: `${randomWorker.name}: ${text}`,
                             type: 'ai',
                             workerId: randomWorker.id
@@ -300,14 +300,14 @@ export function useGameState() {
 
             const newDayLogs: LogEntry[] = [{
                 id: `header-${currentDay}-${Date.now()}`,
-                timestamp: `Day ${nextDay}`,
+                timestamp: `第 ${nextDay} 天`,
                 message: `=== 第 ${nextDay} 天 (${EnvironmentSystem.getWeatherName(environmentState.currentWeather)}) ===`,
                 type: 'system'
             }];
 
             structuredLogs.forEach((log, i) => newDayLogs.push({
                 id: `struct-${currentDay}-${i}`,
-                timestamp: `Day ${nextDay}`,
+                timestamp: `第 ${nextDay} 天`,
                 message: log.message,
                 type: 'system',
                 severity: log.severity,
@@ -324,7 +324,7 @@ export function useGameState() {
                 newLastRefreshDay = nextDay;
                 newDayLogs.push({
                     id: `tavern-refresh-${nextDay}`,
-                    timestamp: `Day ${nextDay}`,
+                    timestamp: `第 ${nextDay} 天`,
                     message: "🍻 酒馆里来了一批新的求职者，快去看看吧！",
                     type: 'system',
                     severity: 'success'
@@ -664,7 +664,7 @@ export function useGameState() {
                 
                 // Permission check
                 if (cell.ownerId !== prev.playerId) {
-                    extraLog.push({ id: `err-${Date.now()}`, timestamp: `Day ${prev.day}`, message: "无法拆除别人的建筑", type: 'system', severity: 'warning' });
+                    extraLog.push({ id: `err-${Date.now()}`, timestamp: `第 ${prev.day} 天`, message: "无法拆除别人的建筑", type: 'system', severity: 'warning' });
                     continue;
                 }
 
@@ -723,7 +723,7 @@ export function useGameState() {
                     }
                     successCount++;
                 } else {
-                    if (result.actionLog) extraLog.push({ id: `err-${Date.now()}`, timestamp: `Day ${prev.day}`, message: result.actionLog, type: 'system', severity: 'warning' });
+                    if (result.actionLog) extraLog.push({ id: `err-${Date.now()}`, timestamp: `第 ${prev.day} 天`, message: result.actionLog, type: 'system', severity: 'warning' });
                 }
             }
 

@@ -22,13 +22,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ resources, environ
                 <div>
                     <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
                         <PieChart className="text-[#217346]" /> 
-                        主要数据概览 (Dashboard)
+                        主要数据概览
                     </h1>
                     <div className="text-gray-500 text-sm mt-1">FY2024 - Q{Math.ceil(environment.seasonDay/3)} 运营报告</div>
                 </div>
                 <div className="text-right">
-                    <div className="text-xs text-gray-400 uppercase tracking-widest font-bold">CURRENT STATUS</div>
-                    <div className="text-lg font-mono font-bold text-green-700">ONLINE ({playerCount})</div>
+                    <div className="text-xs text-gray-400 uppercase tracking-widest font-bold">当前状态</div>
+                    <div className="text-lg font-mono font-bold text-green-700">在线 ({playerCount})</div>
                 </div>
             </div>
 
@@ -36,7 +36,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ resources, environ
             <div className="grid grid-cols-4 gap-6 mb-8">
                 <div className="bg-gray-50 p-4 rounded border border-gray-200 shadow-sm">
                     <div className="text-xs text-gray-500 font-bold uppercase mb-2 flex items-center gap-1">
-                        <DollarSign size={14}/> 总资产 (Total Assets)
+                        <DollarSign size={14}/> 总资产
                     </div>
                     <div className="text-2xl font-mono font-bold text-gray-800">
                         ${(resources.gold).toLocaleString()}
@@ -48,7 +48,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ resources, environ
 
                 <div className="bg-gray-50 p-4 rounded border border-gray-200 shadow-sm">
                     <div className="text-xs text-gray-500 font-bold uppercase mb-2 flex items-center gap-1">
-                        <Users size={14}/> 员工总数 (Headcount)
+                        <Users size={14}/> 员工总数
                     </div>
                     <div className="text-2xl font-mono font-bold text-gray-800">
                         {resources.population} / {resources.maxPopulation}
@@ -60,10 +60,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ resources, environ
 
                 <div className="bg-gray-50 p-4 rounded border border-gray-200 shadow-sm">
                     <div className="text-xs text-gray-500 font-bold uppercase mb-2 flex items-center gap-1">
-                        <Calendar size={14}/> 季度进度 (Timeline)
+                        <Calendar size={14}/> 季度进度
                     </div>
                     <div className="text-2xl font-mono font-bold text-gray-800">
-                        Day {environment.seasonDay}
+                        第 {environment.seasonDay} 天
                     </div>
                     <div className="text-xs text-amber-600 mt-1">
                         {getSeasonName(environment.currentSeason)} (剩余 {SEASON_DURATION - environment.seasonDay} 天)
@@ -72,7 +72,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ resources, environ
 
                 <div className="bg-gray-50 p-4 rounded border border-gray-200 shadow-sm">
                     <div className="text-xs text-gray-500 font-bold uppercase mb-2 flex items-center gap-1">
-                        <Activity size={14}/> 生产力 (Productivity)
+                        <Activity size={14}/> 生产力
                     </div>
                     <div className="text-2xl font-mono font-bold text-gray-800">
                         98.2%
@@ -88,7 +88,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ resources, environ
                 {/* Big Chart (Mockup) */}
                 <div className="col-span-2 bg-white border border-gray-300 rounded p-6 shadow-sm flex flex-col">
                     <h3 className="font-bold text-gray-700 mb-6 flex items-center gap-2">
-                        <TrendingUp size={16}/> 营收趋势分析 (Revenue Trend)
+                        <TrendingUp size={16}/> 营收趋势分析
                     </h3>
                     <div className="flex-1 flex items-end justify-between gap-2 px-4 pb-4 border-b border-l border-gray-200">
                         {historyData.map((val, i) => (
@@ -100,16 +100,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ resources, environ
                         ))}
                     </div>
                     <div className="flex justify-between text-xs text-gray-400 mt-2 px-2">
-                        <span>Day 1</span>
-                        <span>Day 5</span>
-                        <span>Day 10</span>
+                        <span>第1天</span>
+                        <span>第5天</span>
+                        <span>第10天</span>
                     </div>
                 </div>
 
                 {/* Task/Notice List */}
                 <div className="bg-white border border-gray-300 rounded p-6 shadow-sm flex flex-col">
                     <h3 className="font-bold text-gray-700 mb-4 flex items-center gap-2">
-                        <Briefcase size={16}/> 待办事项 (Action Items)
+                        <Briefcase size={16}/> 待办事项
                     </h3>
                     <div className="space-y-3 flex-1 overflow-y-auto custom-scrollbar">
                         {[

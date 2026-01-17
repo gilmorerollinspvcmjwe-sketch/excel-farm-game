@@ -318,10 +318,10 @@ export const Ribbon: React.FC<RibbonProps> = ({
     <div className="flex flex-col bg-white border-b border-gray-300 flex-shrink-0 shadow-sm z-40">
       <div className="flex px-4 pt-1 space-x-1 bg-[#217346] text-white">
         {[
-          { id: 'home', label: '资产 (Home)' },
-          { id: 'build', label: '建设 (Build)' },
-          { id: 'stats', label: '数据 (Data)' },
-          { id: 'tech', label: '科技 (Tech)' },
+          { id: 'home', label: '资产' },
+          { id: 'build', label: '建设' },
+          { id: 'stats', label: '数据' },
+          { id: 'tech', label: '科技' },
         ].map(tab => (
           <button
             key={tab.id}
@@ -346,7 +346,7 @@ export const Ribbon: React.FC<RibbonProps> = ({
                 }
             `}
         >
-            设施 (Facilities)
+            设施列表
         </button>
 
         <button
@@ -358,7 +358,7 @@ export const Ribbon: React.FC<RibbonProps> = ({
                 }
             `}
         >
-            员工 (Staff)
+            员工管理
         </button>
       </div>
       

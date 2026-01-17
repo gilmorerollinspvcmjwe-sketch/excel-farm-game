@@ -349,7 +349,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                 }
                 ${networkState?.turnState?.forceTimerStart ? 'animate-pulse' : ''}
             `}
-            title={networkState?.isConnected ? "准备就绪 (Ready)" : "结束这一天 (Space)"}
+            title={networkState?.isConnected ? "准备就绪" : "结束这一天 (Space)"}
         >
             {getNextDayButtonContent()}
         </button>

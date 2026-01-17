@@ -135,7 +135,7 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
                 <div className="border-b-4 border-double border-black/80 m-6 mb-2 pb-2 flex justify-between items-end relative z-10">
                     <div className="flex flex-col">
                         <h1 className="text-6xl font-calligraphy text-black tracking-widest leading-none mb-2">摸鱼月报</h1>
-                        <div className="text-[10px] text-gray-500 uppercase tracking-[0.3em] font-sans">Fish Toucher Monthly Report · Internal</div>
+                        <div className="text-[10px] text-gray-500 uppercase tracking-[0.3em] font-sans">内部参考资料 · 绝密</div>
                     </div>
                     
                     {/* SLACKERS SKETCH */}
@@ -151,7 +151,7 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
                             <path d="M85 38 L85 35 L90 30" strokeLinecap="round"/>
                             <text x="85" y="25" fontSize="8" stroke="none" fill="gray">Zzz</text>
                         </svg>
-                        <div className="text-[8px] text-gray-400 text-right mt-1 font-mono">Vol. {Math.ceil(day / 10)}</div>
+                        <div className="text-[8px] text-gray-400 text-right mt-1 font-mono">第 {Math.ceil(day / 10)} 期</div>
                     </div>
                 </div>
 
@@ -214,7 +214,7 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
                                 >
                                     <div className="flex items-center gap-2 font-bold text-green-800 text-sm">
                                         {expandedSections['AGRI'] ? <ChevronDown size={14}/> : <ChevronRight size={14}/>}
-                                        <Wheat size={14}/> 农业 (Agriculture)
+                                        <Wheat size={14}/> 农业
                                     </div>
                                     <div className="font-mono font-bold text-green-900">
                                         {categorizedItems.AGRI.reduce((acc, curr) => acc + curr.count, 0)}
@@ -253,7 +253,7 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
                                 >
                                     <div className="flex items-center gap-2 font-bold text-orange-800 text-sm">
                                         {expandedSections['HUSBANDRY'] ? <ChevronDown size={14}/> : <ChevronRight size={14}/>}
-                                        <Egg size={14}/> 畜牧 (Husbandry)
+                                        <Egg size={14}/> 畜牧
                                     </div>
                                     <div className="font-mono font-bold text-orange-900">
                                         {categorizedItems.HUSBANDRY.reduce((acc, curr) => acc + curr.count, 0)}
@@ -285,7 +285,7 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
                                 >
                                     <div className="flex items-center gap-2 font-bold text-blue-800 text-sm">
                                         {expandedSections['FISH'] ? <ChevronDown size={14}/> : <ChevronRight size={14}/>}
-                                        <Fish size={14}/> 渔业 (Fishery)
+                                        <Fish size={14}/> 渔业
                                     </div>
                                     <div className="font-mono font-bold text-blue-900">
                                         {categorizedItems.FISH.reduce((acc, curr) => acc + curr.count, 0)}
@@ -317,7 +317,7 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
                                 >
                                     <div className="flex items-center gap-2 font-bold text-stone-700 text-sm">
                                         {expandedSections['MINING'] ? <ChevronDown size={14}/> : <ChevronRight size={14}/>}
-                                        <Mountain size={14}/> 采集 (Gathering)
+                                        <Mountain size={14}/> 采集
                                     </div>
                                     <div className="font-mono font-bold text-stone-800">
                                         {categorizedItems.MINING.reduce((acc, curr) => acc + curr.count, 0)}
@@ -350,18 +350,18 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
                         {/* 1. FINANCIALS (Moved Top) */}
                         <div className="bg-white border-2 border-black/10 py-3 shadow-sm relative">
                             <div className="text-[10px] font-bold uppercase text-gray-400 mb-1 flex items-center gap-1 px-3">
-                                <Coins size={10}/> 本季净利 (Net Profit)
+                                <Coins size={10}/> 本季净利
                             </div>
                             <div className={`text-2xl font-mono font-bold text-center ${profit >= 0 ? 'text-red-600' : 'text-green-600'}`}>
                                 {profit >= 0 ? '+' : ''}{profit.toLocaleString()}G
                             </div>
                             <div className="flex flex-col gap-1 mt-2 px-3 border-t border-dashed border-gray-200 pt-2">
                                 <div className="flex justify-between text-[10px] text-gray-500">
-                                    <span>营收 Revenue</span>
+                                    <span>营收</span>
                                     <span className="font-mono">{stats.tradeRevenue.toLocaleString()}</span>
                                 </div>
                                 <div className="flex justify-between text-[10px] text-gray-500">
-                                    <span>支出 Expense</span>
+                                    <span>支出</span>
                                     <span className="font-mono">-{stats.tradeExpense.toLocaleString()}</span>
                                 </div>
                             </div>

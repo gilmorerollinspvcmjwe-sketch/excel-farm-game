@@ -103,10 +103,10 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
 
     const getHazardName = (t: HazardType) => {
         switch(t) {
-            case HazardType.THORNS: return "荆棘丛 (Thorns)";
-            case HazardType.BOULDER: return "巨石 (Boulder)";
-            case HazardType.QUICKSAND: return "流沙 (Quicksand)";
-            case HazardType.FROST: return "永冻冰层 (Frost)";
+            case HazardType.THORNS: return "荆棘丛";
+            case HazardType.BOULDER: return "巨石";
+            case HazardType.QUICKSAND: return "流沙";
+            case HazardType.FROST: return "永冻冰层";
             default: return "";
         }
     };
@@ -160,7 +160,7 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
                             该地块目前被自然障碍物覆盖，无法进行建设或耕作。
                         </div>
                         <div className="flex items-center gap-2 text-[10px] font-bold text-purple-700 bg-white/60 p-2 rounded border border-purple-100">
-                            <ZapOff size={14} className="text-purple-600"/> 解决方案: 请使用 [铲除/Destroy] 工具清理。
+                            <ZapOff size={14} className="text-purple-600"/> 解决方案: 请使用 [铲除] 工具清理。
                         </div>
                     </div>
                 )}
@@ -217,7 +217,7 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
                                 onClick={() => onSplit(cell.id)}
                                 className="w-full mt-2 py-1.5 bg-purple-100 text-purple-700 border border-purple-300 rounded hover:bg-purple-200 flex items-center justify-center gap-1 font-bold text-[10px] transition-colors"
                             >
-                                <Split size={12}/> 解除合并 (Split)
+                                <Split size={12}/> 解除合并
                             </button>
                         )}
                     </div>

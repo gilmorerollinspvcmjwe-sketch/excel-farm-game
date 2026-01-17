@@ -126,10 +126,10 @@ export const ExchangeView: React.FC<ExchangeViewProps> = ({
                 <div>
                     <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
                         <ArrowRightLeft className="text-blue-600" /> 
-                        物资交易中心 (Exchange)
+                        物资交易中心
                         {isLive && viewMode !== 'NPC' && (
                             <span className="flex items-center gap-1 text-[10px] bg-red-100 text-red-600 px-2 py-0.5 rounded-full animate-pulse border border-red-200">
-                                <Wifi size={10}/> LIVE
+                                <Wifi size={10}/> 实时
                             </span>
                         )}
                     </h1>
@@ -138,14 +138,14 @@ export const ExchangeView: React.FC<ExchangeViewProps> = ({
                             onClick={() => setViewMode('NPC')}
                             className={`px-4 py-1 text-xs font-bold rounded transition-all flex items-center gap-2 ${viewMode === 'NPC' ? 'bg-white shadow-sm text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
                         >
-                            <ShoppingBag size={14}/> 全球直营 (NPC)
+                            <ShoppingBag size={14}/> 全球直营
                         </button>
                         <button 
                             onClick={() => setViewMode('P2P')}
                             className={`px-4 py-1 text-xs font-bold rounded transition-all flex items-center gap-2 ${viewMode === 'P2P' ? 'bg-white shadow-sm text-purple-600' : 'text-gray-500 hover:text-gray-700'}`}
                             disabled={!networkRoomId}
                         >
-                            <List size={14}/> 自由贸易 (P2P)
+                            <List size={14}/> 自由贸易
                             {!networkRoomId && <span className="text-[9px] opacity-50">(离线)</span>}
                         </button>
                         <button 
@@ -168,13 +168,13 @@ export const ExchangeView: React.FC<ExchangeViewProps> = ({
                     <table className="w-full text-sm text-left">
                         <thead className="bg-gray-100 text-gray-600 font-bold uppercase text-xs">
                             <tr>
-                                <th className="p-4 border-b border-gray-200">商品名称 (Item)</th>
-                                <th className="p-4 border-b border-gray-200">类别 (Type)</th>
-                                <th className="p-4 border-b border-gray-200 text-right text-red-700">进口价 (Import)</th>
-                                <th className="p-4 border-b border-gray-200 text-right text-green-700">回收价 (Export)</th>
-                                <th className="p-4 border-b border-gray-200 text-center">价差 (Spread)</th>
-                                <th className="p-4 border-b border-gray-200 text-right">库存 (Stock)</th>
-                                <th className="p-4 border-b border-gray-200 text-center">操作 (Action)</th>
+                                <th className="p-4 border-b border-gray-200">商品名称</th>
+                                <th className="p-4 border-b border-gray-200">类别</th>
+                                <th className="p-4 border-b border-gray-200 text-right text-red-700">进口价</th>
+                                <th className="p-4 border-b border-gray-200 text-right text-green-700">回收价</th>
+                                <th className="p-4 border-b border-gray-200 text-center">价差</th>
+                                <th className="p-4 border-b border-gray-200 text-right">库存</th>
+                                <th className="p-4 border-b border-gray-200 text-center">操作</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
@@ -313,18 +313,18 @@ export const ExchangeView: React.FC<ExchangeViewProps> = ({
                         <table className="w-full text-sm text-left">
                             <thead className="bg-gray-50 text-gray-500 font-bold uppercase text-[10px]">
                                 <tr>
-                                    <th className="p-3 border-b">发布人 (Seller)</th>
-                                    <th className="p-3 border-b">物资 (Item)</th>
-                                    <th className="p-3 border-b text-right">数量 (Qty)</th>
+                                    <th className="p-3 border-b">发布人</th>
+                                    <th className="p-3 border-b">物资</th>
+                                    <th className="p-3 border-b text-right">数量</th>
                                     <th className="p-3 border-b text-right cursor-pointer hover:bg-gray-100" onClick={() => setSortMode(sortMode === 'PRICE_ASC' ? 'PRICE_DESC' : 'PRICE_ASC')}>
                                         <div className="flex items-center justify-end gap-1">
-                                            单价 (Bid)
+                                            单价
                                             {sortMode === 'PRICE_ASC' && <ArrowUp size={10}/>}
                                             {sortMode === 'PRICE_DESC' && <ArrowDown size={10}/>}
                                         </div>
                                     </th>
                                     <th className="p-3 border-b text-right">参考价差</th>
-                                    <th className="p-3 border-b text-center">操作 (Action)</th>
+                                    <th className="p-3 border-b text-center">操作</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-100">
