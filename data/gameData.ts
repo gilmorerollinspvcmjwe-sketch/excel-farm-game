@@ -37,7 +37,7 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     description: "种植作物的基础设施。",
     effectDescription: "允许在上面耕作。",
     forbiddenTerrains: [TerrainType.MOUNTAIN, TerrainType.WATER],
-    workerCapacity: 0,
+    workerCapacity: 1, // Fixed: Farms need workers for automation
     buildTime: 1
   },
   [CellType.BARN]: {
@@ -49,7 +49,7 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     effectDescription: "允许放置家禽家畜。",
     requiredTech: "AGRICULTURE_1",
     forbiddenTerrains: [TerrainType.MOUNTAIN, TerrainType.WATER],
-    workerCapacity: 0,
+    workerCapacity: 1, // Fixed
     buildTime: 3
   },
   [CellType.COMPOST]: {
@@ -60,7 +60,7 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     description: "处理有机废弃物。",
     effectDescription: "生产肥料。",
     requiredTech: "SUSTAINABILITY_1",
-    workerCapacity: 0,
+    workerCapacity: 1, // Fixed
     buildTime: 1
   },
   [CellType.KITCHEN]: {

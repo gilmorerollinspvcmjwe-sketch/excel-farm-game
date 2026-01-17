@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { GamePhase, SeasonType, CellType } from './types';
 import { useGameState } from './hooks/useGameState';
 import { MainMenu } from './components/screens/MainMenu';
@@ -87,6 +87,9 @@ export default function App() {
   const [loadingMsg, setLoadingMsg] = useState("正在连接云端数据库...");
   const [zoomLevel, setZoomLevel] = useState(1.0); 
   const [showQuestLog, setShowQuestLog] = useState(false); 
+  
+  // NEW: State to handle jumping to a cell after view switch
+  const [pendingJumpId, setPendingJumpId] = useState<string | null>(null);
 
   // --- AUTH LISTENER ---
   useEffect(() => {
@@ -121,24 +124,31 @@ export default function App() {
       init();
   }, []);
 
-  // --- AUTO-CENTER CAMERA ON SPAWN ---
+  // --- AUTO-CENTER CAMERA & PENDING JUMPS ---
   useEffect(() => {
       if (state.gamePhase === GamePhase.PLAYING) {
-          // If we have a selection (fresh game spawn point or loaded save selection)
-          if (state.selectedCells.length > 0) {
+          // 1. Handle Pending Jump (from Facility Manager)
+          if (pendingJumpId && activeView === 'MAP') {
+              // Small delay to ensure GridMap is rendered
+              const timer = setTimeout(() => {
+                  handleJumpToCell(pendingJumpId);
+                  setPendingJumpId(null);
+              }, 300);
+              return () => clearTimeout(timer);
+          }
+
+          // 2. Handle Initial Spawn Jump (Only if no pending jump)
+          if (!pendingJumpId && state.selectedCells.length > 0 && state.tickCount === 0) {
               const centerCell = state.selectedCells[0]; 
-              // Need to ensure grid exists
               if (state.grid[centerCell.y] && state.grid[centerCell.y][centerCell.x]) {
                   const id = state.grid[centerCell.y][centerCell.x].id;
-                  // Slight delay to ensure GridMap is mounted/rendered
                   setTimeout(() => handleJumpToCell(id), 100);
               }
-          } else {
-              // Fallback for MP joiner with no selection: Jump to Camp if exists
+          } else if (!pendingJumpId && state.tickCount === 0) {
               setTimeout(() => handleJumpToCamp(), 1000); 
           }
       }
-  }, [state.gamePhase]);
+  }, [state.gamePhase, activeView, pendingJumpId]);
 
   // NEW: Split Logic here (or in hook, but hook is big)
   const handleSplit = (cellId: string) => {
@@ -199,7 +209,7 @@ export default function App() {
         <MainMenu 
             onNewGame={() => setGamePhase(GamePhase.GAME_SETUP)} 
             onLoadGame={hydrateGame}
-            version="v1.3.0 (Report Feature)" 
+            version="v1.3.1 (Fixes)" 
             aiProvider={state.aiProvider}
             setAIProvider={setAIProvider}
             onMultiplayer={() => setGamePhase(GamePhase.LOBBY)} 
@@ -399,8 +409,8 @@ export default function App() {
                 setState={setState} 
                 addLog={addLog}
                 onJumpToCell={(id) => {
-                    setActiveView('MAP');
-                    setTimeout(() => handleJumpToCell(id), 100);
+                    setPendingJumpId(id); // Set Pending
+                    setActiveView('MAP'); // Switch View
                 }}
             />
         )}
@@ -416,8 +426,8 @@ export default function App() {
                 onManualFeed={handleManualFeed}
                 onPraiseWorker={handlePraiseWorker}
                 onJumpToCell={(id: string) => {
+                    setPendingJumpId(id);
                     setActiveView('MAP');
-                    handleJumpToCell(id);
                 }}
             />
         )}
@@ -426,8 +436,8 @@ export default function App() {
             <ChatBox 
               logs={state.logs} 
               onJumpToCell={(id) => {
+                  setPendingJumpId(id);
                   setActiveView('MAP');
-                  handleJumpToCell(id);
               }}
               onJumpToWorker={(id) => setActiveView('STAFF')}
             />

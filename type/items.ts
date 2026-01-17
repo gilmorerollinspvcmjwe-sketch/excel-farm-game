@@ -36,6 +36,7 @@ export interface ItemDef {
   productMin?: number;
   productMax?: number;
   iconName?: string; 
+  imageUrl?: string; // NEW: Support for sprite images
   rarity?: 'COMMON' | 'UNCOMMON' | 'RARE' | 'LEGENDARY'; 
   tier?: number; 
   tags?: FoodTag[]; // NEW: For Cuisine System

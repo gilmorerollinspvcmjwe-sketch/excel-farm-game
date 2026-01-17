@@ -5,12 +5,13 @@ import { BUILDINGS, ITEMS } from '../data/gameData';
 import * as WorkerSystem from '../systems/workerSystem';
 import { handleToolAction } from '../systems/actions/toolHandler';
 
-// Extend interface locally or assume it's updated in types (It was updated in type/buildings.ts previously but let's ensure we populate it)
-// We need to add 'category' and 'zoneName' to the return type for easier filtering
+// Extend interface locally or assume it's updated in types
 export interface EnrichedFacilityEntry extends FacilityEntry {
     category: BuildingCategory;
     zoneName?: string;
     zoneColor?: string;
+    workerCapacity: number; // New field
+    mergeInfo?: { width: number, height: number, size: number }; // New field
 }
 
 export function useFacilityManager(
@@ -65,6 +66,10 @@ export function useFacilityManager(
                 else if (def.workerCapacity > 0 && !cell.workerId) {
                     status = 'IDLE';
                 }
+                // Active (For 0 capacity buildings, explicit ACTIVE)
+                else if (def.workerCapacity === 0) {
+                    status = 'ACTIVE';
+                }
 
                 // --- CALC PROGRESS & CONFIG ---
                 if (cell.type === CellType.FARM && cell.item) {
@@ -110,25 +115,30 @@ export function useFacilityManager(
                 }
                 
                 // Merge Bonus
+                let mergeInfo = undefined;
                 if (cell.mergeData && cell.mergeData.isMaster) {
-                    efficiency += (cell.mergeData.width * cell.mergeData.height * 5);
+                    const size = cell.mergeData.width * cell.mergeData.height;
+                    efficiency += (size * 5);
+                    mergeInfo = { width: cell.mergeData.width, height: cell.mergeData.height, size };
                 }
 
                 list.push({
                     id: cell.id,
                     type: cell.type,
                     name: def.name,
-                    category: def.category, // Added
+                    category: def.category,
                     coordinates: { x: cell.x, y: cell.y },
                     zoneId: cell.zoneId,
-                    zoneName, // Added
-                    zoneColor, // Added
+                    zoneName,
+                    zoneColor,
                     workerId: cell.workerId,
+                    workerCapacity: def.workerCapacity, // Pass capacity
                     status,
                     efficiency,
                     progress,
                     config,
-                    item: cell.item
+                    item: cell.item,
+                    mergeInfo
                 });
             });
         });
@@ -244,25 +254,51 @@ export function useFacilityManager(
 
     const batchDemolish = useCallback((facilityIds: string[]) => {
         if (facilityIds.length === 0) return;
-        if (!confirm(`确定要拆除这 ${facilityIds.length} 个建筑吗？此操作不可撤销。`)) return;
 
         setState(prev => {
-            let currentGrid = prev.grid.map(row => row.map(c => ({...c}))); // Clone Grid
+            // Need to clone grid deeply enough or rely on immutability pattern
+            let currentGrid = prev.grid.map(row => row.map(c => ({...c}))); 
             let currentRes = { ...prev.resources };
             let successCount = 0;
+            let updatedWorkers = [...prev.workers];
+            let workersChanged = false;
 
-            // Find coordinates for all IDs first
+            // 1. Resolve Targets (Coordinates)
             const targets: {x: number, y: number}[] = [];
             currentGrid.forEach(row => row.forEach(c => {
-                if (facilityIds.includes(c.id)) targets.push({x: c.x, y: c.y});
+                if (facilityIds.includes(c.id)) {
+                    targets.push({x: c.x, y: c.y});
+                }
             }));
 
-            // Execute Demolish
+            // 2. Iterate and Destroy
+            // Note: Since we are modifying currentGrid, we must check if target is still valid (not already destroyed via merge cleanup)
             targets.forEach(({x, y}) => {
                 const cell = currentGrid[y][x];
-                // Reuse existing destroy tool logic
-                // ignoreStamina = true for administrative actions (simplified)
-                const res = handleToolAction(cell, ToolType.DESTROY, null, currentRes, { ignoreStamina: true, playerId: prev.playerId });
+                
+                // If it was already turned to empty (by merge cleanup), skip
+                if (cell.type === CellType.EMPTY && cell.resourceAmount === 0 && !cell.mergeData) {
+                    return;
+                }
+
+                // Check permissions (should be handled by list filter but safe to double check)
+                if (cell.ownerId !== prev.playerId) return;
+
+                // Handle worker removal BEFORE destroy logic to update worker state list
+                if (cell.workerId) {
+                    const wIdx = updatedWorkers.findIndex(w => w.id === cell.workerId);
+                    if (wIdx !== -1) {
+                        updatedWorkers[wIdx] = { ...updatedWorkers[wIdx], assignedCellId: null };
+                        workersChanged = true;
+                    }
+                }
+
+                // Execute Demolish
+                const res = handleToolAction(cell, ToolType.DESTROY, null, currentRes, { 
+                    ignoreStamina: true, 
+                    playerId: prev.playerId,
+                    hasBase: prev.hasBase 
+                });
                 
                 if (res.success) {
                     currentGrid[y][x] = res.newCell;
@@ -272,6 +308,17 @@ export function useFacilityManager(
                     if (res.extraCells) {
                         res.extraCells.forEach(ex => {
                             if (currentGrid[ex.y] && currentGrid[ex.y][ex.x]) {
+                                // Also free workers from members if any (unlikely but safe)
+                                const memberCell = currentGrid[ex.y][ex.x];
+                                if (memberCell.workerId) {
+                                    const wIdx = updatedWorkers.findIndex(w => w.id === memberCell.workerId);
+                                    if (wIdx !== -1) {
+                                        updatedWorkers[wIdx] = { ...updatedWorkers[wIdx], assignedCellId: null };
+                                        workersChanged = true;
+                                    }
+                                }
+                                
+                                // Merge properties properly (keep ID/Owner/Vis, reset others)
                                 currentGrid[ex.y][ex.x] = { ...currentGrid[ex.y][ex.x], ...ex };
                             }
                         });
@@ -282,7 +329,12 @@ export function useFacilityManager(
 
             if (successCount > 0) {
                 addLog(`批量拆除了 ${successCount} 个建筑。`, { severity: 'success' });
-                return { ...prev, grid: currentGrid, resources: currentRes };
+                return { 
+                    ...prev, 
+                    grid: currentGrid, 
+                    resources: currentRes,
+                    workers: workersChanged ? updatedWorkers : prev.workers
+                };
             }
             return prev;
         });
