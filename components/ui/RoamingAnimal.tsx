@@ -14,8 +14,8 @@ export const RoamingAnimal: React.FC<RoamingAnimalProps> = ({ src, label, contai
     // Determine bounds (percent)
     // Padding to prevent walking on walls or too high up
     const PADDING_X = 10; 
-    const MIN_Y = 20; // Don't walk on the roof/header
-    const MAX_Y = 90;
+    const MIN_Y = 30; // Moved down from 20 to avoid "walking on walls"
+    const MAX_Y = 95; // Extended down to 95
 
     // Helper: deterministic-ish random start
     const getInitialPos = () => {
@@ -105,9 +105,11 @@ export const RoamingAnimal: React.FC<RoamingAnimalProps> = ({ src, label, contai
             style={{
                 left: `${pos.x}%`,
                 top: `${pos.y}%`,
-                width: '64px', // Increased size from 40px
+                width: '64px',
                 height: '64px',
-                transform: 'translate(-50%, -100%)', // Center pivot at bottom
+                // Adjusted transform: -60% Y translation pushes the image DOWN relative to the anchor point
+                // This compensates for the transparent pixels at the bottom of the image.
+                transform: 'translate(-50%, -60%)', 
                 transition: `top ${transitionTime}s linear, left ${transitionTime}s linear`,
                 zIndex
             }}
@@ -129,8 +131,7 @@ export const RoamingAnimal: React.FC<RoamingAnimalProps> = ({ src, label, contai
                     }}
                 />
             </div>
-            {/* Shadow */}
-            <div className="w-8 h-2 bg-black/20 rounded-full mt-[-4px] blur-[2px]"></div>
+            {/* Shadow Removed */}
         </div>
     );
 };
