@@ -4,6 +4,7 @@ import { CellData, CellType, VisibilityState, TerrainType, BiomeType, DisasterTy
 import { BUILDINGS, ITEMS } from '../../data/gameData';
 import { Flag, Mountain, Trees, Waves, PackageCheck, Utensils, Zap, Flame, Hammer, User, AlertTriangle, Snowflake, Sun } from 'lucide-react';
 import { FloatingBubble } from './FloatingBubble';
+import { RoamingAnimal } from './RoamingAnimal';
 
 interface CellProps {
   cell: CellData;
@@ -37,95 +38,12 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
   const mergeW = cell.mergeData?.width || 1;
   const mergeH = cell.mergeData?.height || 1;
 
-  // Advanced Visual Randomization
+  // Visual Seeds for Static Items
   const visualRandom = useMemo(() => {
       const seed = cell.x * 13 + cell.y * 7; 
-      const count = (seed % 3) + 1; 
       const flipMain = (seed % 2) === 0; 
-      
-      // Herd Generation for Merged Cells
-      let herd: {x: number, y: number, flip: boolean, delay: number, widthPct: number, zIndex: number}[] = [];
-      
-      if (isMerged && isMaster && cell.item) {
-          const w = mergeW;
-          const h = mergeH;
-          const area = w * h;
-
-          // STEP 1: Density Control
-          let targetCount = Math.floor(area * 1.5);
-          if (targetCount % 2 !== 0) targetCount++;
-          if (targetCount < 2) targetCount = 2;
-
-          // STEP 2: Virtual Grid Slicing
-          const ratio = w / h;
-          let cols = Math.round(Math.sqrt(targetCount * ratio));
-          if (cols < 1) cols = 1;
-          const rows = Math.ceil(targetCount / cols);
-
-          // STEP 3: Slot Dimensions (Updated for looser spread)
-          const paddingX = 3; 
-          const usableW = 100 - (paddingX * 2);
-          const slotW = usableW / cols;
-          
-          const verticalSpan = 45; 
-          const slotH = verticalSpan / rows;
-
-          let processedCount = 0;
-          
-          for (let r = 0; r < rows; r++) {
-              const remaining = targetCount - processedCount;
-              const itemsInRow = Math.min(cols, remaining);
-              
-              // Row Centering Logic
-              const emptySlots = cols - itemsInRow;
-              const rowOffsetX = (emptySlots * slotW) / 2;
-
-              for (let c = 0; c < itemsInRow; c++) {
-                  const i = processedCount + c;
-                  
-                  const s = seed + (i * 999);
-                  const rX = ((Math.sin(s) * 10000) % 1 + 1) % 1; 
-                  const rY = ((Math.cos(s) * 10000) % 1 + 1) % 1;
-                  const rFlip = ((Math.sin(s * 55) * 10000) % 1 + 1) % 1;
-
-                  // --- Y Position (Depth) ---
-                  const rowFromBottom = (rows - 1) - r; 
-                  const bandBottom = (rowFromBottom * slotH) + 2; 
-                  
-                  // Use fuller range of slot height
-                  const randomYInSlot = (0.1 + (rY * 0.8)) * slotH;
-                  const finalY = bandBottom + randomYInSlot;
-
-                  // --- Scale (Perspective) ---
-                  const depthScale = rows > 1 ? (0.75 + (r / (rows - 1)) * 0.25) : 1.0; 
-                  const randomScale = 0.9 + (rX * 0.2);
-                  const finalScale = depthScale * randomScale;
-
-                  // --- Width ---
-                  const finalWidthPct = slotW * 0.9 * finalScale;
-
-                  // --- X Position (Horizontal) ---
-                  const slotStartX = paddingX + rowOffsetX + (c * slotW);
-                  
-                  // Use full random width of slot
-                  const randomXInSlot = rX * slotW;
-                  const finalX = slotStartX + randomXInSlot - (finalWidthPct / 2);
-
-                  herd.push({
-                      x: finalX,
-                      y: finalY,
-                      widthPct: finalWidthPct,
-                      flip: rFlip > 0.5,
-                      delay: rX * 2, // Random delay 0-2s
-                      zIndex: r * 100 + c
-                  });
-              }
-              processedCount += itemsInRow;
-          }
-      }
-
-      return { count, flipMain, herd };
-  }, [cell.x, cell.y, mergeW, mergeH, isMerged, isMaster, cell.item]);
+      return { flipMain };
+  }, [cell.x, cell.y]);
 
   const getCellBg = () => {
     if (minimal) {
@@ -278,7 +196,8 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
     let mainIconClass = "";
     if (isReady) mainIconClass = "animate-breathe";
     else if (cell.type === CellType.FARM && cell.item && !isAnimal) mainIconClass = "animate-sway";
-    else if (isAnimal && (cell.happiness || 0) > 50) mainIconClass = "animate-sway";
+    // Animals use internal swaying in RoamingAnimal or their own loop, we remove the class from parent to avoid double anim if needed
+    // But for RoamingAnimal, we handle it inside.
 
     // Progress Calculation
     let showProgress = false;
@@ -316,78 +235,38 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
             {itemDef?.imageUrl ? (
                 // Image Container
                 <div className="relative w-full h-full flex items-end justify-center pointer-events-none">
-                    {/* Animal Group Logic */}
                     {isAnimal ? (
-                        isMerged ? (
-                            // MERGED HERD RENDER with VIRTUAL GRID and INDEPENDENT SWAY
-                            <>
-                                {visualRandom.herd.map((anim, idx) => (
-                                    <div 
-                                        key={idx}
-                                        className="absolute flex items-end justify-center pointer-events-none transition-all duration-500"
-                                        style={{
-                                            left: `${anim.x}%`,
-                                            bottom: `${anim.y}%`,
-                                            width: `${anim.widthPct}%`,
-                                            zIndex: 10 + anim.zIndex,
-                                            transformOrigin: 'bottom center',
-                                            // Apply SWAY animation here to the container
-                                            animation: (cell.happiness || 0) > 50 ? `sway 4s ease-in-out infinite -${anim.delay}s` : 'none'
-                                        }}
-                                    >
-                                        <img 
-                                            src={itemDef.imageUrl} 
-                                            alt={label}
-                                            className="w-full h-auto object-contain object-bottom select-none filter drop-shadow-sm"
-                                            style={{ 
-                                                imageRendering: 'pixelated',
-                                                // Apply FLIP here to the image (separated from animation)
-                                                transform: anim.flip ? `scaleX(-1)` : `none`
-                                            }} 
+                        // ANIMALS: Use RoamingAnimal logic
+                        <>
+                            {(() => {
+                                const count = isMerged ? Math.max(2, Math.floor(mergeW * mergeH * 1.5)) : 1;
+                                const animals = [];
+                                for(let i=0; i<count; i++) {
+                                    animals.push(
+                                        <RoamingAnimal 
+                                            key={`${cell.id}-anim-${i}`}
+                                            src={itemDef.imageUrl!}
+                                            label={label}
+                                            containerW={mergeW}
+                                            containerH={mergeH}
+                                            seed={(cell.x * 13 + cell.y * 7) + (i * 999)}
+                                            happiness={cell.happiness}
                                         />
-                                    </div>
-                                ))}
-                            </>
-                        ) : (
-                            // STANDARD 1x1 RENDER
-                            <>
-                                <img 
-                                    src={itemDef.imageUrl} 
-                                    alt={label}
-                                    className={`absolute bottom-0 w-[100%] h-[150%] object-contain object-bottom select-none filter drop-shadow-sm transition-transform duration-500 pointer-events-none`}
-                                    style={{ 
-                                        imageRendering: 'pixelated',
-                                        zIndex: 10,
-                                        transform: visualRandom.flipMain ? 'scaleX(-1)' : 'none' 
-                                    }} 
-                                />
-                                {visualRandom.count >= 2 && (
-                                    <img 
-                                        src={itemDef.imageUrl} 
-                                        className="absolute bottom-2 -right-[10%] w-[50%] h-[75%] object-contain object-bottom select-none filter drop-shadow-sm opacity-90 pointer-events-none"
-                                        style={{ imageRendering: 'pixelated', zIndex: 9 }} 
-                                    />
-                                )}
-                                {visualRandom.count >= 3 && (
-                                    <img 
-                                        src={itemDef.imageUrl} 
-                                        className="absolute bottom-0 -left-[10%] w-[40%] h-[60%] object-contain object-bottom select-none filter drop-shadow-sm opacity-95 pointer-events-none"
-                                        style={{ 
-                                            imageRendering: 'pixelated', 
-                                            zIndex: 11,
-                                            transform: 'scaleX(-1)' 
-                                        }} 
-                                    />
-                                )}
-                            </>
-                        )
+                                    );
+                                }
+                                return animals;
+                            })()}
+                        </>
                     ) : (
-                        // Standard Image for non-animal
+                        // Standard Image for non-animal (Static Crop)
                         <img 
                             src={itemDef.imageUrl} 
                             alt={label}
                             className="absolute bottom-0 w-[100%] h-[150%] object-contain object-bottom select-none filter drop-shadow-sm pointer-events-none"
-                            style={{ imageRendering: 'pixelated' }} 
+                            style={{ 
+                                imageRendering: 'pixelated',
+                                transform: visualRandom.flipMain ? 'scaleX(-1)' : 'none' 
+                            }} 
                         />
                     )}
                     
