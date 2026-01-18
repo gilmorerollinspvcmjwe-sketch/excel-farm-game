@@ -15,23 +15,27 @@ export const handleGather = (cell: CellData, resources: ResourceState, staminaCo
     const statsUpdate: Partial<SeasonalStats> = { itemProduction: {} };
     
     // SPECIAL: Gather Manure from Barn
-    if (cell.type === CellType.BARN && (cell.manureCount || 0) > 0) {
-        const amount = cell.manureCount || 0;
-        const addRes = addToInventory(resources, ItemType.MANURE, amount);
-        if (!addRes.success) return { success: false, newCell, newResources: resources, actionLog: "仓库已满！" };
-        
-        const newResources = deductStamina(addRes.newResources, staminaCost);
-        newCell.manureCount = 0;
-        effects.push(createEffect(cell.id, `+${amount} 粪便`));
-        // Manure is technically husbandry byproduct
-        statsUpdate.husbandryYield = amount;
-        if(statsUpdate.itemProduction) statsUpdate.itemProduction[ItemType.MANURE] = amount;
+    if (cell.type === CellType.BARN) {
+        if ((cell.manureCount || 0) > 0) {
+            const amount = cell.manureCount || 0;
+            const addRes = addToInventory(resources, ItemType.MANURE, amount);
+            if (!addRes.success) return { success: false, newCell, newResources: resources, actionLog: "仓库已满！" };
+            
+            const newResources = deductStamina(addRes.newResources, staminaCost);
+            newCell.manureCount = 0;
+            effects.push(createEffect(cell.id, `+${amount} 粪便`));
+            // Manure is technically husbandry byproduct
+            statsUpdate.husbandryYield = amount;
+            if(statsUpdate.itemProduction) statsUpdate.itemProduction[ItemType.MANURE] = amount;
 
-        // Quest Trigger: HAVE MANURE
-        const currentManure = newResources.inventory[ItemType.MANURE] || 0;
-        const questEvents = [{ type: 'HAVE', targetId: ItemType.MANURE, amount: currentManure }] as any;
+            // Quest Trigger: HAVE MANURE
+            const currentManure = newResources.inventory[ItemType.MANURE] || 0;
+            const questEvents = [{ type: 'HAVE', targetId: ItemType.MANURE, amount: currentManure }] as any;
 
-        return { success: true, newCell, newResources, actionLog: `清理了 ${amount} 堆粪便。`, effects, statsUpdate, questEvents };
+            return { success: true, newCell, newResources, actionLog: `清理了 ${amount} 堆粪便。`, effects, statsUpdate, questEvents };
+        } else {
+            return { success: false, newCell, newResources: resources, actionLog: "这里很干净，没有粪便。" };
+        }
     }
 
     // SPECIAL: Gather Water from Well
@@ -242,42 +246,46 @@ export const handleHarvest = (cell: CellData, resources: ResourceState, staminaC
             return { success: true, newCell, newResources, actionLog: msg, effects, statsUpdate, questEvents };
         }
 
-        if (itemDef.isAnimal && cell.productReady) {
-            const productItem = itemDef.productItem;
-            const count = (cell.productCount || 1) * mergeSize;
-            if (productItem) {
-                // Animal Quality Logic (Simpler: Based on Happiness)
-                let finalProduct = productItem;
-                const premiumProd = `${productItem}_PREM`;
-                let isPremium = false;
-                
-                if (ITEMS[premiumProd] && (cell.happiness || 0) >= 90 && Math.random() < 0.4) {
-                    finalProduct = premiumProd;
-                    isPremium = true;
-                }
+        if (itemDef.isAnimal) {
+            if (cell.productReady) {
+                const productItem = itemDef.productItem;
+                const count = (cell.productCount || 1) * mergeSize;
+                if (productItem) {
+                    // Animal Quality Logic (Simpler: Based on Happiness)
+                    let finalProduct = productItem;
+                    const premiumProd = `${productItem}_PREM`;
+                    let isPremium = false;
+                    
+                    if (ITEMS[premiumProd] && (cell.happiness || 0) >= 90 && Math.random() < 0.4) {
+                        finalProduct = premiumProd;
+                        isPremium = true;
+                    }
 
-                const addRes = addToInventory(resources, finalProduct, count);
-                if (!addRes.success) return { success: false, newCell, newResources: resources, actionLog: "仓库已满！无法收集产品。" };
-                const newResources = deductStamina(addRes.newResources, staminaCost);
-                newCell.productReady = false;
-                newCell.productCount = 0;
-                
-                const prodName = ITEMS[finalProduct].name;
-                if (isPremium) {
-                    effects.push(createEffect(cell.id, `🌟 优选!`, 'RESOURCE'));
-                }
-                effects.push(createEffect(cell.id, `+${count} ${prodName}`));
-                
-                // Update specific stats
-                statsUpdate.husbandryYield = count;
-                if (statsUpdate.itemProduction) {
-                    statsUpdate.itemProduction[finalProduct] = count;
-                }
-                
-                questEvents.push({ type: 'HARVEST', targetId: finalProduct, amount: count });
-                questEvents.push({ type: 'HAVE', targetId: finalProduct, amount: newResources.inventory[finalProduct] || 0 });
+                    const addRes = addToInventory(resources, finalProduct, count);
+                    if (!addRes.success) return { success: false, newCell, newResources: resources, actionLog: "仓库已满！无法收集产品。" };
+                    const newResources = deductStamina(addRes.newResources, staminaCost);
+                    newCell.productReady = false;
+                    newCell.productCount = 0;
+                    
+                    const prodName = ITEMS[finalProduct].name;
+                    if (isPremium) {
+                        effects.push(createEffect(cell.id, `🌟 优选!`, 'RESOURCE'));
+                    }
+                    effects.push(createEffect(cell.id, `+${count} ${prodName}`));
+                    
+                    // Update specific stats
+                    statsUpdate.husbandryYield = count;
+                    if (statsUpdate.itemProduction) {
+                        statsUpdate.itemProduction[finalProduct] = count;
+                    }
+                    
+                    questEvents.push({ type: 'HARVEST', targetId: finalProduct, amount: count });
+                    questEvents.push({ type: 'HAVE', targetId: finalProduct, amount: newResources.inventory[finalProduct] || 0 });
 
-                return { success: true, newCell, newResources, actionLog: `收集: ${prodName} x${count}`, effects, statsUpdate, questEvents };
+                    return { success: true, newCell, newResources, actionLog: `收集: ${prodName} x${count}`, effects, statsUpdate, questEvents };
+                }
+            } else {
+                return { success: false, newCell, newResources: resources, actionLog: "还没有产出 (需等待成熟/快乐值)。" };
             }
         }
 

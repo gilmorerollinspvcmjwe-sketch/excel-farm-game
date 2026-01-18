@@ -156,9 +156,16 @@ export const processDayCycle = (
              const itemDef = ITEMS[newCell.item];
              if (itemDef.isAnimal) {
                  newCell.happiness = Math.max(0, Math.min(100, (newCell.happiness || 50) + (newCell.fedToday ? 5 : -10)));
-                 if (newCell.fedToday && newCell.growth < 100) {
-                     newCell.growth = Math.min(100, newCell.growth + (100 / (itemDef.daysToGrow || 1)) * speedMultiplier);
+                 
+                 if (newCell.fedToday) {
+                     // Growth
+                     if (newCell.growth < 100) {
+                         newCell.growth = Math.min(100, newCell.growth + (100 / (itemDef.daysToGrow || 1)) * speedMultiplier);
+                     }
+                     // Manure Generation (Max 10 per slot)
+                     newCell.manureCount = Math.min(10, (newCell.manureCount || 0) + 1);
                  }
+
                  if (newCell.growth >= 100 && newCell.fedToday && !newCell.productReady) {
                      if (Math.random() < (newCell.happiness / 100)) {
                          newCell.productReady = true;

@@ -116,7 +116,7 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
                       y: finalY,
                       widthPct: finalWidthPct,
                       flip: rFlip > 0.5,
-                      delay: rX * 2,
+                      delay: rX * 2, // Random delay 0-2s
                       zIndex: r * 100 + c
                   });
               }
@@ -280,6 +280,24 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
     else if (cell.type === CellType.FARM && cell.item && !isAnimal) mainIconClass = "animate-sway";
     else if (isAnimal && (cell.happiness || 0) > 50) mainIconClass = "animate-sway";
 
+    // Progress Calculation
+    let showProgress = false;
+    let progressPct = 0;
+    let progressColor = "bg-green-500";
+
+    if (!isReady && cell.type !== CellType.CONSTRUCTION) {
+        if (cell.item && cell.growth > 0) {
+            showProgress = true;
+            progressPct = cell.growth;
+            if (isAnimal) progressColor = "bg-orange-500";
+        }
+        else if (cell.processingData && cell.processingData.isWorking) {
+            showProgress = true;
+            progressPct = (cell.processingData.currentProgress / cell.processingData.maxProgress) * 100;
+            progressColor = "bg-blue-500";
+        }
+    }
+
     const sortedEffects = [...activeEffects].sort((a, b) => a.createdAt - b.createdAt);
 
     return (
@@ -301,25 +319,33 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
                     {/* Animal Group Logic */}
                     {isAnimal ? (
                         isMerged ? (
-                            // MERGED HERD RENDER with VIRTUAL GRID
+                            // MERGED HERD RENDER with VIRTUAL GRID and INDEPENDENT SWAY
                             <>
                                 {visualRandom.herd.map((anim, idx) => (
-                                    <img 
+                                    <div 
                                         key={idx}
-                                        src={itemDef.imageUrl} 
-                                        alt={label}
-                                        className="absolute object-contain object-bottom select-none filter drop-shadow-sm pointer-events-none transition-transform duration-500"
-                                        style={{ 
-                                            imageRendering: 'pixelated',
+                                        className="absolute flex items-end justify-center pointer-events-none transition-all duration-500"
+                                        style={{
                                             left: `${anim.x}%`,
                                             bottom: `${anim.y}%`,
-                                            width: `${anim.widthPct}%`, 
-                                            height: 'auto',
-                                            zIndex: 10 + anim.zIndex, 
-                                            transform: anim.flip ? `scaleX(-1)` : `none`, 
+                                            width: `${anim.widthPct}%`,
+                                            zIndex: 10 + anim.zIndex,
+                                            transformOrigin: 'bottom center',
+                                            // Apply SWAY animation here to the container
                                             animation: (cell.happiness || 0) > 50 ? `sway 4s ease-in-out infinite -${anim.delay}s` : 'none'
-                                        }} 
-                                    />
+                                        }}
+                                    >
+                                        <img 
+                                            src={itemDef.imageUrl} 
+                                            alt={label}
+                                            className="w-full h-auto object-contain object-bottom select-none filter drop-shadow-sm"
+                                            style={{ 
+                                                imageRendering: 'pixelated',
+                                                // Apply FLIP here to the image (separated from animation)
+                                                transform: anim.flip ? `scaleX(-1)` : `none`
+                                            }} 
+                                        />
+                                    </div>
                                 ))}
                             </>
                         ) : (
@@ -366,7 +392,7 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
                     )}
                     
                     <span 
-                        className="absolute bottom-1 text-[10px] font-bold text-slate-700 z-20 whitespace-nowrap pointer-events-none"
+                        className={`absolute ${showProgress ? 'bottom-2' : 'bottom-1'} text-[10px] font-bold text-slate-700 z-20 whitespace-nowrap pointer-events-none transition-all`}
                     >
                         {label}
                     </span>
@@ -379,6 +405,13 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
             )}
             {(cell.fertilizerTurns || 0) > 0 && <Zap size={10} className="text-purple-600 fill-purple-600 absolute top-0 right-0 z-30 pointer-events-none" />}
         </div>
+        
+        {/* Production Progress Bar */}
+        {showProgress && (
+            <div className="absolute bottom-1 w-[80%] h-1 bg-black/10 rounded-full overflow-hidden z-40 pointer-events-none backdrop-blur-sm shadow-sm ring-1 ring-white/30">
+                <div className={`h-full ${progressColor} transition-all duration-500`} style={{ width: `${Math.min(100, Math.max(0, progressPct))}%` }}></div>
+            </div>
+        )}
         
         {cell.workerId && (
             <div className="absolute top-1 left-1 z-30 bg-blue-100 rounded-full p-0.5 border border-blue-200 shadow-sm animate-work pointer-events-none" style={delayStyle}>

@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { CellData, CellType, ItemType, ResourceState, WorkerData, EnvironmentState, WeatherType, SeasonType, HazardType, OnlinePlayer } from '../../../types';
 import { BUILDINGS, ITEMS, TERRAINS } from '../../../data/gameData';
 import { BAIT_STATS } from '../../../systems/fishingSystem';
-import { Maximize, Map, Trash2, Users, UserPlus, MinusCircle, Sprout, Pickaxe, Settings, Anchor, Fish, AlertTriangle, TrendingUp, Flame, CheckCircle, BarChart2, ZapOff, Landmark, Gem, Split } from 'lucide-react';
+import { Maximize, Map, Trash2, Users, UserPlus, MinusCircle, Sprout, Pickaxe, Settings, Anchor, Fish, AlertTriangle, TrendingUp, Flame, CheckCircle, BarChart2, ZapOff, Landmark, Gem, Split, Home } from 'lucide-react';
 import { DynamicIcon } from '../../Icons';
 
 interface SidebarInspectorProps {
@@ -430,6 +430,58 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
                         )}
                     </div>
                     </>
+                )}
+                
+                {/* Barn Stats - NEW SECTION */}
+                {cell.type === CellType.BARN && cell.item && (
+                    <div className="bg-orange-50 border border-orange-200 p-3 rounded-lg space-y-2 text-orange-900">
+                        <div className="font-bold flex items-center gap-1"><Home size={14}/> 养殖状态</div>
+                        
+                        <div className="flex justify-between text-[11px]">
+                            <span>动物:</span>
+                            <span className="font-bold">{ITEMS[cell.item].name}</span>
+                        </div>
+
+                        {/* Growth */}
+                        <div>
+                            <div className="flex justify-between text-[10px] mb-1">
+                                <span>成长</span>
+                                <span>{Math.floor(cell.growth)}%</span>
+                            </div>
+                            <div className="w-full h-1.5 bg-orange-200 rounded-full overflow-hidden">
+                                <div className="bg-orange-500 h-full" style={{width: `${cell.growth}%`}}></div>
+                            </div>
+                        </div>
+
+                        {/* Happiness */}
+                        <div>
+                            <div className="flex justify-between text-[10px] mb-1">
+                                <span>心情</span>
+                                <span>{cell.happiness || 0}/100</span>
+                            </div>
+                            <div className="w-full h-1.5 bg-red-200 rounded-full overflow-hidden">
+                                <div className="bg-red-500 h-full" style={{width: `${cell.happiness || 0}%`}}></div>
+                            </div>
+                        </div>
+
+                        {/* Status Tags */}
+                        <div className="flex gap-2 mt-2">
+                            <span className={`px-2 py-0.5 rounded text-[10px] border ${cell.fedToday ? 'bg-green-100 text-green-700 border-green-200' : 'bg-red-100 text-red-700 border-red-200'}`}>
+                                {cell.fedToday ? '已喂食' : '饥饿'}
+                            </span>
+                            {cell.manureCount && cell.manureCount > 0 ? (
+                                <span className="px-2 py-0.5 rounded text-[10px] bg-stone-100 text-stone-600 border border-stone-200">
+                                    粪便 x{cell.manureCount}
+                                </span>
+                            ) : null}
+                        </div>
+                        
+                        {cell.productReady && (
+                             <div className="mt-2 text-[10px] font-bold text-green-600 animate-pulse bg-white p-1 rounded border border-green-200 text-center">
+                                 产出已就绪! (使用收获工具)
+                             </div>
+                        )}
+                    </div>
                 )}
                 
                 {/* Preferences for Farm */}
