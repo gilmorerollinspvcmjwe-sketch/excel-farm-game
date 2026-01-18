@@ -99,14 +99,23 @@ export const RoamingAnimal: React.FC<RoamingAnimalProps> = ({ src, label, contai
     // Increased scale range for visibility
     const scale = 1.0 + (pos.y / 100) * 0.5; // 1.0 to 1.5
 
+    // Dynamic Sizing Logic for Zoom Scaling:
+    // Base Cell is 96px x 64px.
+    // Target Animal Size is ~64px x 64px.
+    // Width % = 64 / 96 = ~67%. Let's use 65% for margin.
+    // Height % = 64 / 64 = 100%. Let's use 97.5% to match aspect ratio (65% of 96 is 62.4, 97.5% of 64 is 62.4).
+    // We must divide by containerW/H to keep size constant on merged cells.
+    const widthPct = 65 / containerW;
+    const heightPct = 97.5 / containerH;
+
     return (
         <div 
             className="absolute flex flex-col items-center justify-end pointer-events-none select-none"
             style={{
                 left: `${pos.x}%`,
                 top: `${pos.y}%`,
-                width: '64px',
-                height: '64px',
+                width: `${widthPct}%`,
+                height: `${heightPct}%`,
                 // Adjusted transform: -60% Y translation pushes the image DOWN relative to the anchor point
                 // This compensates for the transparent pixels at the bottom of the image.
                 transform: 'translate(-50%, -60%)', 
@@ -131,7 +140,6 @@ export const RoamingAnimal: React.FC<RoamingAnimalProps> = ({ src, label, contai
                     }}
                 />
             </div>
-            {/* Shadow Removed */}
         </div>
     );
 };
