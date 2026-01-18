@@ -33,12 +33,99 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
   const animDelay = minimal ? 0 : ((cell.x * 3 + cell.y * 7) % 20) * 0.2; 
   const delayStyle = { animationDelay: `-${animDelay}s` };
 
+  // Unpack merge dimensions for stable dependencies
+  const mergeW = cell.mergeData?.width || 1;
+  const mergeH = cell.mergeData?.height || 1;
+
+  // Advanced Visual Randomization
   const visualRandom = useMemo(() => {
       const seed = cell.x * 13 + cell.y * 7; 
       const count = (seed % 3) + 1; 
       const flipMain = (seed % 2) === 0; 
-      return { count, flipMain };
-  }, [cell.x, cell.y]);
+      
+      // Herd Generation for Merged Cells
+      let herd: {x: number, y: number, flip: boolean, delay: number, widthPct: number, zIndex: number}[] = [];
+      
+      if (isMerged && isMaster && cell.item) {
+          const w = mergeW;
+          const h = mergeH;
+          const area = w * h;
+
+          // STEP 1: Density Control
+          let targetCount = Math.floor(area * 1.5);
+          if (targetCount % 2 !== 0) targetCount++;
+          if (targetCount < 2) targetCount = 2;
+
+          // STEP 2: Virtual Grid Slicing
+          const ratio = w / h;
+          let cols = Math.round(Math.sqrt(targetCount * ratio));
+          if (cols < 1) cols = 1;
+          const rows = Math.ceil(targetCount / cols);
+
+          // STEP 3: Slot Dimensions (Updated for looser spread)
+          const paddingX = 3; 
+          const usableW = 100 - (paddingX * 2);
+          const slotW = usableW / cols;
+          
+          const verticalSpan = 45; 
+          const slotH = verticalSpan / rows;
+
+          let processedCount = 0;
+          
+          for (let r = 0; r < rows; r++) {
+              const remaining = targetCount - processedCount;
+              const itemsInRow = Math.min(cols, remaining);
+              
+              // Row Centering Logic
+              const emptySlots = cols - itemsInRow;
+              const rowOffsetX = (emptySlots * slotW) / 2;
+
+              for (let c = 0; c < itemsInRow; c++) {
+                  const i = processedCount + c;
+                  
+                  const s = seed + (i * 999);
+                  const rX = ((Math.sin(s) * 10000) % 1 + 1) % 1; 
+                  const rY = ((Math.cos(s) * 10000) % 1 + 1) % 1;
+                  const rFlip = ((Math.sin(s * 55) * 10000) % 1 + 1) % 1;
+
+                  // --- Y Position (Depth) ---
+                  const rowFromBottom = (rows - 1) - r; 
+                  const bandBottom = (rowFromBottom * slotH) + 2; 
+                  
+                  // Use fuller range of slot height
+                  const randomYInSlot = (0.1 + (rY * 0.8)) * slotH;
+                  const finalY = bandBottom + randomYInSlot;
+
+                  // --- Scale (Perspective) ---
+                  const depthScale = rows > 1 ? (0.75 + (r / (rows - 1)) * 0.25) : 1.0; 
+                  const randomScale = 0.9 + (rX * 0.2);
+                  const finalScale = depthScale * randomScale;
+
+                  // --- Width ---
+                  const finalWidthPct = slotW * 0.9 * finalScale;
+
+                  // --- X Position (Horizontal) ---
+                  const slotStartX = paddingX + rowOffsetX + (c * slotW);
+                  
+                  // Use full random width of slot
+                  const randomXInSlot = rX * slotW;
+                  const finalX = slotStartX + randomXInSlot - (finalWidthPct / 2);
+
+                  herd.push({
+                      x: finalX,
+                      y: finalY,
+                      widthPct: finalWidthPct,
+                      flip: rFlip > 0.5,
+                      delay: rX * 2,
+                      zIndex: r * 100 + c
+                  });
+              }
+              processedCount += itemsInRow;
+          }
+      }
+
+      return { count, flipMain, herd };
+  }, [cell.x, cell.y, mergeW, mergeH, isMerged, isMaster, cell.item]);
 
   const getCellBg = () => {
     if (minimal) {
@@ -161,12 +248,11 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
       if (cell.disasterType === DisasterType.FIRE) {
           return <div className="absolute inset-0 flex items-center justify-center bg-red-500/10"><Flame size={24} className="text-red-500 animate-bounce" /></div>;
       }
-      return "";
+      return null;
     }
 
     // BUILDINGS & ITEMS
     let label = getLabelCN(cell.type);
-    
     const itemDef = cell.item ? ITEMS[cell.item] : null;
 
     if (cell.type === CellType.FARM || cell.type === CellType.BARN) {
@@ -211,80 +297,97 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
         <div className={`flex flex-col items-center z-10 relative w-full h-full justify-end ${mainIconClass}`} style={delayStyle}>
             {itemDef?.imageUrl ? (
                 // Image Container
-                <div className="relative w-full h-full flex items-end justify-center">
+                <div className="relative w-full h-full flex items-end justify-center pointer-events-none">
                     {/* Animal Group Logic */}
                     {isAnimal ? (
-                        <>
-                            {/* Main Animal (Scaled Percentages) */}
-                            <img 
-                                src={itemDef.imageUrl} 
-                                alt={label}
-                                className={`absolute bottom-0 w-[100%] h-[150%] object-contain object-bottom select-none filter drop-shadow-sm transition-transform duration-500`}
-                                style={{ 
-                                    imageRendering: 'pixelated',
-                                    zIndex: 10,
-                                    transform: visualRandom.flipMain ? 'scaleX(-1)' : 'none' 
-                                }} 
-                            />
-                            
-                            {/* Second Animal */}
-                            {visualRandom.count >= 2 && (
+                        isMerged ? (
+                            // MERGED HERD RENDER with VIRTUAL GRID
+                            <>
+                                {visualRandom.herd.map((anim, idx) => (
+                                    <img 
+                                        key={idx}
+                                        src={itemDef.imageUrl} 
+                                        alt={label}
+                                        className="absolute object-contain object-bottom select-none filter drop-shadow-sm pointer-events-none transition-transform duration-500"
+                                        style={{ 
+                                            imageRendering: 'pixelated',
+                                            left: `${anim.x}%`,
+                                            bottom: `${anim.y}%`,
+                                            width: `${anim.widthPct}%`, 
+                                            height: 'auto',
+                                            zIndex: 10 + anim.zIndex, 
+                                            transform: anim.flip ? `scaleX(-1)` : `none`, 
+                                            animation: (cell.happiness || 0) > 50 ? `sway 4s ease-in-out infinite -${anim.delay}s` : 'none'
+                                        }} 
+                                    />
+                                ))}
+                            </>
+                        ) : (
+                            // STANDARD 1x1 RENDER
+                            <>
                                 <img 
                                     src={itemDef.imageUrl} 
-                                    className="absolute bottom-2 -right-[10%] w-[50%] h-[75%] object-contain object-bottom select-none filter drop-shadow-sm opacity-90"
-                                    style={{ imageRendering: 'pixelated', zIndex: 9 }} 
-                                />
-                            )}
-                            
-                            {/* Third Animal */}
-                            {visualRandom.count >= 3 && (
-                                <img 
-                                    src={itemDef.imageUrl} 
-                                    className="absolute bottom-0 -left-[10%] w-[40%] h-[60%] object-contain object-bottom select-none filter drop-shadow-sm opacity-95"
+                                    alt={label}
+                                    className={`absolute bottom-0 w-[100%] h-[150%] object-contain object-bottom select-none filter drop-shadow-sm transition-transform duration-500 pointer-events-none`}
                                     style={{ 
-                                        imageRendering: 'pixelated', 
-                                        zIndex: 11,
-                                        transform: 'scaleX(-1)' 
+                                        imageRendering: 'pixelated',
+                                        zIndex: 10,
+                                        transform: visualRandom.flipMain ? 'scaleX(-1)' : 'none' 
                                     }} 
                                 />
-                            )}
-                        </>
+                                {visualRandom.count >= 2 && (
+                                    <img 
+                                        src={itemDef.imageUrl} 
+                                        className="absolute bottom-2 -right-[10%] w-[50%] h-[75%] object-contain object-bottom select-none filter drop-shadow-sm opacity-90 pointer-events-none"
+                                        style={{ imageRendering: 'pixelated', zIndex: 9 }} 
+                                    />
+                                )}
+                                {visualRandom.count >= 3 && (
+                                    <img 
+                                        src={itemDef.imageUrl} 
+                                        className="absolute bottom-0 -left-[10%] w-[40%] h-[60%] object-contain object-bottom select-none filter drop-shadow-sm opacity-95 pointer-events-none"
+                                        style={{ 
+                                            imageRendering: 'pixelated', 
+                                            zIndex: 11,
+                                            transform: 'scaleX(-1)' 
+                                        }} 
+                                    />
+                                )}
+                            </>
+                        )
                     ) : (
-                        // Standard Image for non-animal (Scaled)
+                        // Standard Image for non-animal
                         <img 
                             src={itemDef.imageUrl} 
                             alt={label}
-                            className="absolute bottom-0 w-[100%] h-[150%] object-contain object-bottom select-none filter drop-shadow-sm"
+                            className="absolute bottom-0 w-[100%] h-[150%] object-contain object-bottom select-none filter drop-shadow-sm pointer-events-none"
                             style={{ imageRendering: 'pixelated' }} 
                         />
                     )}
                     
-                    {/* Label Overlay */}
                     <span 
-                        className="absolute bottom-1 text-[10px] font-bold text-slate-700 z-20 whitespace-nowrap"
+                        className="absolute bottom-1 text-[10px] font-bold text-slate-700 z-20 whitespace-nowrap pointer-events-none"
                     >
                         {label}
                     </span>
                 </div>
             ) : (
-                // Fallback Text Label (e.g. Empty Farm)
-                <span className={`text-[12px] font-bold text-slate-700 truncate ${isReady ? 'text-green-700' : ''} mb-4`}>
+                // Fallback Text Label
+                <span className={`text-[12px] font-bold text-slate-700 truncate ${isReady ? 'text-green-700' : ''} mb-4 pointer-events-none`}>
                     {label}
                 </span>
             )}
-            {(cell.fertilizerTurns || 0) > 0 && <Zap size={10} className="text-purple-600 fill-purple-600 absolute top-0 right-0 z-30" />}
+            {(cell.fertilizerTurns || 0) > 0 && <Zap size={10} className="text-purple-600 fill-purple-600 absolute top-0 right-0 z-30 pointer-events-none" />}
         </div>
         
-        {/* Progress Bar REMOVED as requested */}
-
         {cell.workerId && (
-            <div className="absolute top-1 left-1 z-30 bg-blue-100 rounded-full p-0.5 border border-blue-200 shadow-sm animate-work" style={delayStyle}>
+            <div className="absolute top-1 left-1 z-30 bg-blue-100 rounded-full p-0.5 border border-blue-200 shadow-sm animate-work pointer-events-none" style={delayStyle}>
                 <User size={8} className="text-blue-600" />
             </div>
         )}
 
         {/* Indicators */}
-        <div className="absolute top-1 right-1 flex flex-col items-end space-y-0.5 z-30">
+        <div className="absolute top-1 right-1 flex flex-col items-end space-y-0.5 z-30 pointer-events-none">
             {cell.readyToHarvest && !isAnimal && <div className="p-0.5 bg-green-100 rounded-full"><PackageCheck size={12} className="text-green-600" /></div>}
             {(cell.productReady || (cell.fishingData?.caughtItem)) && <PackageCheck size={12} className="text-purple-600 animate-bounce" />}
             {isHungry && <Utensils size={12} className="text-red-500 animate-pulse" />}
@@ -292,7 +395,7 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
         </div>
 
         {/* Disaster Overlays */}
-        {cell.disasterType === DisasterType.FIRE && <div className="absolute inset-0 flex items-center justify-center bg-red-500/30 z-20"><Flame size={24} className="text-red-600 animate-bounce" /></div>}
+        {cell.disasterType === DisasterType.FIRE && <div className="absolute inset-0 flex items-center justify-center bg-red-500/30 z-20 pointer-events-none"><Flame size={24} className="text-red-600 animate-bounce" /></div>}
         
         {sortedEffects.map((eff, index) => (
             <FloatingBubble key={eff.id} effect={eff} index={index} />
@@ -303,8 +406,9 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
 
   return (
     <div 
+        className={`relative ${getCellBg()} ${getCellBorder()} ${isSelected ? 'ring-2 ring-blue-500 z-40' : ''} transition-colors`}
+        style={{ width: '100%', height: '100%' }}
         onClick={onClick}
-        className={`w-full h-full relative box-border ${getCellBg()} ${getCellBorder()} ${isSelected ? 'ring-2 ring-blue-600 z-50' : (canInteract ? 'hover:brightness-95' : '')} ${!canInteract ? 'cursor-default' : 'cursor-pointer'}`}
     >
         {renderZoneOverlay()}
         {renderOverlay()}

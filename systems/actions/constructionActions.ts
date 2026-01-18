@@ -111,29 +111,24 @@ export const handleDestroy = (cell: CellData, resources: ResourceState, staminaC
             type: CellType.EMPTY,
             mergeData: undefined,
             workerId: null,
-            constructionData: undefined
+            constructionData: undefined,
+            item: undefined, // FIX: Clear item to prevent persistence
+            fishingData: undefined,
+            processingData: undefined
         };
 
         // Generate updates for members (skipping 0,0 which is newCell)
         for (let dy = 0; dy < height; dy++) {
             for (let dx = 0; dx < width; dx++) {
                 if (dx === 0 && dy === 0) continue;
-                // We construct a "patch" cell. The hook logic will merge this into the grid.
-                // We need to know the original cell to keep other props, but here we just return a skeleton 
-                // with coordinates and the properties we want to force-change.
-                // Wait, ToolResult needs full CellData usually. 
-                // Since we don't have access to the full grid here to clone members, 
-                // we will rely on the `useGridInteraction` logic to apply these changes intelligently 
-                // or we pass a flag. 
-                // BETTER APPROACH: We return partial updates and let the hook apply them to the actual grid cells.
-                // However, TS expects CellData. We can reconstruct a minimal valid CellData with correct X,Y.
                 extraCells.push({
                     ...newCell, // Inherit empty properties
                     id: `temp-${startX + dx}-${startY + dy}`, // Temporary ID, will be overwritten by grid index
                     x: startX + dx,
                     y: startY + dy,
                     type: CellType.EMPTY,
-                    mergeData: undefined
+                    mergeData: undefined,
+                    item: undefined // FIX: Clear item on members too
                 } as CellData);
             }
         }
@@ -178,6 +173,10 @@ export const handleDestroy = (cell: CellData, resources: ResourceState, staminaC
         newCell.type = CellType.EMPTY;
         newCell.constructionData = undefined;
         newCell.workerId = null;
+        newCell.item = undefined; // FIX: Ensure item is cleared when destroying a building
+        newCell.fishingData = undefined;
+        newCell.processingData = undefined;
+        
         return { success: true, newCell, newResources: deductStamina(resources, staminaCost), actionLog: "已拆除建筑。", statsUpdate: { buildingsDemolished: 1 } };
     }
     
