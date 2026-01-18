@@ -1,9 +1,9 @@
 
 import React, { useState } from 'react';
-import { CellData, CellType, ItemType, ResourceState, WorkerData, EnvironmentState, WeatherType, SeasonType, HazardType, OnlinePlayer } from '../../../types';
+import { CellData, CellType, ItemType, ResourceState, WorkerData, EnvironmentState, WeatherType, SeasonType, HazardType, OnlinePlayer, ZoneData, ZonePolicy } from '../../../types';
 import { BUILDINGS, ITEMS, TERRAINS } from '../../../data/gameData';
 import { BAIT_STATS } from '../../../systems/fishingSystem';
-import { Maximize, Map, Trash2, Users, UserPlus, MinusCircle, Sprout, Pickaxe, Settings, Anchor, Fish, AlertTriangle, TrendingUp, Flame, CheckCircle, BarChart2, ZapOff, Landmark, Gem, Split, Home } from 'lucide-react';
+import { Maximize, Map, Trash2, Users, UserPlus, MinusCircle, Sprout, Pickaxe, Settings, Anchor, Fish, AlertTriangle, TrendingUp, Flame, CheckCircle, BarChart2, ZapOff, Landmark, Gem, Split, Home, Layers } from 'lucide-react';
 import { DynamicIcon } from '../../Icons';
 
 interface SidebarInspectorProps {
@@ -12,15 +12,17 @@ interface SidebarInspectorProps {
     workers: WorkerData[];
     resources: ResourceState;
     environment?: EnvironmentState;
+    zones?: ZoneData[]; // NEW
     onAssignWorker: (cellId: string) => void;
     onDemolish: () => void;
     onSetPreferredSeed: (cellId: string, seed: ItemType | undefined) => void;
-    onSplit?: (cellId: string) => void; // NEW: Callback for unmerge
+    onSplit?: (cellId: string) => void; 
+    onUpdateZonePolicy?: (zoneId: string, policy: ZonePolicy) => void; // NEW
     playerId?: string;
 }
 
 export const SidebarInspector: React.FC<SidebarInspectorProps> = ({ 
-    cell, grid, workers, resources, environment, onAssignWorker, onDemolish, onSetPreferredSeed, onSplit, playerId
+    cell, grid, workers, resources, environment, zones, onAssignWorker, onDemolish, onSetPreferredSeed, onSplit, onUpdateZonePolicy, playerId
 }) => {
     const bDef = BUILDINGS[cell.type];
     const terrainName = TERRAINS[cell.terrain] ? TERRAINS[cell.terrain].name : cell.terrain;
@@ -28,6 +30,9 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
     const label = bDef ? bDef.name : (itemDef ? itemDef.name : (cell.type === CellType.EMPTY ? '空地' : cell.type));
     const workerAssigned = workers.find(w => w.assignedCellId === cell.id);
     const isOwner = playerId && cell.ownerId === playerId;
+
+    // Resolve Zone
+    const currentZone = cell.zoneId && zones ? zones.find(z => z.id === cell.zoneId) : null;
 
     // Helpers
     const calculateGrowthModifiers = (c: CellData) => {
@@ -148,6 +153,34 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
                         </div>
                     )}
                 </div>
+
+                {/* ZONE CARD - NEW */}
+                {currentZone && (
+                    <div className="bg-indigo-50 border border-indigo-200 p-3 rounded-lg shadow-sm">
+                        <div className="flex justify-between items-center mb-2">
+                            <div className="font-bold text-indigo-900 flex items-center gap-2">
+                                <Layers size={14}/> {currentZone.name}
+                            </div>
+                            <div className="w-3 h-3 rounded-full border border-indigo-300" style={{backgroundColor: currentZone.color}}></div>
+                        </div>
+                        
+                        <div className="text-[10px] text-indigo-700 mb-2">
+                            政策: {currentZone.policy === ZonePolicy.NONE ? "无特殊政策" : (currentZone.policy === ZonePolicy.AGRICULTURE_SUPPORT ? "农业扶持 (+20%生长)" : "工业扶持")}
+                        </div>
+
+                        {onUpdateZonePolicy && (
+                            <select 
+                                value={currentZone.policy}
+                                onChange={(e) => onUpdateZonePolicy(currentZone.id, e.target.value as ZonePolicy)}
+                                className="w-full text-[10px] p-1 border border-indigo-300 rounded bg-white text-indigo-800 outline-none"
+                            >
+                                <option value={ZonePolicy.NONE}>默认政策</option>
+                                <option value={ZonePolicy.AGRICULTURE_SUPPORT}>农业补贴法案</option>
+                                <option value={ZonePolicy.INDUSTRY_SUPPORT}>工业优先法案</option>
+                            </select>
+                        )}
+                    </div>
+                )}
 
                 {/* HAZARD WARNING */}
                 {cell.hazardType && cell.hazardType !== HazardType.NONE && (

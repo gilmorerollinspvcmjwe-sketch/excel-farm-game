@@ -13,6 +13,7 @@ interface CellProps {
   canInteract?: boolean;
   minimal?: boolean; 
   zoneColor?: string;
+  zoneName?: string; // New
   overlayMode?: MapOverlay;
   playerId?: string;
   activeEffects?: EffectEvent[]; 
@@ -26,7 +27,7 @@ const getLabelCN = (key: string): string => {
   return key;
 };
 
-export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canInteract = true, minimal = false, zoneColor, overlayMode = MapOverlay.NONE, playerId, activeEffects = [] }) => {
+export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canInteract = true, minimal = false, zoneColor, zoneName, overlayMode = MapOverlay.NONE, playerId, activeEffects = [] }) => {
   
   const isMerged = !!cell.mergeData;
   const isMaster = cell.mergeData?.isMaster;
@@ -168,6 +169,8 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
       }
       return null;
     }
+    return null;
+  };
 
     // BUILDINGS & ITEMS
     let label = getLabelCN(cell.type);
@@ -189,6 +192,11 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
         }
     }
 
+    // ZONE MODE OVERRIDE
+    if (overlayMode === MapOverlay.ZONES) {
+        label = ""; // Hide ALL text labels in Zone Mode to reduce clutter
+    }
+
     const isReady = cell.readyToHarvest || cell.productReady;
     const isAnimal = cell.item && ITEMS[cell.item].isAnimal;
     const isHungry = isAnimal && !cell.fedToday;
@@ -204,7 +212,7 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
     let progressPct = 0;
     let progressColor = "bg-green-500";
 
-    if (!isReady && cell.type !== CellType.CONSTRUCTION) {
+    if (!isReady && cell.type !== CellType.CONSTRUCTION && overlayMode !== MapOverlay.ZONES) {
         if (cell.item && cell.growth > 0) {
             showProgress = true;
             progressPct = cell.growth;
@@ -221,16 +229,22 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
 
     return (
       <div 
-        className={`flex flex-col items-center justify-center w-full h-full p-1 relative transition-all duration-300`}
+        className={`flex flex-col items-center justify-center w-full h-full p-1 relative transition-all duration-300 ${getCellBg()} ${getCellBorder()} ${isSelected ? 'ring-2 ring-blue-500 z-40' : ''}`}
         style={isMerged && isMaster ? { 
             width: `${cell.mergeData!.width * 100}%`, 
             height: `${cell.mergeData!.height * 100}%`,
-            zIndex: 30, position: 'absolute', top: 0, left: 0,
+            zIndex: isSelected ? 40 : 30, // Override zIndex if selected
+            position: 'absolute', top: 0, left: 0,
             background: 'inherit', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
             borderRadius: '0.2rem', border: '2px solid rgba(0,0,0,0.1)',
             backgroundColor: (zoneColor && overlayMode === MapOverlay.ZONES) ? `${zoneColor}20` : '#fff' 
         } : {}}
+        onClick={onClick}
       >
+        {renderOverlay()}
+        {renderZoneOverlay()}
+        {renderContent()}
+
         <div className={`flex flex-col items-center z-10 relative w-full h-full justify-end ${mainIconClass}`} style={delayStyle}>
             {itemDef?.imageUrl ? (
                 // Image Container
@@ -270,19 +284,25 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
                         />
                     )}
                     
-                    <span 
-                        className={`absolute ${showProgress ? 'bottom-2' : 'bottom-1'} text-[10px] font-bold text-slate-700 z-20 whitespace-nowrap pointer-events-none transition-all`}
-                    >
-                        {label}
-                    </span>
+                    {label && (
+                        <span 
+                            className={`absolute ${showProgress ? 'bottom-2' : 'bottom-1'} text-[10px] font-bold text-slate-700 z-20 whitespace-nowrap pointer-events-none transition-all ${overlayMode === MapOverlay.ZONES ? 'bg-white/80 px-1 rounded shadow-sm' : ''}`}
+                        >
+                            {label}
+                        </span>
+                    )}
                 </div>
             ) : (
                 // Fallback Text Label
-                <span className={`text-[12px] font-bold text-slate-700 truncate ${isReady ? 'text-green-700' : ''} mb-4 pointer-events-none`}>
-                    {label}
-                </span>
+                <>
+                    {label && (
+                        <span className={`text-[12px] font-bold text-slate-700 truncate ${isReady ? 'text-green-700' : ''} mb-4 pointer-events-none ${overlayMode === MapOverlay.ZONES ? 'bg-white/80 px-1 rounded shadow-sm text-black' : ''}`}>
+                            {label}
+                        </span>
+                    )}
+                </>
             )}
-            {(cell.fertilizerTurns || 0) > 0 && <Zap size={10} className="text-purple-600 fill-purple-600 absolute top-0 right-0 z-30 pointer-events-none" />}
+            {(cell.fertilizerTurns || 0) > 0 && overlayMode !== MapOverlay.ZONES && <Zap size={10} className="text-purple-600 fill-purple-600 absolute top-0 right-0 z-30 pointer-events-none" />}
         </div>
         
         {/* Production Progress Bar */}
@@ -292,19 +312,21 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
             </div>
         )}
         
-        {cell.workerId && (
+        {cell.workerId && overlayMode !== MapOverlay.ZONES && (
             <div className="absolute top-1 left-1 z-30 bg-blue-100 rounded-full p-0.5 border border-blue-200 shadow-sm animate-work pointer-events-none" style={delayStyle}>
                 <User size={8} className="text-blue-600" />
             </div>
         )}
 
         {/* Indicators */}
-        <div className="absolute top-1 right-1 flex flex-col items-end space-y-0.5 z-30 pointer-events-none">
-            {cell.readyToHarvest && !isAnimal && <div className="p-0.5 bg-green-100 rounded-full"><PackageCheck size={12} className="text-green-600" /></div>}
-            {(cell.productReady || (cell.fishingData?.caughtItem)) && <PackageCheck size={12} className="text-purple-600 animate-bounce" />}
-            {isHungry && <Utensils size={12} className="text-red-500 animate-pulse" />}
-            {cell.type === CellType.CAMP && <Flag size={12} className="text-blue-600 fill-blue-600" />}
-        </div>
+        {overlayMode !== MapOverlay.ZONES && (
+            <div className="absolute top-1 right-1 flex flex-col items-end space-y-0.5 z-30 pointer-events-none">
+                {cell.readyToHarvest && !isAnimal && <div className="p-0.5 bg-green-100 rounded-full"><PackageCheck size={12} className="text-green-600" /></div>}
+                {(cell.productReady || (cell.fishingData?.caughtItem)) && <PackageCheck size={12} className="text-purple-600 animate-bounce" />}
+                {isHungry && <Utensils size={12} className="text-red-500 animate-pulse" />}
+                {cell.type === CellType.CAMP && <Flag size={12} className="text-blue-600 fill-blue-600" />}
+            </div>
+        )}
 
         {/* Disaster Overlays */}
         {cell.disasterType === DisasterType.FIRE && <div className="absolute inset-0 flex items-center justify-center bg-red-500/30 z-20 pointer-events-none"><Flame size={24} className="text-red-600 animate-bounce" /></div>}
@@ -314,17 +336,4 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
         ))}
       </div>
     );
-  };
-
-  return (
-    <div 
-        className={`relative ${getCellBg()} ${getCellBorder()} ${isSelected ? 'ring-2 ring-blue-500 z-40' : ''} transition-colors`}
-        style={{ width: '100%', height: '100%' }}
-        onClick={onClick}
-    >
-        {renderZoneOverlay()}
-        {renderOverlay()}
-        {renderContent()}
-    </div>
-  );
 };

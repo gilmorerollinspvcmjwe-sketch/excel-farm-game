@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { CellData, GamePhase, VisibilityState, WeatherType, ZoneData, MapOverlay, EffectEvent, OnlinePlayer } from '../../types';
 import { Cell } from './Cell';
 import { Home, MousePointer2, BookOpen } from 'lucide-react';
@@ -95,6 +95,42 @@ export const GridMap: React.FC<GridMapProps> = ({
             return "";
       }
   }
+
+  // Calculate Zone Labels
+  const zoneLabels = useMemo(() => {
+      if (overlayMode !== MapOverlay.ZONES || zones.length === 0) return [];
+      
+      const labels: { x: number, y: number, name: string, color: string }[] = [];
+      
+      zones.forEach(zone => {
+          let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+          let hasCells = false;
+
+          // Find bounds
+          grid.forEach((row, r) => {
+              row.forEach((cell, c) => {
+                  if (cell.zoneId === zone.id) {
+                      minX = Math.min(minX, c);
+                      maxX = Math.max(maxX, c);
+                      minY = Math.min(minY, r);
+                      maxY = Math.max(maxY, r);
+                      hasCells = true;
+                  }
+              });
+          });
+
+          if (hasCells) {
+              // Center coordinates in grid units
+              labels.push({
+                  x: (minX + maxX + 1) / 2,
+                  y: (minY + maxY + 1) / 2,
+                  name: zone.name,
+                  color: zone.color
+              });
+          }
+      });
+      return labels;
+  }, [grid, zones, overlayMode]);
 
   // --- MOUSE HANDLERS ---
 
@@ -194,6 +230,7 @@ export const GridMap: React.FC<GridMapProps> = ({
                         onClick={() => {}} // Handled by parent wrapper now
                         canInteract={canInteract}
                         zoneColor={cellZone?.color}
+                        zoneName={cellZone?.name} // Pass Zone Name
                         overlayMode={overlayMode}
                         playerId={playerId}
                         activeEffects={effects}
@@ -216,6 +253,27 @@ export const GridMap: React.FC<GridMapProps> = ({
                 })}
               </div>
             ))}
+
+            {/* ZONE LABELS OVERLAY */}
+            {zoneLabels.map((lbl, idx) => (
+                <div 
+                    key={idx}
+                    className="absolute z-30 pointer-events-none flex items-center justify-center transform -translate-x-1/2 -translate-y-1/2"
+                    style={{
+                        left: lbl.x * cellW,
+                        top: lbl.y * cellH,
+                    }}
+                >
+                    <div 
+                        className="bg-white/90 border-2 px-4 py-2 rounded-lg shadow-lg backdrop-blur-sm flex flex-col items-center"
+                        style={{ borderColor: lbl.color, color: lbl.color }}
+                    >
+                        <span className="text-lg font-black tracking-widest whitespace-nowrap">{lbl.name}</span>
+                        <span className="text-[10px] font-bold bg-gray-100 px-1 rounded text-gray-500 uppercase tracking-widest mt-1">ZONE</span>
+                    </div>
+                </div>
+            ))}
+
           </div>
       </div>
 

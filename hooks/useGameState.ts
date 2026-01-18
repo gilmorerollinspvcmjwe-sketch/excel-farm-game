@@ -538,6 +538,15 @@ export function useGameState() {
         });
     };
 
+    // NEW: Handle Update Zone Policy
+    const handleUpdateZonePolicy = (zoneId: string, policy: ZonePolicy) => {
+        setState(prev => ({
+            ...prev,
+            zones: prev.zones.map(z => z.id === zoneId ? { ...z, policy } : z)
+        }));
+        addLog("已更新区域政策。", { type: 'system' });
+    };
+
     const handleSetHotbarSlot = (index: number, itemId: string | null) => {
         setState(prev => {
             const newHotbar = [...prev.hotbar];
@@ -938,7 +947,7 @@ export function useGameState() {
         handleUnlockTech, handleAssignWorker, handleRecruitWorker, handleNextDay,
         handleSpawnSelect, handleBuyItem, handleSellItem, selectTool: (t: any) => setState(prev => ({ ...prev, selectedTool: t })), 
         selectSeed: (s: any) => setState(prev => ({ ...prev, selectedSeed: s })),
-        handleDevCheat, handleExplore, handleDemolish, handleCreateZone, handleUpdateZonePolicy: () => {}, handleBuyLand, handleToggleFoodPolicy,
+        handleDevCheat, handleExplore, handleDemolish, handleCreateZone, handleUpdateZonePolicy, handleBuyLand, handleToggleFoodPolicy,
         handleRenameWorker, handleFireWorker, handleManualFeed, handleHireWorker, 
         handlePraiseWorker, handleJumpToCell: (id: any) => {
              const element = document.getElementById(`cell-${id}`);

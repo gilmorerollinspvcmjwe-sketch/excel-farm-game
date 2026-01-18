@@ -31,21 +31,86 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   const [selectorTab, setSelectorTab] = useState<'TOOLS' | 'SEEDS' | 'CONSUMABLES'>('TOOLS');
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
 
-  // Keyboard Shortcuts (1-8) with Input Safety
+  const handleSlotClick = (index: number) => {
+      const id = hotbar[index];
+      
+      // UX Fix: Clicking empty slot opens selector immediately
+      if (!id) {
+          setEditingSlot(index);
+          return;
+      }
+
+      // Check if Tool or Item
+      if (Object.values(ToolType).includes(id as any)) {
+          onSelectTool(id as ToolType);
+      } else if (ITEMS[id]) {
+          const cat = ITEMS[id].category;
+          if (cat === ItemCategory.SEED || cat === ItemCategory.ANIMAL || cat === ItemCategory.BAIT) {
+              onSelectSeed(id as ItemType);
+              onSelectTool(ToolType.SEED); 
+          } else if (cat === ItemCategory.CONSUMABLE) {
+              if (id === ItemType.FERTILIZER) onSelectTool(ToolType.FERTILIZE);
+              else if (id === ItemType.FEED) onSelectTool(ToolType.FEED);
+          }
+      }
+  };
+
+  // Keyboard Shortcuts (1-8 and Q/E)
   useEffect(() => {
       const handleKeyDown = (e: KeyboardEvent) => {
           // Safety: Do not trigger if user is typing in an input
           const target = e.target as HTMLElement;
           if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return;
 
-          const key = parseInt(e.key);
-          if (key >= 1 && key <= 8) {
-              handleSlotClick(key - 1);
+          const key = e.key.toLowerCase();
+          const numKey = parseInt(key);
+
+          // 1-8 Numbers
+          if (!isNaN(numKey) && numKey >= 1 && numKey <= 8) {
+              handleSlotClick(numKey - 1);
+              return;
+          }
+
+          // Q / E Cycling
+          if (key === 'q' || key === 'e') {
+              // Find current active index
+              let currentIndex = -1;
+              
+              // Helper to check match
+              const isMatch = (slotId: string | null) => {
+                  if (!slotId) return false;
+                  if (slotId === selectedTool) return true;
+                  if (selectedTool === ToolType.SEED && slotId === selectedSeed) return true;
+                  if ((selectedTool === ToolType.FEED || selectedTool === ToolType.FERTILIZE) && slotId === selectedSeed) return true; // Actually seed var is reused for item context sometimes? Or need separate selectedItem?
+                  // In existing logic, seed variable is used for "held item"
+                  return false;
+              };
+
+              // Scan hotbar
+              for(let i=0; i<hotbar.length; i++) {
+                  if (isMatch(hotbar[i])) {
+                      currentIndex = i;
+                      break;
+                  }
+              }
+
+              if (currentIndex === -1) currentIndex = 0; // Default to first if unknown
+
+              let nextIndex = currentIndex;
+              if (key === 'q') {
+                  nextIndex = currentIndex - 1;
+                  if (nextIndex < 0) nextIndex = hotbar.length - 1;
+              } else {
+                  nextIndex = currentIndex + 1;
+                  if (nextIndex >= hotbar.length) nextIndex = 0;
+              }
+              
+              handleSlotClick(nextIndex);
           }
       };
       window.addEventListener('keydown', handleKeyDown);
       return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [hotbar]);
+  }, [hotbar, selectedTool, selectedSeed]);
 
   // Timer logic for force start
   useEffect(() => {
@@ -100,30 +165,6 @@ export const Toolbar: React.FC<ToolbarProps> = ({
       return id;
   };
 
-  const handleSlotClick = (index: number) => {
-      const id = hotbar[index];
-      
-      // UX Fix: Clicking empty slot opens selector immediately
-      if (!id) {
-          setEditingSlot(index);
-          return;
-      }
-
-      // Check if Tool or Item
-      if (Object.values(ToolType).includes(id as any)) {
-          onSelectTool(id as ToolType);
-      } else if (ITEMS[id]) {
-          const cat = ITEMS[id].category;
-          if (cat === ItemCategory.SEED || cat === ItemCategory.ANIMAL || cat === ItemCategory.BAIT) {
-              onSelectSeed(id as ItemType);
-              onSelectTool(ToolType.SEED); 
-          } else if (cat === ItemCategory.CONSUMABLE) {
-              if (id === ItemType.FERTILIZER) onSelectTool(ToolType.FERTILIZE);
-              else if (id === ItemType.FEED) onSelectTool(ToolType.FEED);
-          }
-      }
-  };
-
   const handleRightClick = (e: React.MouseEvent, index: number) => {
       e.preventDefault();
       setEditingSlot(index);
@@ -132,6 +173,30 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   const clearSlot = (e: React.MouseEvent, index: number) => {
       e.stopPropagation();
       onSetHotbarSlot(index, null);
+  };
+
+  const setSlotAndSelect = (slotIndex: number, id: string | null) => {
+      onSetHotbarSlot(slotIndex, id);
+      setEditingSlot(null);
+      // Automatically activate new tool
+      if (id) {
+          // Delay slightly to allow state update or just call direct
+          // Since onSetHotbarSlot is async via parent state, we can't rely on hotbar[index] being updated yet.
+          // But handleSlotClick logic relies on `hotbar`.
+          // We can simulate the selection logic directly here.
+          if (Object.values(ToolType).includes(id as any)) {
+              onSelectTool(id as ToolType);
+          } else if (ITEMS[id]) {
+              const cat = ITEMS[id].category;
+              if (cat === ItemCategory.SEED || cat === ItemCategory.ANIMAL || cat === ItemCategory.BAIT) {
+                  onSelectSeed(id as ItemType);
+                  onSelectTool(ToolType.SEED); 
+              } else if (cat === ItemCategory.CONSUMABLE) {
+                  if (id === ItemType.FERTILIZER) onSelectTool(ToolType.FERTILIZE);
+                  else if (id === ItemType.FEED) onSelectTool(ToolType.FEED);
+              }
+          }
+      }
   };
 
   // --- SLOT SELECTOR MODAL ---
@@ -176,7 +241,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                   {selectorTab === 'TOOLS' && (
                       <div className="grid grid-cols-5 gap-1">
                           {availableTools.map(t => (
-                              <button key={t} onClick={() => { onSetHotbarSlot(editingSlot, t); setEditingSlot(null); }} className="flex flex-col items-center justify-center p-2 hover:bg-blue-50 border border-transparent hover:border-blue-200 rounded group transition-colors">
+                              <button key={t} onClick={() => setSlotAndSelect(editingSlot, t)} className="flex flex-col items-center justify-center p-2 hover:bg-blue-50 border border-transparent hover:border-blue-200 rounded group transition-colors">
                                   <div className="group-hover:scale-110 transition-transform">{getIconForId(t)}</div>
                                   <span className="text-[9px] mt-1 text-gray-600">{getLabelForId(t)}</span>
                               </button>
@@ -189,7 +254,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                           {seedAnimals.map(i => {
                               const count = inventory[i as ItemType] || 0;
                               return (
-                                <button key={i} onClick={() => { onSetHotbarSlot(editingSlot, i); setEditingSlot(null); }} className={`flex flex-col items-center justify-center p-1.5 border rounded relative transition-all ${count > 0 ? 'hover:bg-green-50 border-gray-200 hover:border-green-300' : 'bg-gray-50 opacity-60 border-transparent hover:opacity-100 hover:border-gray-300'}`}>
+                                <button key={i} onClick={() => setSlotAndSelect(editingSlot, i)} className={`flex flex-col items-center justify-center p-1.5 border rounded relative transition-all ${count > 0 ? 'hover:bg-green-50 border-gray-200 hover:border-green-300' : 'bg-gray-50 opacity-60 border-transparent hover:opacity-100 hover:border-gray-300'}`}>
                                     {getIconForId(i)}
                                     <span className="text-[8px] mt-1 truncate w-full text-center leading-none">{ITEMS[i].name}</span>
                                     <span className={`absolute top-0 right-0 text-[8px] px-1 rounded-bl ${count > 0 ? 'bg-gray-100 text-gray-700' : 'bg-red-100 text-red-600'}`}>{count}</span>
@@ -204,7 +269,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                           {consumables.map(i => {
                               const count = inventory[i as ItemType] || 0;
                               return (
-                                <button key={i} onClick={() => { onSetHotbarSlot(editingSlot, i); setEditingSlot(null); }} className={`flex flex-col items-center justify-center p-1.5 border rounded relative transition-all ${count > 0 ? 'hover:bg-amber-50 border-gray-200 hover:border-amber-300' : 'bg-gray-50 opacity-60 border-transparent hover:opacity-100 hover:border-gray-300'}`}>
+                                <button key={i} onClick={() => setSlotAndSelect(editingSlot, i)} className={`flex flex-col items-center justify-center p-1.5 border rounded relative transition-all ${count > 0 ? 'hover:bg-amber-50 border-gray-200 hover:border-amber-300' : 'bg-gray-50 opacity-60 border-transparent hover:opacity-100 hover:border-gray-300'}`}>
                                     {getIconForId(i)}
                                     <span className="text-[8px] mt-1 truncate w-full text-center leading-none">{ITEMS[i].name}</span>
                                     <span className={`absolute top-0 right-0 text-[8px] px-1 rounded-bl ${count > 0 ? 'bg-gray-100 text-gray-700' : 'bg-red-100 text-red-600'}`}>{count}</span>

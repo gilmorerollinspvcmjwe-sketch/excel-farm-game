@@ -43,8 +43,8 @@ interface SidebarProps {
 
 export const Sidebar: React.FC<SidebarProps> = ({ 
     selectedCell, selectedCells, grid, resources, workers, candidates = [], playerId, environment,
-    onAssignWorker, onHireWorker, onBuyItem, onSellItem, onExplore, onDemolish,
-    onMergeBuildings, onBuyLand, onBatchBuyLand, onSetPreferredSeed, onCraft, onCreateZone, onSplit,
+    onAssignWorker, onHireWorker, onBuyItem, onSellItem, onExplore, onDemolish, zones,
+    onMergeBuildings, onBuyLand, onBatchBuyLand, onSetPreferredSeed, onCraft, onCreateZone, onUpdateZonePolicy, onSplit,
     onlinePlayers = [], selectedTool
 }) => {
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -190,10 +190,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
               workers={workers} 
               resources={resources} 
               environment={environment}
+              zones={zones} // PASS ZONES
               onAssignWorker={onAssignWorker} 
               onDemolish={onDemolish} 
               onSetPreferredSeed={onSetPreferredSeed} 
               onSplit={onSplit}
+              onUpdateZonePolicy={onUpdateZonePolicy} // PASS HANDLER
               playerId={playerId} 
           />
       );
