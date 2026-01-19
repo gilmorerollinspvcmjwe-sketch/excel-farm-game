@@ -40,4 +40,5 @@ export interface ItemDef {
   rarity?: 'COMMON' | 'UNCOMMON' | 'RARE' | 'LEGENDARY'; 
   tier?: number; 
   tags?: FoodTag[]; // NEW: For Cuisine System
+  baseItem?: ItemType; // NEW: Explicitly points to the parent item ID (Database: base_item_id)
 }

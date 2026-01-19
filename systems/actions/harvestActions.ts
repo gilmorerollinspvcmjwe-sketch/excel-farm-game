@@ -177,24 +177,32 @@ export const handleHarvest = (cell: CellData, resources: ResourceState, staminaC
             const baseCount = getRandomInt(itemDef.harvestMin || 1, itemDef.harvestMax || 1);
             
             // --- Quality Roll Logic ---
-            // Score = (Fertility * 100) + (Fertilizer * 50) + (Luck 0-100)
+            // Score = (Fertility * 100) + (Fertilizer * 80) + (Luck 0-100)
             const fertilityScore = (newCell.fertility || 1.0) * 100;
-            const fertilizerBonus = (newCell.fertilizerTurns || 0) > 0 ? 50 : 0;
+            const fertilizerBonus = (newCell.fertilizerTurns || 0) > 0 ? 80 : 0;
             const luckScore = Math.random() * 100;
             const totalScore = fertilityScore + fertilizerBonus + luckScore;
             
-            const eliteId = `${harvestItem}_ELITE`;
-            const premiumId = `${harvestItem}_PREM`;
+            // --- NEW LOOKUP LOGIC ---
+            // Find all items that evolve FROM the current item (baseItem === current)
+            const allItems = Object.values(ITEMS);
+            const potentialUpgrades = allItems.filter(i => i.baseItem === harvestItem);
+            
+            const t3Item = potentialUpgrades.find(i => i.tier === 3 || i.rarity === 'LEGENDARY');
+            const t2Item = potentialUpgrades.find(i => (i.tier === 2 || i.rarity === 'UNCOMMON' || i.rarity === 'RARE') && i !== t3Item);
+
             let finalItemId = harvestItem;
             let isPremium = false;
             let isElite = false;
 
-            // Thresholds
-            if (ITEMS[eliteId] && totalScore > 260) {
-                finalItemId = eliteId;
+            // Adjusted Thresholds
+            // Max Score w/ Fert: ~100 + 80 + 100 = 280
+            // Max Score w/o Fert: ~100 + 0 + 100 = 200
+            if (t3Item && totalScore > 240) {
+                finalItemId = t3Item.type;
                 isElite = true;
-            } else if (ITEMS[premiumId] && totalScore > 180) {
-                finalItemId = premiumId;
+            } else if (t2Item && totalScore > 160) {
+                finalItemId = t2Item.type;
                 isPremium = true;
             }
 
@@ -251,13 +259,16 @@ export const handleHarvest = (cell: CellData, resources: ResourceState, staminaC
                 const productItem = itemDef.productItem;
                 const count = (cell.productCount || 1) * mergeSize;
                 if (productItem) {
-                    // Animal Quality Logic (Simpler: Based on Happiness)
+                    // Animal Quality Logic (Lookup upgrades for product)
                     let finalProduct = productItem;
-                    const premiumProd = `${productItem}_PREM`;
+                    
+                    const potentialUpgrades = Object.values(ITEMS).filter(i => i.baseItem === productItem);
+                    const premiumProd = potentialUpgrades.find(i => i.rarity !== 'COMMON');
+                    
                     let isPremium = false;
                     
-                    if (ITEMS[premiumProd] && (cell.happiness || 0) >= 90 && Math.random() < 0.4) {
-                        finalProduct = premiumProd;
+                    if (premiumProd && (cell.happiness || 0) >= 90 && Math.random() < 0.4) {
+                        finalProduct = premiumProd.type;
                         isPremium = true;
                     }
 

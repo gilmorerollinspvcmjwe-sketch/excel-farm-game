@@ -56,15 +56,60 @@ export const BASE_ITEMS: Record<string, ItemDef> = {
       name: "强韧纤维",
       category: ItemCategory.MATERIAL,
       description: "经过风沙淬炼的纤维，极其坚固。",
-      buyPrice: 200, sellPrice: 40, iconName: 'Scroll', rarity: 'UNCOMMON', tier: 2
+      buyPrice: 200, sellPrice: 40, iconName: 'Scroll', rarity: 'UNCOMMON', tier: 2,
+      baseItem: ItemType.FIBER
   },
   [ItemType.FIBER_ELITE]: {
       type: ItemType.FIBER_ELITE,
       name: "金丝纤维",
       category: ItemCategory.MATERIAL,
       description: "闪耀着金色光芒的顶级材料，极其罕见。",
-      buyPrice: 9999, sellPrice: 300, iconName: 'Scroll', rarity: 'RARE', tier: 3
+      buyPrice: 9999, sellPrice: 300, iconName: 'Scroll', rarity: 'RARE', tier: 3,
+      baseItem: ItemType.FIBER_PREM
   },
+
+  // --- Artifacts ---
+  ['ARTIFACT_CARROT_ROOT']: {
+      type: 'ARTIFACT_CARROT_ROOT',
+      name: "尖叫曼德拉",
+      category: ItemCategory.ARTIFACT,
+      description: "长得像人形，拔出来时似乎听到了尖叫声。",
+      buyPrice: 9999, sellPrice: 5500, iconName: 'Ghost', rarity: 'LEGENDARY', tier: 3,
+      baseItem: ItemType.CARROT
+  },
+  ['ARTIFACT_CORN_GEM']: {
+      type: 'ARTIFACT_CORN_GEM',
+      name: "琉璃宝石玉米",
+      category: ItemCategory.ARTIFACT,
+      description: "每一粒都像不同颜色的宝石，晶莹剔透。",
+      buyPrice: 9999, sellPrice: 6000, iconName: 'Gem', rarity: 'LEGENDARY', tier: 3,
+      baseItem: ItemType.CORN
+  },
+  ['ARTIFACT_WHEAT_GOLD']: {
+      type: 'ARTIFACT_WHEAT_GOLD',
+      name: "丰收女神的信物",
+      category: ItemCategory.ARTIFACT,
+      description: "完美对称的金色麦穗，散发着微弱的暖光。",
+      buyPrice: 9999, sellPrice: 5000, iconName: 'Sparkles', rarity: 'LEGENDARY', tier: 3,
+      baseItem: ItemType.WHEAT
+  },
+  ['ARTIFACT_TRUFFLE_HEART']: {
+      type: 'ARTIFACT_TRUFFLE_HEART',
+      name: "大地之心",
+      category: ItemCategory.ARTIFACT,
+      description: "像心脏一样跳动的黑色菌块，散发着疯狂的香气。",
+      buyPrice: 9999, sellPrice: 10000, iconName: 'Heart', rarity: 'LEGENDARY', tier: 3,
+      baseItem: ItemType.TRUFFLE
+  },
+  ['ARTIFACT_EGG_PHOENIX']: {
+      type: 'ARTIFACT_EGG_PHOENIX',
+      name: "凤凰余烬",
+      category: ItemCategory.ARTIFACT,
+      description: "蛋壳温热，红得发亮，放在耳边能听到心跳。",
+      buyPrice: 9999, sellPrice: 8000, iconName: 'Flame', rarity: 'LEGENDARY', tier: 3,
+      baseItem: ItemType.EGG
+  },
+
   // --- Consumables / Baits ---
   [ItemType.FEED]: {
     type: ItemType.FEED,

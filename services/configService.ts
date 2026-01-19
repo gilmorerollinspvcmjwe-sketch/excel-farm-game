@@ -20,6 +20,7 @@ const mapItem = (row: any): ItemDef => ({
     rarity: row.rarity,
     tier: row.tier,
     tags: row.tags || [], 
+    baseItem: row.base_item_id, // NEW: Map database column
     ...(row.config || {}) 
 });
 

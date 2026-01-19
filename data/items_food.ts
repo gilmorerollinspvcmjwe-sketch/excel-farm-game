@@ -2,6 +2,57 @@
 import { ItemDef, ItemType, ItemCategory, FoodTag } from '../types';
 
 export const FOOD_ITEMS: Record<string, ItemDef> = {
+  // --- Products ---
+  [ItemType.EGG]: {
+    type: ItemType.EGG,
+    name: "鸡蛋",
+    category: ItemCategory.PRODUCT,
+    buyPrice: 20, sellPrice: 5, nutrition: 5, description: "优质蛋白 (营养: 5)。", iconName: 'Egg',
+    tags: [FoodTag.SOFT, FoodTag.MEAT]
+  },
+  [ItemType.EGG_PREM]: { 
+    type: ItemType.EGG_PREM, name: "金蛋", category: ItemCategory.PRODUCT, buyPrice: 100, sellPrice: 50, nutrition: 15, iconName: 'Egg', rarity: 'RARE', tags: [FoodTag.FANCY, FoodTag.MEAT],
+    baseItem: ItemType.EGG
+  },
+  [ItemType.MILK]: {
+    type: ItemType.MILK,
+    name: "牛奶",
+    category: ItemCategory.PRODUCT,
+    buyPrice: 50, sellPrice: 15, nutrition: 10, description: "液体黄金 (营养: 10)。", iconName: 'Milk',
+    tags: [FoodTag.DAIRY, FoodTag.COLD]
+  },
+  [ItemType.MILK_PREM]: { 
+    type: ItemType.MILK_PREM, name: "高脂牛奶", category: ItemCategory.PRODUCT, buyPrice: 150, sellPrice: 60, nutrition: 20, iconName: 'Milk', rarity: 'RARE', tags: [FoodTag.DAIRY, FoodTag.FANCY],
+    baseItem: ItemType.MILK 
+  },
+  [ItemType.WOOL]: {
+    type: ItemType.WOOL,
+    name: "羊毛",
+    category: ItemCategory.PRODUCT,
+    buyPrice: 80, sellPrice: 20, iconName: 'Cloud'
+  },
+  [ItemType.WOOL_PREM]: { 
+    type: ItemType.WOOL_PREM, name: "丝绸羊毛", category: ItemCategory.PRODUCT, buyPrice: 250, sellPrice: 100, iconName: 'Cloud', rarity: 'RARE',
+    baseItem: ItemType.WOOL
+  },
+  [ItemType.TRUFFLE]: {
+    type: ItemType.TRUFFLE,
+    name: "松露",
+    category: ItemCategory.PRODUCT,
+    buyPrice: 200, sellPrice: 80, nutrition: 15, description: "极其昂贵的食材 (营养: 15)。", iconName: 'Cookie',
+    tags: [FoodTag.FANCY, FoodTag.VEGGIE]
+  },
+  [ItemType.TRUFFLE_PREM]: { 
+    type: ItemType.TRUFFLE_PREM, name: "白松露", category: ItemCategory.PRODUCT, buyPrice: 800, sellPrice: 400, nutrition: 40, iconName: 'Cookie', rarity: 'LEGENDARY', tags: [FoodTag.FANCY, FoodTag.VEGGIE],
+    baseItem: ItemType.TRUFFLE 
+  },
+  [ItemType.DUCK_FEATHER]: {
+    type: ItemType.DUCK_FEATHER,
+    name: "鸭羽",
+    category: ItemCategory.PRODUCT,
+    buyPrice: 40, sellPrice: 10, iconName: 'Feather'
+  },
+
   // --- Medicines ---
   [ItemType.HERB]: {
       type: ItemType.HERB,
@@ -16,7 +67,8 @@ export const FOOD_ITEMS: Record<string, ItemDef> = {
       name: "优选草药",
       category: ItemCategory.MEDICINE,
       description: "精心培育的草药，恢复 30 点健康。",
-      buyPrice: 150, sellPrice: 40, nutrition: 30, iconName: 'Flower2', rarity: 'UNCOMMON', tier: 2
+      buyPrice: 150, sellPrice: 40, nutrition: 30, iconName: 'Flower2', rarity: 'UNCOMMON', tier: 2,
+      baseItem: ItemType.HERB
   },
   [ItemType.POTION]: {
       type: ItemType.POTION,
