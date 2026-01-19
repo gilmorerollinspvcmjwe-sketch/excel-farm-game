@@ -1,13 +1,30 @@
 
-import { CellData, ResourceState, EnvironmentState, WeatherType, SeasonType, CellType, SoilState, BuildingCategory, WorkerData, DisasterType, ZonePolicy, BiomeType, ItemType, EffectEvent, SeasonalStats } from '../../types';
+import { CellData, ResourceState, EnvironmentState, WeatherType, SeasonType, CellType, SoilState, BuildingCategory, WorkerData, DisasterType, ZonePolicy, BiomeType, ItemType, EffectEvent, SeasonalStats, AnimalTag } from '../../types';
 import { BUILDINGS } from '../../data/gameData';
 import { ITEMS } from '../../data/items';
 import * as WorkerSystem from '../workerSystem';
 import * as EnvironmentSystem from '../environmentSystem';
 import * as FishingSystem from '../fishingSystem';
 import { StructuredLog } from '../workers/workerSimulation';
+import { addToInventory } from '../actions/utils';
 
 const getRandomInt = (min: number, max: number) => Math.floor(Math.random() * (max - min + 1)) + min;
+
+// Helper to count neighbors with same item
+const countSameNeighbors = (grid: CellData[][], x: number, y: number, itemType: string): number => {
+    let count = 0;
+    for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+            if (dx === 0 && dy === 0) continue;
+            const ny = y + dy;
+            const nx = x + dx;
+            if (grid[ny] && grid[ny][nx] && grid[ny][nx].item === itemType) {
+                count++;
+            }
+        }
+    }
+    return count;
+};
 
 export const processDayCycle = (
     grid: CellData[][], 
@@ -76,7 +93,10 @@ export const processDayCycle = (
     newGrid = fishingResult.newGrid;
     fishingResult.logs.forEach(msg => cycleStructuredLogs.push({ message: msg, severity: 'normal' }));
 
-    newGrid = newGrid.map(row => row.map(cell => {
+    // Need a read-only copy of grid for neighbor checks to ensure simultaneous update logic
+    const prevStepGrid = newGrid.map(row => row.map(c => ({...c})));
+
+    newGrid = newGrid.map((row, r) => row.map((cell, c) => {
         const isMine = cell.ownerId === playerId;
         const isUnowned = cell.ownerId === null;
         
@@ -154,37 +174,76 @@ export const processDayCycle = (
         if (newCell.type === CellType.BARN && newCell.item) {
              const itemDef = ITEMS[newCell.item];
              if (itemDef.isAnimal) {
+                 const tags = itemDef.animalTags || [];
+
                  // --- AGING LOGIC ---
                  if (newCell.animalState) {
                      newCell.animalState = {
                          ...newCell.animalState,
                          age: newCell.animalState.age + 1
                      };
-                     
-                     // Death Check (Only natural death for now, returns carcass not impl yet, just vanish or warn)
                      if (newCell.animalState.age > newCell.animalState.maxAge) {
-                         // Simple Death: Remove animal, leave generic Meat? Or just empty.
-                         // Phase 1: Notify death and clear slot.
                          cycleStructuredLogs.push({ message: `${newCell.animalState.name || itemDef.name} 寿终正寝了。`, severity: 'warning', cellId: newCell.id });
                          newCell.item = undefined;
                          newCell.animalState = undefined;
-                         return newCell; // Exit processing for this cell
+                         return newCell; 
                      }
                  }
 
-                 newCell.happiness = Math.max(0, Math.min(100, (newCell.happiness || 50) + (newCell.fedToday ? 5 : -10)));
+                 // --- DIRTY & MANURE LOGIC ---
+                 let happinessChange = newCell.fedToday ? 5 : -10;
+                 // Dirty penalty if not "DIRTY" tag and manure > 3
+                 if (!tags.includes(AnimalTag.DIRTY) && (newCell.manureCount || 0) > 3) {
+                     happinessChange -= 5;
+                 }
+                 
+                 newCell.happiness = Math.max(0, Math.min(100, (newCell.happiness || 50) + happinessChange));
                  
                  if (newCell.fedToday) {
+                     // Growth
                      if (newCell.growth < 100) {
                          newCell.growth = Math.min(100, newCell.growth + (100 / (itemDef.daysToGrow || 1)) * speedMultiplier);
                      }
                      newCell.manureCount = Math.min(10, (newCell.manureCount || 0) + 1);
+                     
+                     // --- FORAGER LOGIC (Digging) ---
+                     if (tags.includes(AnimalTag.FORAGER)) {
+                         if (Math.random() < 0.2) {
+                             const forageItems = [ItemType.STONE, ItemType.WOOD, ItemType.FIBER];
+                             const foundItem = forageItems[Math.floor(Math.random() * forageItems.length)];
+                             const addRes = addToInventory(newRes, foundItem, 1);
+                             if (addRes.success) {
+                                 newRes = addRes.newResources;
+                                 cycleEffects.push({
+                                     id: `forage-${newCell.id}-${Date.now()}`,
+                                     cellId: newCell.id,
+                                     type: 'RESOURCE',
+                                     content: `+1 ${ITEMS[foundItem].name}`,
+                                     createdAt: Date.now()
+                                 });
+                                 if (!cycleStats.miningYield) cycleStats.miningYield = 0;
+                                 cycleStats.miningYield += 1;
+                             }
+                         }
+                     }
                  }
 
+                 // --- PRODUCTION LOGIC ---
                  if (newCell.growth >= 100 && newCell.fedToday && !newCell.productReady) {
-                     if (Math.random() < (newCell.happiness / 100)) {
+                     let productionChance = newCell.happiness / 100;
+                     const sameNeighbors = countSameNeighbors(prevStepGrid, c, r, newCell.item);
+
+                     // HERD
+                     if (tags.includes(AnimalTag.HERD) && sameNeighbors > 0) {
+                         productionChance += 0.1;
+                     }
+                     // SOLITARY
+                     if (tags.includes(AnimalTag.SOLITARY) && sameNeighbors === 0) {
+                         productionChance += 0.3;
+                     }
+
+                     if (Math.random() < productionChance) {
                          newCell.productReady = true;
-                         // Count logic moved to harvest actions, just flag readiness here
                          cycleStructuredLogs.push({ message: `${newCell.id} 的 ${itemDef.name} 产出了副产品。`, severity: 'normal', cellId: newCell.id });
                      }
                  }

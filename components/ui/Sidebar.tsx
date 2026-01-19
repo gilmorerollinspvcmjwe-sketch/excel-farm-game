@@ -35,6 +35,7 @@ interface SidebarProps {
   onSetPreferredSeed: (cellId: string, seed: ItemType | undefined) => void;
   onCraft?: (recipeId: string) => void; // NEW: Crafting Handler
   onSplit?: (cellId: string) => void; // NEW: Split Handler
+  onRenameAnimal?: (cellId: string, name: string) => void; // NEW: Animal Rename
   playerId: string;
   environment?: EnvironmentState; 
   onlinePlayers?: OnlinePlayer[];
@@ -44,7 +45,7 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({ 
     selectedCell, selectedCells, grid, resources, workers, candidates = [], playerId, environment,
     onAssignWorker, onHireWorker, onBuyItem, onSellItem, onExplore, onDemolish, zones,
-    onMergeBuildings, onBuyLand, onBatchBuyLand, onSetPreferredSeed, onCraft, onCreateZone, onUpdateZonePolicy, onSplit,
+    onMergeBuildings, onBuyLand, onBatchBuyLand, onSetPreferredSeed, onCraft, onCreateZone, onUpdateZonePolicy, onSplit, onRenameAnimal,
     onlinePlayers = [], selectedTool
 }) => {
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -196,6 +197,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onSetPreferredSeed={onSetPreferredSeed} 
               onSplit={onSplit}
               onUpdateZonePolicy={onUpdateZonePolicy} // PASS HANDLER
+              onRenameAnimal={onRenameAnimal}
               playerId={playerId} 
           />
       );

@@ -1,5 +1,5 @@
 
-import { CellData, CellType, ItemType, ResourceState } from '../../types';
+import { CellData, CellType, ItemType, ResourceState, AnimalTag } from '../../types';
 import { ITEMS } from '../../data/items';
 import { ToolResult, consumeFromInventory, addToInventory, deductStamina, createEffect } from './utils';
 
@@ -10,8 +10,19 @@ export const handleFeed = (cell: CellData, resources: ResourceState, staminaCost
     if (cell.item && ITEMS[cell.item].isAnimal) {
         if (cell.fedToday) return { success: false, newCell, newResources: resources, actionLog: "今天已经喂过了。" };
         
-        const feedCost = (ITEMS[cell.item].feedConsumption || 1) * mergeSize;
-        const consumeRes = consumeFromInventory(resources, ItemType.FEED, feedCost);
+        const itemDef = ITEMS[cell.item];
+        const tags = itemDef.animalTags || [];
+        
+        let baseConsumption = itemDef.feedConsumption || 1;
+        
+        // --- TAG: LARGE / SMALL ---
+        if (tags.includes(AnimalTag.LARGE)) baseConsumption *= 2;
+        if (tags.includes(AnimalTag.SMALL)) baseConsumption *= 0.5;
+        
+        // Ensure at least 1 if not exactly 0 (though merged buildings scale up)
+        const totalConsumption = Math.max(1, Math.ceil(baseConsumption * mergeSize));
+
+        const consumeRes = consumeFromInventory(resources, ItemType.FEED, totalConsumption);
         
         if (consumeRes.success) {
             const newResources = deductStamina(consumeRes.newResources, staminaCost);
@@ -21,9 +32,9 @@ export const handleFeed = (cell: CellData, resources: ResourceState, staminaCost
             // QUEST TRIGGER
             const questEvents = [{ type: 'ACTION', targetId: 'FEED', amount: 1 }] as any;
 
-            return { success: true, newCell, newResources, actionLog: "喂食成功。", effects, questEvents };
+            return { success: true, newCell, newResources, actionLog: `喂食成功 (消耗 ${totalConsumption} 饲料)。`, effects, questEvents };
         } else {
-            return { success: false, newCell, newResources: resources, actionLog: `饲料不足 (需要 ${feedCost})！` };
+            return { success: false, newCell, newResources: resources, actionLog: `饲料不足 (需要 ${totalConsumption})！` };
         }
     }
     return { success: false, newCell, newResources: resources, actionLog: "这里没有动物。" };
@@ -53,9 +64,16 @@ export const handleInteract = (cell: CellData, resources: ResourceState, stamina
 
     if (cell.item && ITEMS[cell.item].isAnimal) {
         if (cell.interactedToday) return { success: false, newCell, newResources: resources, actionLog: "今天已经抚摸过了。" };
+        
+        const itemDef = ITEMS[cell.item];
+        const tags = itemDef.animalTags || [];
+        
+        // --- TAG: CUTE ---
+        const happinessGain = tags.includes(AnimalTag.CUTE) ? 20 : 10;
+
         newCell.interactedToday = true;
-        newCell.happiness = Math.min(100, (newCell.happiness || 0) + 10);
-        effects.push(createEffect(cell.id, `💕`, 'EMOJI'));
+        newCell.happiness = Math.min(100, (newCell.happiness || 0) + happinessGain);
+        effects.push(createEffect(cell.id, `💕 +${happinessGain}`, 'EMOJI'));
         return { success: true, newCell, newResources: deductStamina(resources, staminaCost), actionLog: "心情变好了。", effects };
     }
     return { success: false, newCell, newResources: resources };

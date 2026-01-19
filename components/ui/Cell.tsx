@@ -1,6 +1,6 @@
 
 import React, { useMemo } from 'react';
-import { CellData, CellType, VisibilityState, TerrainType, BiomeType, DisasterType, MapOverlay, EffectEvent, HazardType } from '../../types';
+import { CellData, CellType, VisibilityState, TerrainType, BiomeType, DisasterType, MapOverlay, EffectEvent, HazardType, AnimalTag } from '../../types';
 import { BUILDINGS, ITEMS } from '../../data/gameData';
 import { Flag, Mountain, Trees, Waves, PackageCheck, Utensils, Zap, Flame, Hammer, User, AlertTriangle, Snowflake, Sun } from 'lucide-react';
 import { FloatingBubble } from './FloatingBubble';
@@ -253,9 +253,16 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
                         // ANIMALS: Use RoamingAnimal logic
                         <>
                             {(() => {
-                                const count = isMerged ? Math.max(2, Math.floor(mergeW * mergeH * 1.5)) : 1;
+                                // Default count based on merging
+                                let baseCount = isMerged ? Math.max(2, Math.floor(mergeW * mergeH * 1.5)) : 1;
+                                
+                                // SMALL Tag multiplier (3x animals for small type)
+                                if (itemDef.animalTags?.includes(AnimalTag.SMALL)) {
+                                    baseCount = Math.max(3, baseCount * 2);
+                                }
+
                                 const animals = [];
-                                for(let i=0; i<count; i++) {
+                                for(let i=0; i<baseCount; i++) {
                                     animals.push(
                                         <RoamingAnimal 
                                             key={`${cell.id}-anim-${i}`}

@@ -78,6 +78,7 @@ export default function App() {
     lastSession,
     handleCraft,
     handleClaimQuest, 
+    handleRenameAnimal, // New
     setOverlayMode,
     addLog, 
     setState 
@@ -328,6 +329,7 @@ export default function App() {
                   onSetPreferredSeed={handleSetPreferredSeed}
                   onCraft={handleCraft}
                   onSplit={handleSplit}
+                  onRenameAnimal={handleRenameAnimal}
                   playerId={state.playerId}
                   environment={state.environment}
                   onlinePlayers={state.network.activePlayers} 

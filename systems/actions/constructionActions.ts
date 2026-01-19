@@ -1,5 +1,5 @@
 
-import { CellData, CellType, ResourceState, DisasterType, HazardType, SeasonalStats } from '../../types';
+import { CellData, CellType, ResourceState, DisasterType, HazardType, SeasonalStats, AnimalTag } from '../../types';
 import { BUILDINGS, ITEMS } from '../../data/gameData';
 import { ToolResult, deductStamina, createEffect, addToInventory, getRandomInt } from './utils';
 import * as FishingSystem from '../fishingSystem';
@@ -153,14 +153,24 @@ export const handleDestroy = (cell: CellData, resources: ResourceState, staminaC
         let effects = [];
         let newResources = { ...resources };
         let statsUpdate: Partial<SeasonalStats> = { husbandryYield: 0, itemProduction: {} };
+        const tags = itemDef.animalTags || [];
 
         // SLAUGHTER LOGIC
         if (itemDef.isAnimal) {
+            // CUTE PENALTY
+            if (tags.includes(AnimalTag.CUTE)) {
+                newResources.satisfaction = Math.max(0, newResources.satisfaction - 5);
+                slaughterLog.push("(可爱惩罚: 满意度 -5)");
+            }
+
+            // YIELD MULTIPLIER
+            const multiplier = tags.includes(AnimalTag.LARGE) ? 3 : 1;
+
             const dropTable = itemDef.lootTable?.filter(r => r.mode === 'SLAUGHTER');
             if (dropTable) {
                 dropTable.forEach(rule => {
                     if (Math.random() <= rule.chance) {
-                        const count = getRandomInt(rule.min, rule.max);
+                        const count = getRandomInt(rule.min, rule.max) * multiplier;
                         const res = addToInventory(newResources, rule.itemId, count);
                         if (res.success) {
                             newResources = res.newResources;
@@ -183,7 +193,7 @@ export const handleDestroy = (cell: CellData, resources: ResourceState, staminaC
         newCell.witheringCount = 0;
         newCell.readyToHarvest = false;
         newCell.productReady = false;
-        newCell.animalState = undefined; // Clear animal state
+        newCell.animalState = undefined; 
 
         const actionLog = slaughterLog.length > 0 
             ? `宰杀处理: ${slaughterLog.join(', ')}` 

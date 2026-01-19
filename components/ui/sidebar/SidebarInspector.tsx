@@ -1,9 +1,9 @@
 
 import React, { useState } from 'react';
-import { CellData, CellType, ItemType, ResourceState, WorkerData, EnvironmentState, WeatherType, SeasonType, HazardType, OnlinePlayer, ZoneData, ZonePolicy } from '../../../types';
+import { CellData, CellType, ItemType, ResourceState, WorkerData, EnvironmentState, WeatherType, SeasonType, HazardType, OnlinePlayer, ZoneData, ZonePolicy, AnimalTag } from '../../../types';
 import { BUILDINGS, ITEMS, TERRAINS } from '../../../data/gameData';
 import { BAIT_STATS } from '../../../systems/fishingSystem';
-import { Maximize, Map, Trash2, Users, UserPlus, MinusCircle, Sprout, Pickaxe, Settings, Anchor, Fish, AlertTriangle, TrendingUp, Flame, CheckCircle, BarChart2, ZapOff, Landmark, Gem, Split, Home, Layers } from 'lucide-react';
+import { Maximize, Map, Trash2, Users, UserPlus, MinusCircle, Sprout, Pickaxe, Settings, Anchor, Fish, AlertTriangle, TrendingUp, Flame, CheckCircle, BarChart2, ZapOff, Landmark, Gem, Split, Home, Layers, Edit3, Check, X, Skull } from 'lucide-react';
 import { DynamicIcon } from '../../Icons';
 
 interface SidebarInspectorProps {
@@ -18,11 +18,24 @@ interface SidebarInspectorProps {
     onSetPreferredSeed: (cellId: string, seed: ItemType | undefined) => void;
     onSplit?: (cellId: string) => void; 
     onUpdateZonePolicy?: (zoneId: string, policy: ZonePolicy) => void; // NEW
+    onRenameAnimal?: (cellId: string, name: string) => void;
     playerId?: string;
 }
 
+const ANIMAL_TAG_INFO: Record<AnimalTag, { label: string, desc: string, color: string }> = {
+    [AnimalTag.MAMMAL]: { label: '哺乳', desc: '允许产奶；通常胎生；宰杀产出红肉', color: 'bg-orange-100 text-orange-700' },
+    [AnimalTag.BIRD]: { label: '鸟类', desc: '允许产蛋；宰杀产出禽肉和羽毛', color: 'bg-sky-100 text-sky-700' },
+    [AnimalTag.HERD]: { label: '群居', desc: '周围有同类时，产出率+10%', color: 'bg-green-100 text-green-700' },
+    [AnimalTag.SOLITARY]: { label: '独居', desc: '周围无同类时，产出率+30%', color: 'bg-purple-100 text-purple-700' },
+    [AnimalTag.FORAGER]: { label: '觅食者', desc: '放牧时有概率挖掘物资', color: 'bg-amber-100 text-amber-700' },
+    [AnimalTag.LARGE]: { label: '大型', desc: '食量x2，肉产量x3，独占一格', color: 'bg-red-100 text-red-700' },
+    [AnimalTag.SMALL]: { label: '小型', desc: '食量x0.5，群聚展示', color: 'bg-blue-100 text-blue-700' },
+    [AnimalTag.CUTE]: { label: '可爱', desc: '抚摸效果翻倍；宰杀惩罚：员工心情下降', color: 'bg-pink-100 text-pink-700' },
+    [AnimalTag.DIRTY]: { label: '喜脏', desc: '不怕粪便堆积影响心情', color: 'bg-stone-100 text-stone-700' },
+};
+
 export const SidebarInspector: React.FC<SidebarInspectorProps> = ({ 
-    cell, grid, workers, resources, environment, zones, onAssignWorker, onDemolish, onSetPreferredSeed, onSplit, onUpdateZonePolicy, playerId
+    cell, grid, workers, resources, environment, zones, onAssignWorker, onDemolish, onSetPreferredSeed, onSplit, onUpdateZonePolicy, onRenameAnimal, playerId
 }) => {
     const bDef = BUILDINGS[cell.type];
     const terrainName = TERRAINS[cell.terrain] ? TERRAINS[cell.terrain].name : cell.terrain;
@@ -31,8 +44,26 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
     const workerAssigned = workers.find(w => w.assignedCellId === cell.id);
     const isOwner = playerId && cell.ownerId === playerId;
 
+    // Renaming State
+    const [isEditing, setIsEditing] = useState(false);
+    const [editName, setEditName] = useState("");
+
     // Resolve Zone
     const currentZone = cell.zoneId && zones ? zones.find(z => z.id === cell.zoneId) : null;
+
+    const startRename = () => {
+        if (cell.animalState) {
+            setEditName(cell.animalState.name || itemDef?.name || "");
+            setIsEditing(true);
+        }
+    };
+
+    const confirmRename = () => {
+        if (editName.trim() && onRenameAnimal) {
+            onRenameAnimal(cell.id, editName.trim());
+        }
+        setIsEditing(false);
+    };
 
     // Helpers
     const calculateGrowthModifiers = (c: CellData) => {
@@ -468,15 +499,51 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
                 {/* Barn Stats - NEW SECTION */}
                 {cell.type === CellType.BARN && cell.item && (
                     <div className="bg-orange-50 border border-orange-200 p-3 rounded-lg space-y-2 text-orange-900">
-                        <div className="font-bold flex items-center gap-1"><Home size={14}/> 养殖状态</div>
+                        <div className="font-bold flex items-center gap-1 border-b border-orange-200 pb-1 mb-2">
+                            <Home size={14}/> 养殖状态
+                        </div>
                         
-                        <div className="flex justify-between text-[11px]">
-                            <span>动物:</span>
-                            <span className="font-bold">{ITEMS[cell.item].name}</span>
+                        <div className="flex justify-between items-center text-[11px]">
+                            <div className="flex items-center gap-2">
+                                {isEditing ? (
+                                    <div className="flex items-center gap-1">
+                                        <input 
+                                            value={editName}
+                                            onChange={(e) => setEditName(e.target.value)}
+                                            onKeyDown={(e) => e.key === 'Enter' && confirmRename()}
+                                            className="w-20 px-1 py-0.5 border border-orange-300 rounded text-xs"
+                                            autoFocus
+                                        />
+                                        <button onClick={confirmRename} className="p-0.5 bg-green-100 text-green-600 rounded"><Check size={12}/></button>
+                                        <button onClick={() => setIsEditing(false)} className="p-0.5 bg-gray-100 text-gray-500 rounded"><X size={12}/></button>
+                                    </div>
+                                ) : (
+                                    <span className="font-bold text-sm flex items-center gap-1">
+                                        {cell.animalState?.name || ITEMS[cell.item].name}
+                                        {onRenameAnimal && <button onClick={startRename} className="text-orange-400 hover:text-orange-600"><Edit3 size={10}/></button>}
+                                    </span>
+                                )}
+                            </div>
+                            <span className="text-orange-600 font-mono text-[10px]">{cell.animalState?.age}岁</span>
                         </div>
 
+                        {/* ANIMAL TAGS */}
+                        {itemDef?.animalTags && (
+                            <div className="flex flex-wrap gap-1 mt-1">
+                                {itemDef.animalTags.map(tag => {
+                                    const info = ANIMAL_TAG_INFO[tag];
+                                    if (!info) return null;
+                                    return (
+                                        <div key={tag} className={`text-[9px] px-1.5 py-0.5 rounded border cursor-help ${info.color}`} title={`${info.label}: ${info.desc}`}>
+                                            {info.label}
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+
                         {/* Growth */}
-                        <div>
+                        <div className="mt-2">
                             <div className="flex justify-between text-[10px] mb-1">
                                 <span>成长</span>
                                 <span>{Math.floor(cell.growth)}%</span>
@@ -559,8 +626,19 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
             <div className="border-t border-gray-200 pt-3 mt-auto">
                 <div className="flex gap-2">
                     {cell.type !== CellType.EMPTY && cell.type !== CellType.CAMP && isOwner && (
-                        <button onClick={onDemolish} className="flex-1 py-3 bg-red-50 text-red-600 border border-red-200 rounded hover:bg-red-100 flex items-center justify-center gap-1 font-bold transition-colors">
-                            <Trash2 size={14}/> 拆除建筑
+                        <button 
+                            onClick={onDemolish} 
+                            className={`flex-1 py-3 border rounded flex items-center justify-center gap-1 font-bold transition-colors
+                                ${cell.type === CellType.BARN && cell.item 
+                                    ? 'bg-red-600 text-white border-red-700 hover:bg-red-700 shadow-md' 
+                                    : 'bg-red-50 text-red-600 border-red-200 hover:bg-red-100'}
+                            `}
+                        >
+                            {cell.type === CellType.BARN && cell.item ? (
+                                <><Skull size={14}/> 宰杀处理</>
+                            ) : (
+                                <><Trash2 size={14}/> 拆除建筑</>
+                            )}
                         </button>
                     )}
                 </div>

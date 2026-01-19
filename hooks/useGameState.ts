@@ -616,6 +616,23 @@ export function useGameState() {
         });
     }, [setState, addLog]);
 
+    const handleRenameAnimal = useCallback((cellId: string, name: string) => {
+        setState(prev => {
+            const newGrid = prev.grid.map(row => row.map(c => {
+                if (c.id === cellId && c.animalState) {
+                    return { ...c, animalState: { ...c.animalState, name } };
+                }
+                return c;
+            }));
+            // Sync if network
+            const cell = newGrid.flat().find(c => c.id === cellId);
+            if (cell && prev.network.isConnected && prev.network.roomId) {
+                NetworkSystem.syncCell(prev.network.roomId, cell);
+            }
+            return { ...prev, grid: newGrid };
+        });
+    }, [setState, syncNetworkCell]);
+
     const onActionSuccess = useCallback((update: GameState | ((prev: GameState) => GameState)) => {
         setState(prev => {
             let next = typeof update === 'function' ? update(prev) : update;
@@ -741,6 +758,7 @@ export function useGameState() {
                 if (element) element.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
         }, 
+        handleRenameAnimal,
         setAIProvider, handleCreateRoom, handleJoinRoom, handleLeaveRoom, 
         handleHoverCell, fetchRooms, publicRooms, lastSession,
         handlePlaceOrder, handleFillOrder, handleCancelOrder, handleClaimEarnings,
