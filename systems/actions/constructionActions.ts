@@ -1,7 +1,7 @@
 
 import { CellData, CellType, ResourceState, DisasterType, HazardType, SeasonalStats } from '../../types';
-import { BUILDINGS } from '../../data/gameData';
-import { ToolResult, deductStamina } from './utils';
+import { BUILDINGS, ITEMS } from '../../data/gameData';
+import { ToolResult, deductStamina, createEffect, addToInventory, getRandomInt } from './utils';
 import * as FishingSystem from '../fishingSystem';
 import * as BuildingSystem from '../buildingSystem';
 
@@ -14,18 +14,15 @@ export const handleStartConstruction = (cell: CellData, targetType: CellType, re
         return { success: false, newCell: cell, newResources: resources, actionLog: "你只能拥有一个农场主小屋（基地）。" };
     }
 
-    // 1. Check Affordability
     if (!BuildingSystem.canAffordBuilding(targetType, resources)) {
         return { success: false, newCell: cell, newResources: resources, actionLog: `资源不足！需要 $${def.cost.gold}, 🪵${def.cost.wood}` };
     }
 
-    // 2. Check Placement
     const check = BuildingSystem.canBuildOnCell(targetType, cell, unlockedTechs);
     if (!check.allowed) {
         return { success: false, newCell: cell, newResources: resources, actionLog: check.reason };
     }
 
-    // 3. Start Construction
     const newResources = BuildingSystem.deductResourcesForBuilding(targetType, resources);
     const newCell: CellData = {
         ...cell,
@@ -39,12 +36,10 @@ export const handleStartConstruction = (cell: CellData, targetType: CellType, re
 
     const statsUpdate: Partial<SeasonalStats> = {};
 
-    // Special Logic: If building CAMP (initial spawn), CLAIM the land if unowned
     if (targetType === CellType.CAMP && !cell.ownerId && playerId) {
         newCell.ownerId = playerId;
     }
 
-    // Special: Instant build for buildTime 0
     if (newCell.constructionData!.totalDuration === 0) {
         newCell.type = targetType;
         newCell.constructionData = undefined;
@@ -93,42 +88,39 @@ export const handleDestroy = (cell: CellData, resources: ResourceState, staminaC
     let newCell = { ...cell };
     const extraCells: CellData[] = [];
     
-    // PROTECT CAMP
     if (newCell.type === CellType.CAMP) {
         return { success: false, newCell, newResources: resources, actionLog: "无法拆除主基地！" };
     }
 
-    // Handle Merge Destruction: If it's a master merged cell, we need to clear all members
     if (newCell.mergeData && newCell.mergeData.isMaster) {
         const width = newCell.mergeData.width;
         const height = newCell.mergeData.height;
         const startX = newCell.x;
         const startY = newCell.y;
 
-        // Reset Master
         newCell = {
             ...newCell,
             type: CellType.EMPTY,
             mergeData: undefined,
             workerId: null,
             constructionData: undefined,
-            item: undefined, // FIX: Clear item to prevent persistence
+            item: undefined, 
             fishingData: undefined,
-            processingData: undefined
+            processingData: undefined,
+            animalState: undefined
         };
 
-        // Generate updates for members (skipping 0,0 which is newCell)
         for (let dy = 0; dy < height; dy++) {
             for (let dx = 0; dx < width; dx++) {
                 if (dx === 0 && dy === 0) continue;
                 extraCells.push({
-                    ...newCell, // Inherit empty properties
-                    id: `temp-${startX + dx}-${startY + dy}`, // Temporary ID, will be overwritten by grid index
+                    ...newCell, 
+                    id: `temp-${startX + dx}-${startY + dy}`, 
                     x: startX + dx,
                     y: startY + dy,
                     type: CellType.EMPTY,
                     mergeData: undefined,
-                    item: undefined // FIX: Clear item on members too
+                    item: undefined
                 } as CellData);
             }
         }
@@ -154,14 +146,57 @@ export const handleDestroy = (cell: CellData, resources: ResourceState, staminaC
         return { success: true, newCell, newResources: deductStamina(resources, staminaCost), actionLog: "清理了环境障碍。" };
     }
 
+    // --- SLAUGHTER / DESTROY ITEM ---
     if (cell.item && !cell.readyToHarvest && !cell.productReady) {
+        const itemDef = ITEMS[cell.item];
+        let slaughterLog = [];
+        let effects = [];
+        let newResources = { ...resources };
+        let statsUpdate: Partial<SeasonalStats> = { husbandryYield: 0, itemProduction: {} };
+
+        // SLAUGHTER LOGIC
+        if (itemDef.isAnimal) {
+            const dropTable = itemDef.lootTable?.filter(r => r.mode === 'SLAUGHTER');
+            if (dropTable) {
+                dropTable.forEach(rule => {
+                    if (Math.random() <= rule.chance) {
+                        const count = getRandomInt(rule.min, rule.max);
+                        const res = addToInventory(newResources, rule.itemId, count);
+                        if (res.success) {
+                            newResources = res.newResources;
+                            slaughterLog.push(`${ITEMS[rule.itemId].name} x${count}`);
+                            effects.push(createEffect(cell.id, `🔪 +${count} ${ITEMS[rule.itemId].name}`));
+                            // Stats
+                            if (statsUpdate.itemProduction) {
+                                statsUpdate.itemProduction[rule.itemId] = (statsUpdate.itemProduction[rule.itemId] || 0) + count;
+                            }
+                            statsUpdate.husbandryYield = (statsUpdate.husbandryYield || 0) + count;
+                        }
+                    }
+                });
+            }
+        }
+
         newCell.item = undefined;
         newCell.growth = 0;
         newCell.currentStage = 0;
         newCell.witheringCount = 0;
         newCell.readyToHarvest = false;
         newCell.productReady = false;
-        return { success: true, newCell, newResources: deductStamina(resources, staminaCost), actionLog: "强制铲除了目标。" };
+        newCell.animalState = undefined; // Clear animal state
+
+        const actionLog = slaughterLog.length > 0 
+            ? `宰杀处理: ${slaughterLog.join(', ')}` 
+            : "强制铲除了目标。";
+
+        return { 
+            success: true, 
+            newCell, 
+            newResources: deductStamina(newResources, staminaCost), 
+            actionLog,
+            effects,
+            statsUpdate
+        };
     }
     
     if (cell.type === CellType.FISHING_HUT && cell.fishingData && cell.fishingData.isFishing) {
@@ -173,9 +208,10 @@ export const handleDestroy = (cell: CellData, resources: ResourceState, staminaC
         newCell.type = CellType.EMPTY;
         newCell.constructionData = undefined;
         newCell.workerId = null;
-        newCell.item = undefined; // FIX: Ensure item is cleared when destroying a building
+        newCell.item = undefined;
         newCell.fishingData = undefined;
         newCell.processingData = undefined;
+        newCell.animalState = undefined;
         
         return { success: true, newCell, newResources: deductStamina(resources, staminaCost), actionLog: "已拆除建筑。", statsUpdate: { buildingsDemolished: 1 } };
     }

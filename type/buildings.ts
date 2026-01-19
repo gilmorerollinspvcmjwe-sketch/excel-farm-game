@@ -42,13 +42,21 @@ export interface FishingData {
     isFishing: boolean;
 }
 
-// NEW: Generic processing data for crafting buildings (Kitchen, Smelter, etc.)
 export interface ProcessingData {
     recipeId: string;
     currentProgress: number;
     maxProgress: number;
     outputItem: ItemType;
     isWorking: boolean;
+}
+
+// NEW: Animal Individual State
+export interface AnimalState {
+    age: number;
+    maxAge: number; // Death day
+    health: number;
+    sickness: string | null;
+    name?: string;
 }
 
 export interface CellData {
@@ -70,6 +78,9 @@ export interface CellData {
   fedToday?: boolean;
   interactedToday?: boolean; 
   manureCount?: number; 
+  
+  animalState?: AnimalState; // NEW: Individual Data
+
   workerId?: string | null; 
   terrain: TerrainType;
   biome: BiomeType;
@@ -92,7 +103,7 @@ export interface CellData {
   zoneId?: string;
   preferredSeed?: ItemType;
   fishingData?: FishingData; 
-  processingData?: ProcessingData; // NEW
+  processingData?: ProcessingData; 
 }
 
 export interface BuildingCost {
@@ -116,7 +127,6 @@ export interface BuildingDef {
   buildTime: number; 
 }
 
-// NEW: For Facility Manager View
 export interface FacilityEntry {
     id: string;
     type: CellType;

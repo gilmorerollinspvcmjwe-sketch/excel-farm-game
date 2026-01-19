@@ -51,6 +51,30 @@ export const BASE_ITEMS: Record<string, ItemDef> = {
       description: "天然的有机物，气味难闻但可以堆肥。",
       buyPrice: 5, sellPrice: 0 
   },
+  
+  // --- New Slaughter/Drop Items ---
+  [ItemType.LEATHER]: {
+      type: ItemType.LEATHER,
+      name: "皮革",
+      category: ItemCategory.MATERIAL,
+      description: "坚韧的动物表皮，用于制作高级装备。",
+      buyPrice: 100, sellPrice: 25, iconName: 'Scroll'
+  },
+  [ItemType.BONE]: {
+      type: ItemType.BONE,
+      name: "兽骨",
+      category: ItemCategory.MATERIAL,
+      description: "可以磨成骨粉。",
+      buyPrice: 10, sellPrice: 2, iconName: 'Bone'
+  },
+  [ItemType.FEATHER]: {
+      type: ItemType.FEATHER,
+      name: "羽毛",
+      category: ItemCategory.MATERIAL,
+      description: "轻盈的材料。",
+      buyPrice: 15, sellPrice: 3, iconName: 'Feather'
+  },
+
   [ItemType.FIBER_PREM]: {
       type: ItemType.FIBER_PREM,
       name: "强韧纤维",

@@ -1,5 +1,5 @@
 
-import { ItemType, ItemCategory, FoodTag } from './enums';
+import { ItemType, ItemCategory, FoodTag, AnimalTag } from './enums';
 
 export interface ResourceState {
   gold: number;
@@ -13,6 +13,14 @@ export interface ResourceState {
   population: number;
   maxPopulation: number; 
   satisfaction: number;
+}
+
+export interface LootRule {
+    itemId: ItemType;
+    min: number;
+    max: number;
+    chance: number; // 0.0 - 1.0
+    mode: 'DAILY' | 'SLAUGHTER'; // Harvest vs Death
 }
 
 export interface ItemDef {
@@ -30,15 +38,21 @@ export interface ItemDef {
   daysToGrow?: number; 
   regrows?: boolean;
   regrowDays?: number;
+  
+  // Animal Specifics
   isAnimal?: boolean;
   feedConsumption?: number; 
-  productItem?: ItemType;
+  productItem?: ItemType; // Legacy single product
   productMin?: number;
   productMax?: number;
+  animalTags?: AnimalTag[]; // NEW: Tags
+  lifespan?: { min: number, max: number }; // NEW: Days
+  lootTable?: LootRule[]; // NEW: Multi-drop system
+
   iconName?: string; 
-  imageUrl?: string; // NEW: Support for sprite images
+  imageUrl?: string; 
   rarity?: 'COMMON' | 'UNCOMMON' | 'RARE' | 'LEGENDARY'; 
   tier?: number; 
-  tags?: FoodTag[]; // NEW: For Cuisine System
-  baseItem?: ItemType; // NEW: Explicitly points to the parent item ID (Database: base_item_id)
+  tags?: FoodTag[]; 
+  baseItem?: ItemType; 
 }

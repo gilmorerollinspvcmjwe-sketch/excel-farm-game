@@ -15,7 +15,7 @@ export const CellType = {
   FISHING_HUT: 'FISHING_HUT', 
   MUSEUM: 'MUSEUM', 
   CLINIC: 'CLINIC', 
-  KITCHEN: 'KITCHEN', // Added KITCHEN for Step 2
+  KITCHEN: 'KITCHEN',
 } as const;
 export type CellType = typeof CellType[keyof typeof CellType] | string;
 
@@ -40,6 +40,11 @@ export const ItemType = {
   HERB: 'HERB',
   FIBER: 'FIBER',
   MANURE: 'MANURE', 
+  
+  // --- Animal Byproducts (New) ---
+  LEATHER: 'LEATHER',
+  FEATHER: 'FEATHER',
+  BONE: 'BONE',
 
   // --- Crops ---
   WHEAT: 'WHEAT',
@@ -79,7 +84,7 @@ export const ItemType = {
   YUCCA_SEED: 'YUCCA_SEED',
   PEPPER_SEED: 'PEPPER_SEED',
   LOTUS_SEED: 'LOTUS_SEED',
-  FROZEN_SEED: 'FROZEN_SEED', // Maybe magical
+  FROZEN_SEED: 'FROZEN_SEED', 
 
   // --- Animals ---
   CHICKEN: 'CHICKEN',
@@ -90,10 +95,17 @@ export const ItemType = {
 
   // --- Products ---
   EGG: 'EGG',
-  DUCK_FEATHER: 'DUCK_FEATHER',
+  DUCK_FEATHER: 'DUCK_FEATHER', // Kept for compat, mapped to FEATHER in loot
   WOOL: 'WOOL',
   MILK: 'MILK',
   TRUFFLE: 'TRUFFLE',
+
+  // --- Meats (New) ---
+  CHICKEN_MEAT: 'CHICKEN_MEAT',
+  DUCK_MEAT: 'DUCK_MEAT',
+  PORK: 'PORK',
+  BEEF: 'BEEF',
+  MUTTON: 'MUTTON',
 
   // --- Premium Products (Tier 2) ---
   EGG_PREM: 'EGG_PREM',
@@ -119,7 +131,7 @@ export const ItemType = {
   WORM_BAIT: 'WORM_BAIT',
   STINKY_BAIT: 'STINKY_BAIT',
 
-  // --- Cuisines (Placeholders for generated dishes) ---
+  // --- Cuisines ---
   CUISINE_VEG_SOUP: 'CUISINE_VEG_SOUP',
   CUISINE_STEAK: 'CUISINE_STEAK',
   CUISINE_SALAD: 'CUISINE_SALAD',
@@ -140,7 +152,7 @@ export const ItemCategory = {
   BAIT: 'BAIT',
   ARTIFACT: 'ARTIFACT',
   MEDICINE: 'MEDICINE',
-  CUISINE: 'CUISINE' // Added CUISINE
+  CUISINE: 'CUISINE'
 } as const;
 export type ItemCategory = typeof ItemCategory[keyof typeof ItemCategory] | string;
 
@@ -156,8 +168,8 @@ export enum ToolType {
   HARVEST = 'HARVEST', 
   DESTROY = 'DESTROY',
   BUILD = 'BUILD',
-  ZONE = 'ZONE', // NEW: Zone Tool
-  MERGE = 'MERGE' // Added MERGE Tool
+  ZONE = 'ZONE', 
+  MERGE = 'MERGE' 
 }
 
 export enum SoilState {
@@ -182,10 +194,10 @@ export enum BiomeType {
 
 export enum HazardType {
     NONE = 'NONE',
-    THORNS = 'THORNS',      // Forests/Plains: Blocks movement, grows
-    BOULDER = 'BOULDER',    // Mountain: Blocks building, gives stone
-    QUICKSAND = 'QUICKSAND',// Desert: Slows/Traps
-    FROST = 'FROST'         // Snow: Blocks crops
+    THORNS = 'THORNS',      
+    BOULDER = 'BOULDER',    
+    QUICKSAND = 'QUICKSAND',
+    FROST = 'FROST'         
 }
 
 export enum VisibilityState {
@@ -251,7 +263,6 @@ export enum AIProvider {
     QWEN = 'QWEN'
 }
 
-// --- NEW FOOD TAGS ---
 export enum FoodTag {
     SPICY = 'SPICY',
     SWEET = 'SWEET',
@@ -267,9 +278,22 @@ export enum FoodTag {
     SEAFOOD = 'SEAFOOD',
     DAIRY = 'DAIRY',
     SOUP = 'SOUP',
-    STAPLE = 'STAPLE', // Rice, Wheat, Corn
+    STAPLE = 'STAPLE', 
     SNACK = 'SNACK',
     FANCY = 'FANCY',
-    HEARTY = 'HEARTY', // Filling
+    HEARTY = 'HEARTY', 
     FRUIT = 'FRUIT'
+}
+
+// --- NEW ANIMAL TAGS ---
+export enum AnimalTag {
+    MAMMAL = 'MAMMAL', // 哺乳类
+    BIRD = 'BIRD',     // 鸟类
+    HERD = 'HERD',     // 群居
+    SOLITARY = 'SOLITARY', // 独居
+    FORAGER = 'FORAGER', // 觅食者
+    LARGE = 'LARGE',   // 大型
+    SMALL = 'SMALL',   // 小型
+    CUTE = 'CUTE',     // 可爱
+    DIRTY = 'DIRTY'    // 喜脏
 }

@@ -84,7 +84,6 @@ export const processDayCycle = (
             return cell; 
         }
 
-        // SKIP NON-MASTER CELLS
         if (cell.mergeData && !cell.mergeData.isMaster) {
             return cell;
         }
@@ -155,24 +154,38 @@ export const processDayCycle = (
         if (newCell.type === CellType.BARN && newCell.item) {
              const itemDef = ITEMS[newCell.item];
              if (itemDef.isAnimal) {
+                 // --- AGING LOGIC ---
+                 if (newCell.animalState) {
+                     newCell.animalState = {
+                         ...newCell.animalState,
+                         age: newCell.animalState.age + 1
+                     };
+                     
+                     // Death Check (Only natural death for now, returns carcass not impl yet, just vanish or warn)
+                     if (newCell.animalState.age > newCell.animalState.maxAge) {
+                         // Simple Death: Remove animal, leave generic Meat? Or just empty.
+                         // Phase 1: Notify death and clear slot.
+                         cycleStructuredLogs.push({ message: `${newCell.animalState.name || itemDef.name} 寿终正寝了。`, severity: 'warning', cellId: newCell.id });
+                         newCell.item = undefined;
+                         newCell.animalState = undefined;
+                         return newCell; // Exit processing for this cell
+                     }
+                 }
+
                  newCell.happiness = Math.max(0, Math.min(100, (newCell.happiness || 50) + (newCell.fedToday ? 5 : -10)));
                  
                  if (newCell.fedToday) {
-                     // Growth
                      if (newCell.growth < 100) {
                          newCell.growth = Math.min(100, newCell.growth + (100 / (itemDef.daysToGrow || 1)) * speedMultiplier);
                      }
-                     // Manure Generation (Max 10 per slot)
                      newCell.manureCount = Math.min(10, (newCell.manureCount || 0) + 1);
                  }
 
                  if (newCell.growth >= 100 && newCell.fedToday && !newCell.productReady) {
                      if (Math.random() < (newCell.happiness / 100)) {
                          newCell.productReady = true;
-                         // Scale yield by Merge Size
-                         const baseYield = getRandomInt(itemDef.productMin || 1, itemDef.productMax || 1);
-                         newCell.productCount = baseYield * mergeSize;
-                         cycleStructuredLogs.push({ message: `${newCell.id} 的 ${itemDef.name} 产出了副产品 x${newCell.productCount}。`, severity: 'normal', cellId: newCell.id });
+                         // Count logic moved to harvest actions, just flag readiness here
+                         cycleStructuredLogs.push({ message: `${newCell.id} 的 ${itemDef.name} 产出了副产品。`, severity: 'normal', cellId: newCell.id });
                      }
                  }
                  newCell.fedToday = false;

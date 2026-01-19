@@ -2,6 +2,28 @@
 import { ItemDef, ItemType, ItemCategory, FoodTag } from '../types';
 
 export const FOOD_ITEMS: Record<string, ItemDef> = {
+  // --- Meats (Slaughter Drops) ---
+  [ItemType.CHICKEN_MEAT]: {
+      type: ItemType.CHICKEN_MEAT, name: "鸡肉", category: ItemCategory.FOOD,
+      buyPrice: 40, sellPrice: 12, nutrition: 8, iconName: 'Drumstick', tags: [FoodTag.MEAT, FoodTag.SOFT]
+  },
+  [ItemType.DUCK_MEAT]: {
+      type: ItemType.DUCK_MEAT, name: "鸭肉", category: ItemCategory.FOOD,
+      buyPrice: 50, sellPrice: 15, nutrition: 9, iconName: 'Drumstick', tags: [FoodTag.MEAT]
+  },
+  [ItemType.PORK]: {
+      type: ItemType.PORK, name: "猪肉", category: ItemCategory.FOOD,
+      buyPrice: 60, sellPrice: 18, nutrition: 12, iconName: 'Ham', tags: [FoodTag.MEAT, FoodTag.HEARTY]
+  },
+  [ItemType.BEEF]: {
+      type: ItemType.BEEF, name: "牛肉", category: ItemCategory.FOOD,
+      buyPrice: 80, sellPrice: 25, nutrition: 15, iconName: 'Beef', tags: [FoodTag.MEAT, FoodTag.HEARTY]
+  },
+  [ItemType.MUTTON]: {
+      type: ItemType.MUTTON, name: "羊肉", category: ItemCategory.FOOD,
+      buyPrice: 70, sellPrice: 20, nutrition: 12, iconName: 'Beef', tags: [FoodTag.MEAT]
+  },
+
   // --- Products ---
   [ItemType.EGG]: {
     type: ItemType.EGG,
@@ -46,7 +68,7 @@ export const FOOD_ITEMS: Record<string, ItemDef> = {
     type: ItemType.TRUFFLE_PREM, name: "白松露", category: ItemCategory.PRODUCT, buyPrice: 800, sellPrice: 400, nutrition: 40, iconName: 'Cookie', rarity: 'LEGENDARY', tags: [FoodTag.FANCY, FoodTag.VEGGIE],
     baseItem: ItemType.TRUFFLE 
   },
-  [ItemType.DUCK_FEATHER]: {
+  [ItemType.DUCK_FEATHER]: { // Kept for legacy compatibility
     type: ItemType.DUCK_FEATHER,
     name: "鸭羽",
     category: ItemCategory.PRODUCT,

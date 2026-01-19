@@ -49,6 +49,7 @@ export default function App() {
     handleCreateZone,
     handleUpdateZonePolicy,
     handleMergeBuildings,
+    handleSplit,
     handleBuyLand,
     handleBatchBuyLand, 
     handleSetPreferredSeed,
@@ -149,44 +150,6 @@ export default function App() {
           }
       }
   }, [state.gamePhase, activeView, pendingJumpId]);
-
-  // NEW: Split Logic here (or in hook, but hook is big)
-  const handleSplit = (cellId: string) => {
-      setState(prev => {
-          const newGrid = prev.grid.map(row => row.map(c => ({...c})));
-          // Find the cell
-          let targetCell = null;
-          for(let r=0; r<newGrid.length; r++) {
-              for(let c=0; c<newGrid[0].length; c++) {
-                  if (newGrid[r][c].id === cellId) {
-                      targetCell = newGrid[r][c];
-                      break;
-                  }
-              }
-          }
-
-          if (!targetCell || !targetCell.mergeData || !targetCell.mergeData.isMaster) return prev;
-
-          const { width, height } = targetCell.mergeData;
-          const startX = targetCell.x;
-          const startY = targetCell.y;
-
-          // Propagate split to all members
-          for (let dy = 0; dy < height; dy++) {
-              for (let dx = 0; dx < width; dx++) {
-                  newGrid[startY + dy][startX + dx] = {
-                      ...newGrid[startY + dy][startX + dx],
-                      mergeData: undefined,
-                      // Retain type but reset dynamic props for fairness
-                      item: undefined,
-                      workerId: null
-                  };
-              }
-          }
-          
-          return { ...prev, grid: newGrid };
-      });
-  };
 
   // Check for pending rewards
   const hasPendingRewards = state.quests.some(q => q.isCompleted && !q.isClaimed);

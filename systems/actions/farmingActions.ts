@@ -1,7 +1,7 @@
 
 import { CellData, CellType, ItemType, ResourceState, SoilState, ToolType, TerrainType } from '../../types';
 import { ITEMS } from '../../data/items';
-import { ToolResult, consumeFromInventory, deductStamina, createEffect } from './utils';
+import { ToolResult, consumeFromInventory, deductStamina, createEffect, getRandomInt } from './utils';
 import * as FishingSystem from '../fishingSystem';
 
 export const handleHoe = (cell: CellData, resources: ResourceState, staminaCost: number): ToolResult => {
@@ -9,10 +9,6 @@ export const handleHoe = (cell: CellData, resources: ResourceState, staminaCost:
     if (cell.type === CellType.FARM) {
         if (cell.soilState === SoilState.UNTILLED) {
             newCell.soilState = SoilState.TILLED;
-            // Trigger QUEST EVENT: HAVE_TILLED_SOIL is a state check, not an action event usually, 
-            // but we can trigger a check refresh or use an action count if we wanted "Till 10 times". 
-            // The tutorial uses "HAVE_TILLED_SOIL 2", which behaves like "HAVE". 
-            // We don't need explicit event if we check state on tick/action, but let's just return success.
             return { success: true, newCell, newResources: deductStamina(resources, staminaCost), actionLog: "土地已耕作。" };
         } else {
             return { success: false, newCell, newResources: resources, actionLog: "这块地已经耕过了。" };
@@ -160,7 +156,7 @@ export const handleSeed = (cell: CellData, resources: ResourceState, staminaCost
         }
         return { success: false, newCell, newResources: resources, actionLog: "作物需要种在耕过的空地上。" };
     } 
-    // 3. ANIMALS
+    // 3. ANIMALS (Initialize State)
     else if (itemDef.isAnimal) {
             if (cell.type === CellType.BARN && !cell.item) {
                 const cost = 1 * mergeSize;
@@ -177,6 +173,19 @@ export const handleSeed = (cell: CellData, resources: ResourceState, staminaCost
                 newCell.fedToday = false;
                 newCell.interactedToday = false;
                 newCell.manureCount = 0;
+                
+                // NEW: Initialize Animal State
+                const maxAge = itemDef.lifespan 
+                    ? getRandomInt(itemDef.lifespan.min, itemDef.lifespan.max) 
+                    : 100;
+                
+                newCell.animalState = {
+                    age: 0,
+                    maxAge: maxAge,
+                    health: 100,
+                    sickness: null,
+                    name: itemDef.name
+                };
 
                 // QUEST TRIGGER
                 const questEvents = [{ type: 'PLANT', targetId: selectedSeed, amount: 1 }] as any;

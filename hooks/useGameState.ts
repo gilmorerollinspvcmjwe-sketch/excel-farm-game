@@ -19,13 +19,12 @@ import {
     ZonePolicy,
     SoilState
 } from '../types';
-import * as BuildingSystem from '../systems/buildingSystem';
 import * as FarmingSystem from '../systems/farmingSystem';
 import * as WorkerSystem from '../systems/workerSystem';
 import * as EnvironmentSystem from '../systems/environmentSystem';
 import * as NetworkSystem from '../systems/networkSystem';
 import * as KitchenSystem from '../systems/kitchenSystem'; 
-import * as QuestSystem from '../systems/questSystem'; // Import Quest System
+import * as QuestSystem from '../systems/questSystem';
 import * as SaveService from '../services/saveService';
 import { generateWorkerDialogue } from '../services/geminiService'; 
 import { TECHS } from '../data/gameData';
@@ -33,6 +32,9 @@ import { useGameInit } from './useGameInit';
 import { useGridInteraction } from './useGridInteraction';
 import { useEconomy } from './useEconomy';
 import { useMultiplayer } from './useMultiplayer'; 
+import { useZoneManager } from './useZoneManager';
+import { usePlayerTools } from './usePlayerTools';
+import { useWorkerManager } from './useWorkerManager';
 
 export function useGameState() {
     const { state, setState, initializeGame, hydrateGame, setGamePhase, setAIProvider } = useGameInit();
@@ -85,6 +87,14 @@ export function useGameState() {
             NetworkSystem.syncWorker(state.network.roomId, worker, state.playerId);
         }
     }, [state.network.isConnected, state.network.roomId, state.playerId]);
+
+    // --- SUB-HOOKS ---
+    const { handleCreateZone, handleUpdateZonePolicy, handleMergeBuildings, handleSplit } = useZoneManager(state, setState, addLog, syncNetworkCell);
+    const { handleBuild, handlePlant, handleHarvest, selectTool, selectSeed, handleSetHotbarSlot } = usePlayerTools(setState, addLog);
+    const { 
+        handleRecruitWorker, handleHireWorker, handleAssignWorker, handleFireWorker, 
+        handleRenameWorker, handleManualFeed, handlePraiseWorker 
+    } = useWorkerManager(state, setState, addLog, syncNetworkWorker, syncNetworkCell);
 
     // --- AFK & EXIT PERSISTENCE ---
     useEffect(() => {
@@ -493,167 +503,6 @@ export function useGameState() {
         }
     };
 
-    const handleBuild = (type: CellType) => {
-        setState(prev => ({ 
-            ...prev, 
-            selectedTool: ToolType.BUILD, 
-            selectedBuilding: type 
-        }));
-        addLog(`已选择: ${BuildingSystem.getBuildingName(type)}，请点击领地内的空地开始建造。`);
-    };
-
-    const handleCreateZone = (name: string, color: string) => {
-        setState(prev => {
-            const selected = prev.selectedCells;
-            if (selected.length === 0) return prev;
-
-            const newZone = {
-                id: `zone-${Date.now()}`,
-                name: name || "新建区域",
-                color: color || "#217346",
-                policy: ZonePolicy.NONE,
-                cells: selected.map(pos => prev.grid[pos.y][pos.x].id)
-            };
-
-            const newGrid = prev.grid.map(row => row.map(c => {
-                if (selected.some(pos => pos.x === c.x && pos.y === c.y)) {
-                    const updatedCell = { ...c, zoneId: newZone.id };
-                    syncNetworkCell(updatedCell); 
-                    return updatedCell;
-                }
-                return c;
-            }));
-
-            addLog(`创建了区域: ${newZone.name} (包含 ${selected.length} 个地块)`, { severity: 'success' });
-
-            // QUEST TRIGGER
-            const next = QuestSystem.checkQuestProgress({
-                ...prev,
-                zones: [...prev.zones, newZone],
-                grid: newGrid,
-                selectedTool: ToolType.CURSOR 
-            }, { type: 'ACTION', targetId: 'ZONE', amount: 1 });
-
-            return next;
-        });
-    };
-
-    // NEW: Handle Update Zone Policy
-    const handleUpdateZonePolicy = (zoneId: string, policy: ZonePolicy) => {
-        setState(prev => ({
-            ...prev,
-            zones: prev.zones.map(z => z.id === zoneId ? { ...z, policy } : z)
-        }));
-        addLog("已更新区域政策。", { type: 'system' });
-    };
-
-    const handleSetHotbarSlot = (index: number, itemId: string | null) => {
-        setState(prev => {
-            const newHotbar = [...prev.hotbar];
-            newHotbar[index] = itemId;
-            return { ...prev, hotbar: newHotbar };
-        });
-    };
-
-    const handleAssignWorker = (cellId: string) => {
-        const result = WorkerSystem.toggleWorkerAssignment(state, cellId);
-        if (result.success) {
-            setState(result.newState);
-            addLog(result.message, { severity: 'success' });
-            
-            const allCells = result.newState.grid?.flat() || [];
-            const cellX = allCells.find(c => c.id === cellId);
-            if (cellX) syncNetworkCell(cellX);
-            
-            const worker = result.newState.workers.find(w => w.assignedCellId === cellId || (state.workers.find(oldW => oldW.assignedCellId === cellId)?.id === w.id));
-            if (worker) syncNetworkWorker(worker);
-        } else {
-            addLog(result.message, { severity: 'warning' });
-        }
-    };
-
-    const handleRecruitWorker = () => {
-        const REFRESH_COST = 50;
-        if (state.resources.gold >= REFRESH_COST) {
-            const newCandidates = WorkerSystem.generateCandidates(3, state.day);
-            setState(prev => ({
-                ...prev,
-                resources: { ...prev.resources, gold: prev.resources.gold - REFRESH_COST },
-                candidates: newCandidates
-            }));
-            addLog(`花费 $${REFRESH_COST} 刷新了猎头酒馆的候选人名单。`, { severity: 'success' });
-        } else {
-            addLog(`资金不足，刷新酒馆需要 $${REFRESH_COST}。`, { severity: 'warning' });
-        }
-    };
-
-    const handleHireWorker = (id: string) => {
-        const result = WorkerSystem.hireWorker(state, id);
-        if (result.success) {
-            setState(prev => {
-                const next = QuestSystem.checkQuestProgress(result.newState, { type: 'HIRE', targetId: 'ANY', amount: 1 });
-                return {
-                    ...next,
-                    currentSeasonStats: { ...prev.currentSeasonStats, workersHired: prev.currentSeasonStats.workersHired + 1 }
-                };
-            });
-            addLog(result.message, { severity: 'success' });
-            const newWorker = result.newState.workers[result.newState.workers.length - 1];
-            syncNetworkWorker(newWorker);
-        } else {
-            addLog(result.message, { severity: 'warning' });
-        }
-    };
-
-    const handleManualFeed = (workerId: string, foodType: ItemType) => {
-        const result = WorkerSystem.manualFeedWorker(state, workerId, foodType);
-        if (result.success) {
-            setState(prev => {
-                let next = QuestSystem.checkQuestProgress(result.newState, { type: 'INTERACT', targetId: 'ANY', amount: 1 });
-                next = QuestSystem.checkQuestProgress(next, { type: 'ACTION', targetId: 'FEED', amount: 1 });
-                return next;
-            });
-            addLog(result.message, { severity: 'success' });
-            const worker = result.newState.workers.find(w => w.id === workerId);
-            if (worker) syncNetworkWorker(worker);
-        } else {
-            addLog(result.message, { severity: 'warning' });
-        }
-    };
-
-    const handlePraiseWorker = (workerId: string) => {
-        const result = WorkerSystem.praiseWorker(state, workerId);
-        if (result.success) {
-            setState(result.newState);
-            addLog(result.message, { severity: 'success' });
-            const worker = result.newState.workers.find(w => w.id === workerId);
-            if (worker) syncNetworkWorker(worker);
-        } else {
-            addLog(result.message, { severity: 'warning' });
-        }
-    };
-
-    const handleRenameWorker = (id: string, name: string) => {
-        const res = WorkerSystem.renameWorker(state, id, name);
-        if(res.success) {
-            setState(res.newState);
-            const worker = res.newState.workers.find(w => w.id === id);
-            if (worker) syncNetworkWorker(worker);
-        }
-    }
-
-    const handleFireWorker = (id: string) => {
-        const res = WorkerSystem.dismissWorker(state, id);
-        setState(prev => ({
-            ...res.newState,
-            currentSeasonStats: { ...prev.currentSeasonStats, workersFired: prev.currentSeasonStats.workersFired + 1 }
-        }));
-        addLog(res.message);
-        if (state.network.isConnected && state.network.roomId) {
-            NetworkSystem.deleteWorker(state.network.roomId, id);
-        }
-    }
-
     const handleDemolish = useCallback(() => {
         setState(prev => {
             const selected = prev.selectedCells;
@@ -767,85 +616,6 @@ export function useGameState() {
         });
     }, [setState, addLog]);
 
-    const handleMergeBuildings = useCallback(() => {
-        // ... (Merged into useGridInteraction, just stub logic here to be safe or remove if unused, but App uses it. 
-        // Wait, handleMergeBuildings is actually used in Toolbar/Sidebar logic, but useGridInteraction handles the "Box Select" merge. 
-        // Sidebar button logic is handled in `useGridInteraction` box select? No, Sidebar button is just a trigger?
-        // Actually, SidebarMultiSelect calls `onMergeBuildings` which calls this `handleMergeBuildings`. 
-        // We should trigger Quest here too.
-        
-        setState(prev => {
-            const cells = prev.selectedCells;
-            if (cells.length < 2) return prev;
-
-            let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-            cells.forEach(c => {
-                if (c.x < minX) minX = c.x;
-                if (c.x > maxX) maxX = c.x;
-                if (c.y < minY) minY = c.y;
-                if (c.y > maxY) maxY = c.y;
-            });
-
-            const width = maxX - minX + 1;
-            const height = maxY - minY + 1;
-
-            if (cells.length !== width * height) {
-                addLog("选区必须是完整的矩形。", { severity: 'warning' });
-                return prev;
-            }
-
-            const firstCell = prev.grid[cells[0].y][cells[0].x];
-            const targetType = firstCell.type;
-            
-            if (targetType === CellType.EMPTY || targetType === CellType.CAMP) {
-                addLog("无法合并空地或主基地。", { severity: 'warning' });
-                return prev;
-            }
-
-            for (const c of cells) {
-                const cell = prev.grid[c.y][c.x];
-                if (cell.type !== targetType || cell.ownerId !== prev.playerId || cell.mergeData) {
-                    addLog("合并条件不满足。", { severity: 'warning' });
-                    return prev;
-                }
-            }
-
-            const newGrid = prev.grid.map(row => row.map(c => ({...c})));
-            const masterId = `${minX},${minY}`; 
-            const masterCellId = newGrid[minY][minX].id;
-            const memberIds = cells.map(c => newGrid[c.y][c.x].id);
-
-            newGrid[minY][minX].mergeData = {
-                isMaster: true,
-                masterId: null,
-                width,
-                height,
-                memberCells: memberIds
-            };
-
-            cells.forEach(c => {
-                if (c.x === minX && c.y === minY) return; 
-                newGrid[c.y][c.x].mergeData = {
-                    isMaster: false,
-                    masterId: masterCellId,
-                    width: 0,
-                    height: 0,
-                    memberCells: []
-                };
-            });
-
-            if (prev.network.isConnected) {
-                cells.forEach(c => syncNetworkCell(newGrid[c.y][c.x]));
-            }
-
-            addLog(`成功合并了 ${width}x${height} 的建筑群！效率提升。`, { severity: 'success' });
-            
-            // QUEST TRIGGER
-            const next = QuestSystem.checkQuestProgress({ ...prev, grid: newGrid }, { type: 'ACTION', targetId: 'MERGE', amount: 1 });
-            return next;
-        });
-    }, [state.selectedCells, state.grid, state.playerId]);
-
     const onActionSuccess = useCallback((update: GameState | ((prev: GameState) => GameState)) => {
         setState(prev => {
             let next = typeof update === 'function' ? update(prev) : update;
@@ -942,11 +712,11 @@ export function useGameState() {
 
     return {
         state, initializeGame, hydrateGame, setGamePhase, handleCellClick, handleBuild, 
-        handlePlant: () => setState(prev => ({ ...prev, selectedTool: ToolType.SEED })),
-        handleHarvest: () => setState(prev => ({ ...prev, selectedTool: ToolType.HARVEST })),
+        handlePlant,
+        handleHarvest,
         handleUnlockTech, handleAssignWorker, handleRecruitWorker, handleNextDay,
-        handleSpawnSelect, handleBuyItem, handleSellItem, selectTool: (t: any) => setState(prev => ({ ...prev, selectedTool: t })), 
-        selectSeed: (s: any) => setState(prev => ({ ...prev, selectedSeed: s })),
+        handleSpawnSelect, handleBuyItem, handleSellItem, selectTool, 
+        selectSeed,
         handleDevCheat, handleExplore, handleDemolish, handleCreateZone, handleUpdateZonePolicy, handleBuyLand, handleToggleFoodPolicy,
         handleRenameWorker, handleFireWorker, handleManualFeed, handleHireWorker, 
         handlePraiseWorker, handleJumpToCell: (id: any) => {
@@ -954,6 +724,7 @@ export function useGameState() {
              if (element) element.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }, 
         handleMergeBuildings, 
+        handleSplit,
         handleSetPreferredSeed: (id: any, s: any) => {
             setState(prev => {
                 const newGrid = prev.grid.map(r => r.map(c => c.id === id ? { ...c, preferredSeed: s } : c));
