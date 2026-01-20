@@ -186,11 +186,13 @@ export const GameSetup: React.FC<GameSetupProps> = ({ initialConfig, onStart, on
       <div className="bg-white shadow-xl w-[960px] h-[750px] flex border border-gray-300 rounded overflow-hidden relative z-10">
         
         <div className="flex-1 flex flex-col border-r border-gray-200">
-             <div className="bg-[#217346] py-3 px-6 text-white font-bold flex justify-between items-center">
+             <div className="bg-[#217346] py-3 px-6 text-white font-bold flex justify-between items-center flex-shrink-0">
                 <span>页面布局设置 (游戏设置)</span>
                 <button onClick={onCancel} className="text-xs hover:underline opacity-80">取消</button>
             </div>
-            <div className="p-8 space-y-8 overflow-y-auto custom-scrollbar">
+            
+            {/* Scrollable Content Area */}
+            <div className="p-8 space-y-8 flex-1 overflow-y-auto custom-scrollbar">
                 
                 {/* 1. Grid Size & Seed */}
                 <div className="flex justify-between items-start border-b border-gray-100 pb-6">
@@ -310,18 +312,19 @@ export const GameSetup: React.FC<GameSetupProps> = ({ initialConfig, onStart, on
                 </div>
 
                 {/* AI PROVIDER HINT */}
-                <div className="mt-4 text-[10px] text-gray-400 text-right">
+                <div className="text-[10px] text-gray-400 text-right">
                     当前 AI 模型: {aiProvider}
                 </div>
+            </div>
 
-                <div className="pt-4 border-t border-gray-200 flex justify-between items-center">
-                    <button onClick={generatePreview} className="px-5 py-2.5 text-xs font-bold border border-gray-300 rounded bg-white text-gray-700 flex items-center gap-2 hover:bg-gray-50 transition-colors shadow-sm">
-                        <Eye size={16} /> 预览地形
-                    </button>
-                    <button onClick={handleStart} className="bg-[#217346] text-white px-8 py-2.5 rounded shadow-md font-bold flex items-center gap-2 hover:bg-[#1a5c38] transition-all hover:scale-105 active:scale-95">
-                        开始生成表格 <ArrowRight size={16} />
-                    </button>
-                </div>
+            {/* FIXED FOOTER */}
+            <div className="p-6 border-t border-gray-200 flex justify-between items-center bg-white flex-shrink-0 z-20">
+                <button onClick={generatePreview} className="px-5 py-2.5 text-xs font-bold border border-gray-300 rounded bg-white text-gray-700 flex items-center gap-2 hover:bg-gray-50 transition-colors shadow-sm">
+                    <Eye size={16} /> 预览地形
+                </button>
+                <button onClick={handleStart} className="bg-[#217346] text-white px-8 py-2.5 rounded shadow-md font-bold flex items-center gap-2 hover:bg-[#1a5c38] transition-all hover:scale-105 active:scale-95">
+                    开始生成表格 <ArrowRight size={16} />
+                </button>
             </div>
         </div>
 
