@@ -366,89 +366,88 @@ export default function App() {
 
       <div className="flex flex-1 overflow-hidden relative bg-[#f3f2f1]">
         
-        {/* DASHBOARD VIEW */}
-        <div className={`w-full h-full ${activeView === 'DASHBOARD' ? 'block' : 'hidden'}`}>
+        {activeView === 'DASHBOARD' && (
             <DashboardView 
                 resources={state.resources} 
                 environment={state.environment} 
                 day={state.day}
                 playerCount={state.network.activePlayers.length || 1}
             />
-        </div>
+        )}
 
-        {/* MAP VIEW GROUP (Includes Sidebar & Toolbar) - Kept mounted to preserve scroll */}
-        <div className={`w-full h-full flex ${activeView === 'MAP' ? '' : 'hidden'}`}>
-            <GridMap
-              grid={state.grid}
-              selectedCell={state.selectedCells.length > 0 ? state.selectedCells[state.selectedCells.length - 1] : null}
-              selectedCells={state.selectedCells}
-              gamePhase={state.gamePhase}
-              onCellClick={handleCellClick}
-              onSpawnSelect={handleSpawnSelect}
-              onBoxSelect={handleBoxSelect}
-              onJumpToCamp={handleJumpToCamp}
-              onHoverCell={handleHoverCell} 
-              onOpenQuestLog={() => setShowQuestLog(true)} 
-              hasPendingRewards={hasPendingRewards}
-              activeQuests={activeQuests} 
-              weather={state.environment.currentWeather}
-              zones={state.zones}
-              playerId={state.playerId}
-              activeEffects={state.activeEffects}
-              onlinePlayers={state.network.activePlayers} 
-              zoomLevel={zoomLevel} 
-              overlayMode={state.overlayMode} 
-            />
-            
-            <Sidebar
-              selectedCell={state.selectedCells.length > 0 ? state.selectedCells[state.selectedCells.length - 1] : null} 
-              selectedCells={state.selectedCells}
-              grid={state.grid}
-              zones={state.zones}
-              gamePhase={state.gamePhase}
-              resources={state.resources}
-              workers={state.workers}
-              candidates={state.candidates}
-              onAssignWorker={handleAssignWorker}
-              onRecruitWorker={handleRecruitWorker}
-              onHireWorker={handleHireWorker}
-              onBuyItem={handleBuyItem}
-              onSellItem={handleSellItem}
-              onExplore={handleExplore}
-              onDemolish={handleDemolish}
-              onCreateZone={handleCreateZone}
-              onUpdateZonePolicy={handleUpdateZonePolicy}
-              onMergeBuildings={handleMergeBuildings}
-              onBuyLand={handleBuyLand}
-              onBatchBuyLand={handleBatchBuyLand}
-              onSetPreferredSeed={handleSetPreferredSeed}
-              onCraft={handleCraft}
-              onSplit={handleSplit}
-              onRenameAnimal={handleRenameAnimal}
-              playerId={state.playerId}
-              environment={state.environment}
-              onlinePlayers={state.network.activePlayers} 
-              selectedTool={state.selectedTool}
-            />
-            
-            {state.gamePhase === GamePhase.PLAYING && (
-                <Toolbar 
-                  selectedTool={state.selectedTool}
-                  selectedSeed={state.selectedSeed}
-                  onSelectTool={selectTool}
-                  onSelectSeed={selectSeed}
-                  onNextDay={handleNextDay}
-                  hotbar={state.hotbar}
-                  onSetHotbarSlot={handleSetHotbarSlot}
-                  inventory={state.resources.inventory}
-                  networkState={state.network} 
-                  playerId={state.playerId} 
+        {activeView === 'MAP' && (
+            <>
+                <GridMap
+                  grid={state.grid}
+                  selectedCell={state.selectedCells.length > 0 ? state.selectedCells[state.selectedCells.length - 1] : null}
+                  selectedCells={state.selectedCells}
+                  gamePhase={state.gamePhase}
+                  onCellClick={handleCellClick}
+                  onSpawnSelect={handleSpawnSelect}
+                  onBoxSelect={handleBoxSelect}
+                  onJumpToCamp={handleJumpToCamp}
+                  onHoverCell={handleHoverCell} 
+                  onOpenQuestLog={() => setShowQuestLog(true)} 
+                  hasPendingRewards={hasPendingRewards}
+                  activeQuests={activeQuests} 
+                  weather={state.environment.currentWeather}
+                  zones={state.zones}
+                  playerId={state.playerId}
+                  activeEffects={state.activeEffects}
+                  onlinePlayers={state.network.activePlayers} 
+                  zoomLevel={zoomLevel} 
+                  overlayMode={state.overlayMode} 
                 />
-            )}
-        </div>
+                
+                <Sidebar
+                  selectedCell={state.selectedCells.length > 0 ? state.selectedCells[state.selectedCells.length - 1] : null} 
+                  selectedCells={state.selectedCells}
+                  grid={state.grid}
+                  zones={state.zones}
+                  gamePhase={state.gamePhase}
+                  resources={state.resources}
+                  workers={state.workers}
+                  candidates={state.candidates}
+                  onAssignWorker={handleAssignWorker}
+                  onRecruitWorker={handleRecruitWorker}
+                  onHireWorker={handleHireWorker}
+                  onBuyItem={handleBuyItem}
+                  onSellItem={handleSellItem}
+                  onExplore={handleExplore}
+                  onDemolish={handleDemolish}
+                  onCreateZone={handleCreateZone}
+                  onUpdateZonePolicy={handleUpdateZonePolicy}
+                  onMergeBuildings={handleMergeBuildings}
+                  onBuyLand={handleBuyLand}
+                  onBatchBuyLand={handleBatchBuyLand}
+                  onSetPreferredSeed={handleSetPreferredSeed}
+                  onCraft={handleCraft}
+                  onSplit={handleSplit}
+                  onRenameAnimal={handleRenameAnimal}
+                  playerId={state.playerId}
+                  environment={state.environment}
+                  onlinePlayers={state.network.activePlayers} 
+                  selectedTool={state.selectedTool}
+                />
+                
+                {state.gamePhase === GamePhase.PLAYING && (
+                    <Toolbar 
+                      selectedTool={state.selectedTool}
+                      selectedSeed={state.selectedSeed}
+                      onSelectTool={selectTool}
+                      onSelectSeed={selectSeed}
+                      onNextDay={handleNextDay}
+                      hotbar={state.hotbar}
+                      onSetHotbarSlot={handleSetHotbarSlot}
+                      inventory={state.resources.inventory}
+                      networkState={state.network} 
+                      playerId={state.playerId} 
+                    />
+                )}
+            </>
+        )}
 
-        {/* EXCHANGE VIEW */}
-        <div className={`w-full h-full ${activeView === 'EXCHANGE' ? 'block' : 'hidden'}`}>
+        {activeView === 'EXCHANGE' && (
             <ExchangeView 
                 resources={state.resources}
                 onBuyItem={handleBuyItem}
@@ -460,10 +459,9 @@ export default function App() {
                 onCancelOrder={handleCancelOrder}
                 handleClaimEarnings={handleClaimEarnings}
             />
-        </div>
+        )}
 
-        {/* MANAGEMENT VIEW */}
-        <div className={`w-full h-full ${activeView === 'MANAGEMENT' ? 'block' : 'hidden'}`}>
+        {activeView === 'MANAGEMENT' && (
             <FacilityManager 
                 state={state} 
                 setState={setState} 
@@ -473,10 +471,9 @@ export default function App() {
                     setActiveView('MAP'); // Switch View
                 }}
             />
-        </div>
+        )}
 
-        {/* STAFF VIEW */}
-        <div className={`w-full h-full ${activeView === 'STAFF' ? 'block' : 'hidden'}`}>
+        {activeView === 'STAFF' && (
             <StaffView 
                 workers={state.workers} 
                 resources={state.resources} 
@@ -491,9 +488,8 @@ export default function App() {
                     setActiveView('MAP');
                 }}
             />
-        </div>
+        )}
         
-        {/* CHATBOX */}
         {state.gamePhase === GamePhase.PLAYING && (
             <ChatBox 
               logs={state.logs} 

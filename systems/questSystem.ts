@@ -51,7 +51,6 @@ export interface QuestEvent {
 export const checkQuestProgress = (state: GameState, event: QuestEvent): GameState => {
     let hasUpdates = false;
     let newQuests = [...state.quests];
-    const newLogs = [...state.logs]; // Use existing logs array
     
     // Iterate over ACTIVE quests
     newQuests = newQuests.map(quest => {
@@ -95,20 +94,6 @@ export const checkQuestProgress = (state: GameState, event: QuestEvent): GameSta
             hasUpdates = true;
             // Check Completion
             const allDone = def.goals.every((g, i) => newProgress[i] >= g.count);
-            
-            if (allDone && !quest.isCompleted) {
-                // Log Completion
-                const title = formatQuestText(def.titleTemplate, quest);
-                newLogs.unshift({
-                    id: `quest-complete-${Date.now()}-${quest.uid}`,
-                    timestamp: `第 ${state.day} 天`,
-                    message: `✅ 任务完成: ${title}。请在任务书中领取奖励。`,
-                    type: 'system',
-                    severity: 'success',
-                    isSticky: true
-                });
-            }
-
             return {
                 ...quest,
                 progress: newProgress,
@@ -122,8 +107,7 @@ export const checkQuestProgress = (state: GameState, event: QuestEvent): GameSta
 
     return {
         ...state,
-        quests: newQuests,
-        logs: newLogs
+        quests: newQuests
     };
 };
 
@@ -187,23 +171,9 @@ export const acceptQuest = (state: GameState, defId: string, context: any = {}):
         acceptedDay: state.day
     };
 
-    const newLogs = [...state.logs];
-    // Log New Quest (if not retroactively completed immediately, to avoid spam if loaded from save)
-    // Actually nice to see "New Quest" always
-    if (!isCompleted) {
-        const title = formatQuestText(def.titleTemplate, instance);
-        newLogs.unshift({
-            id: `quest-new-${Date.now()}-${instance.uid}`,
-            timestamp: `第 ${state.day} 天`,
-            message: `📜 新任务: ${title}`,
-            type: 'system'
-        });
-    }
-
     return {
         ...state,
-        quests: [...state.quests, instance],
-        logs: newLogs
+        quests: [...state.quests, instance]
     };
 };
 

@@ -292,12 +292,10 @@ export const GridMap: React.FC<GridMapProps> = ({
         {/* Map Scroll Container */}
         <div className="flex-1 overflow-auto bg-[#e2e8f0] relative select-none shadow-inner cursor-cell" id="grid-container">
           
+          {weather && <div className={`absolute inset-0 z-40 w-full h-full min-w-max min-h-max ${getWeatherOverlay()} pointer-events-none`}></div>}
+
           <div className="p-10 min-w-max min-h-max">
               <div className="relative shadow-xl rounded-sm overflow-visible border border-gray-400 bg-white" onMouseLeave={() => setIsDragging(false)}>
-                
-                {/* WEATHER OVERLAY MOVED HERE TO MATCH GRID SIZE */}
-                {weather && <div className={`absolute inset-0 z-40 w-full h-full ${getWeatherOverlay()}`}></div>}
-
                 {grid.map((row, r) => (
                   <div key={r} className="flex" style={{ height: cellH }}>
                     {row.map((cell, c) => {
