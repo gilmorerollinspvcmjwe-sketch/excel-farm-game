@@ -200,6 +200,12 @@ export default function App() {
 
   const hasPendingRewards = state.quests.some(q => q.isCompleted && !q.isClaimed);
 
+  // --- ACTIVE QUEST TRACKER LOGIC ---
+  const activeQuests = useMemo(() => {
+      // Pass all active quests (incomplete OR completed-but-unclaimed)
+      return state.quests.filter(q => !q.isClaimed);
+  }, [state.quests]);
+
   // --- RENDER ---
 
   // Boss Mode takes precedence over everything
@@ -350,6 +356,7 @@ export default function App() {
                   onHoverCell={handleHoverCell} 
                   onOpenQuestLog={() => setShowQuestLog(true)} 
                   hasPendingRewards={hasPendingRewards}
+                  activeQuests={activeQuests} // PASS ALL ACTIVE QUESTS
                   weather={state.environment.currentWeather}
                   zones={state.zones}
                   playerId={state.playerId}

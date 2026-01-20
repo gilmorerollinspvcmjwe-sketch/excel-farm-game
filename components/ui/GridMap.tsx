@@ -1,8 +1,11 @@
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { CellData, GamePhase, VisibilityState, WeatherType, ZoneData, MapOverlay, EffectEvent, OnlinePlayer } from '../../types';
+import { CellData, GamePhase, VisibilityState, WeatherType, ZoneData, MapOverlay, EffectEvent, OnlinePlayer, QuestInstance } from '../../types';
 import { Cell } from './Cell';
-import { Home, MousePointer2, BookOpen } from 'lucide-react';
+import { Home, MousePointer2, BookOpen, CheckCircle2, Circle, ChevronRight } from 'lucide-react';
+import { QUESTS } from '../../data/quests';
+import { ITEMS } from '../../data/items'; // Added import
+import { formatQuestText } from '../../systems/questSystem';
 
 interface GridMapProps {
   grid: CellData[][];
@@ -14,8 +17,9 @@ interface GridMapProps {
   onBoxSelect?: (start: {x: number, y: number}, end: {x: number, y: number}) => void; 
   onJumpToCamp?: () => void; 
   onHoverCell?: (x: number, y: number) => void; 
-  onOpenQuestLog?: () => void; // New
-  hasPendingRewards?: boolean; // New
+  onOpenQuestLog?: () => void; 
+  hasPendingRewards?: boolean; 
+  activeQuests?: QuestInstance[]; // Changed from trackedQuest (single) to activeQuests (list)
   weather?: WeatherType;
   zones?: ZoneData[];
   playerId?: string;
@@ -36,7 +40,7 @@ const stringToColor = (str: string) => {
 }
 
 export const GridMap: React.FC<GridMapProps> = ({ 
-    grid, selectedCell, selectedCells = [], gamePhase, onCellClick, onSpawnSelect, onBoxSelect, onJumpToCamp, onHoverCell, onOpenQuestLog, hasPendingRewards, weather, zones = [], playerId = "PLAYER_1", activeEffects = [], onlinePlayers = [], zoomLevel, overlayMode
+    grid, selectedCell, selectedCells = [], gamePhase, onCellClick, onSpawnSelect, onBoxSelect, onJumpToCamp, onHoverCell, onOpenQuestLog, hasPendingRewards, activeQuests = [], weather, zones = [], playerId = "PLAYER_1", activeEffects = [], onlinePlayers = [], zoomLevel, overlayMode
 }) => {
   const [isCtrlPressed, setIsCtrlPressed] = useState(false);
   
@@ -186,100 +190,86 @@ export const GridMap: React.FC<GridMapProps> = ({
 
   const finalSelectedCells = selectedCells.length > 0 ? selectedCells : (selectedCell ? [selectedCell] : []);
 
-  return (
-    <div className="flex-1 overflow-auto bg-[#e2e8f0] relative select-none shadow-inner cursor-cell" id="grid-container">
-      
-      {weather && <div className={`absolute inset-0 z-40 w-full h-full min-w-max min-h-max ${getWeatherOverlay()} pointer-events-none`}></div>}
+  // QUEST TRACKER COMPONENT (RPG Text Style)
+  const renderQuestTracker = () => {
+      if (!activeQuests || activeQuests.length === 0) return null;
 
-      <div className="p-10 min-w-max min-h-max">
-          <div className="relative shadow-xl rounded-sm overflow-visible border border-gray-400 bg-white" onMouseLeave={() => setIsDragging(false)}>
-            {grid.map((row, r) => (
-              <div key={r} className="flex" style={{ height: cellH }}>
-                {row.map((cell, c) => {
-                  const isSelected = finalSelectedCells.some(s => s.x === c && s.y === r);
-                  const isDragSelected = isInDragBox(c, r);
+      // Filter & Sort
+      const displayList = activeQuests.slice().sort((a, b) => {
+          const defA = QUESTS[a.defId];
+          const defB = QUESTS[b.defId];
+          if (!defA || !defB) return 0;
+          
+          // Completed (Claimable) first
+          if (a.isCompleted && !b.isCompleted) return -1;
+          if (!a.isCompleted && b.isCompleted) return 1;
+
+          // Main Category Priority
+          if (defA.category === 'MAIN' && defB.category !== 'MAIN') return -1;
+          if (defA.category !== 'MAIN' && defB.category === 'MAIN') return 1;
+          
+          return 0;
+      }).slice(0, 5); // Limit to 5 max
+
+      return (
+          <div className="absolute top-4 left-4 z-40 flex flex-col items-start gap-1.5 pointer-events-none font-sans select-none animate-in fade-in slide-in-from-left-4">
+              {displayList.map(quest => {
+                  const def = QUESTS[quest.defId];
+                  if (!def) return null;
                   
-                  // Visual Merge: If either persisted selection OR current drag selection
-                  const visuallySelected = isSelected || isDragSelected;
-
-                  const canInteract = gamePhase === GamePhase.PLAYING || (gamePhase === GamePhase.SPAWN_SELECTION && cell.visibility === VisibilityState.VISIBLE);
+                  const catName = def.category === 'MAIN' ? '主线' : '委托';
+                  const title = formatQuestText(def.titleTemplate, quest);
                   
-                  const cellZone = cell.zoneId ? zones.find(z => z.id === cell.zoneId) : null;
-                  const effects = activeEffects.filter(e => e.cellId === cell.id);
-
-                  // Ghost Cursors for this cell
-                  const activeGhosts = onlinePlayers.filter(p => 
-                      p.uid !== playerId && 
-                      p.cursorX === c && 
-                      p.cursorY === r
-                  );
+                  let goalText = "";
+                  if (quest.isCompleted) {
+                      goalText = "可领取奖励";
+                  } else {
+                      const firstIncompleteIdx = quest.progress.findIndex((p, i) => p < def.goals[i].count);
+                      if (firstIncompleteIdx !== -1) {
+                          const g = def.goals[firstIncompleteIdx];
+                          
+                          let tName = g.targetId;
+                          if (ITEMS[tName]) tName = ITEMS[tName].name;
+                          else if (tName === 'LAND_COUNT') tName = '土地';
+                          else if (tName === 'WATER') tName = '淡水';
+                          
+                          const verbs: Record<string, string> = {
+                              'HAVE': '收集', 'HARVEST': '收获', 'BUILD': '建造', 'PLANT': '种植', 
+                              'ACTION': '执行', 'FEED': '喂食', 'WATER_FARM': '浇水', 'HIRE': '雇佣'
+                          };
+                          const verb = verbs[g.type] || '目标';
+                          
+                          goalText = `${verb}${tName}: ${Math.floor(quest.progress[firstIncompleteIdx])}/${g.count}`;
+                      } else {
+                          goalText = "完成";
+                      }
+                  }
 
                   return (
-                    <div 
-                        key={cell.id}
-                        id={`cell-${cell.id}`} // Added ID for scrolling
-                        className="flex-shrink-0 relative transition-all duration-200"
-                        style={{ width: cellW, height: cellH }}
-                        onMouseDown={(e) => handleMouseDown(c, r, e)}
-                        onMouseEnter={() => handleMouseEnter(c, r)}
-                        onMouseUp={(e) => handleMouseUp(c, r, e)}
-                    >
-                      <Cell 
-                        cell={cell} 
-                        isSelected={visuallySelected} 
-                        onClick={() => {}} // Handled by parent wrapper now
-                        canInteract={canInteract}
-                        zoneColor={cellZone?.color}
-                        zoneName={cellZone?.name} // Pass Zone Name
-                        overlayMode={overlayMode}
-                        playerId={playerId}
-                        activeEffects={effects}
-                      />
-                      
-                      {/* Ghost Cursors Layer */}
-                      {activeGhosts.map(ghost => {
-                          const color = stringToColor(ghost.uid);
-                          return (
-                              <div key={ghost.uid} className="absolute inset-0 z-50 pointer-events-none border-2 border-dashed flex flex-col items-end justify-end p-1 animate-pulse" style={{ borderColor: color }}>
-                                  <div className="flex items-center gap-1 bg-white/90 px-1 rounded shadow-sm scale-75 origin-bottom-right" style={{ color: color }}>
-                                      <MousePointer2 size={10} fill={color} />
-                                      <span className="text-[8px] font-bold whitespace-nowrap">{ghost.nickname}</span>
-                                  </div>
-                              </div>
-                          );
-                      })}
-                    </div>
+                      <div 
+                        key={quest.uid} 
+                        className="text-xs font-bold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)] bg-black/30 px-3 py-1 rounded backdrop-blur-[1px] flex items-center gap-2 border-l-2 border-transparent hover:border-white/50 transition-all pointer-events-auto cursor-pointer"
+                        onClick={onOpenQuestLog}
+                        title="点击打开任务日志"
+                      >
+                          <span className={`${def.category === 'MAIN' ? 'text-yellow-300' : 'text-blue-300'}`}>[{catName}]</span>
+                          <span className="opacity-90">{title}:</span>
+                          <span className={quest.isCompleted ? "text-green-300 animate-pulse" : "text-white"}>{goalText}</span>
+                      </div>
                   );
-                })}
-              </div>
-            ))}
-
-            {/* ZONE LABELS OVERLAY */}
-            {zoneLabels.map((lbl, idx) => (
-                <div 
-                    key={idx}
-                    className="absolute z-30 pointer-events-none flex items-center justify-center transform -translate-x-1/2 -translate-y-1/2"
-                    style={{
-                        left: lbl.x * cellW,
-                        top: lbl.y * cellH,
-                    }}
-                >
-                    <div 
-                        className="bg-white/90 border-2 px-4 py-2 rounded-lg shadow-lg backdrop-blur-sm flex flex-col items-center"
-                        style={{ borderColor: lbl.color, color: lbl.color }}
-                    >
-                        <span className="text-lg font-black tracking-widest whitespace-nowrap">{lbl.name}</span>
-                        <span className="text-[10px] font-bold bg-gray-100 px-1 rounded text-gray-500 uppercase tracking-widest mt-1">ZONE</span>
-                    </div>
-                </div>
-            ))}
-
+              })}
           </div>
-      </div>
+      );
+  };
 
-      {/* Floating Controls */}
-      <div className="fixed bottom-12 right-4 flex gap-2 z-50">
-           {/* QUEST BOOK */}
+  return (
+    <div className="flex-1 relative overflow-hidden flex flex-col">
+        {/* HUD Layer */}
+        {renderQuestTracker()}
+
+        {/* Floating Controls (Moved inside root but outside scroll to stay visible) */}
+        <div className="absolute bottom-12 right-4 flex gap-2 z-50 pointer-events-auto">
+           {/* QUEST BOOK BUTTON */}
            <div className="relative group">
                 <button 
                     onClick={onOpenQuestLog} 
@@ -297,8 +287,88 @@ export const GridMap: React.FC<GridMapProps> = ({
            <div className="flex gap-1 bg-white/90 p-1 rounded-full shadow-lg border border-gray-200 backdrop-blur mr-2">
                <button onClick={onJumpToCamp} className="p-2 rounded-full hover:bg-blue-100 text-blue-600" title="回到基地"><Home size={16}/></button>
            </div>
-      </div>
+        </div>
 
+        {/* Map Scroll Container */}
+        <div className="flex-1 overflow-auto bg-[#e2e8f0] relative select-none shadow-inner cursor-cell" id="grid-container">
+          
+          {weather && <div className={`absolute inset-0 z-40 w-full h-full min-w-max min-h-max ${getWeatherOverlay()} pointer-events-none`}></div>}
+
+          <div className="p-10 min-w-max min-h-max">
+              <div className="relative shadow-xl rounded-sm overflow-visible border border-gray-400 bg-white" onMouseLeave={() => setIsDragging(false)}>
+                {grid.map((row, r) => (
+                  <div key={r} className="flex" style={{ height: cellH }}>
+                    {row.map((cell, c) => {
+                      const isSelected = finalSelectedCells.some(s => s.x === c && s.y === r);
+                      const isDragSelected = isInDragBox(c, r);
+                      const visuallySelected = isSelected || isDragSelected;
+                      const canInteract = gamePhase === GamePhase.PLAYING || (gamePhase === GamePhase.SPAWN_SELECTION && cell.visibility === VisibilityState.VISIBLE);
+                      
+                      const cellZone = cell.zoneId ? zones.find(z => z.id === cell.zoneId) : null;
+                      const effects = activeEffects.filter(e => e.cellId === cell.id);
+                      const activeGhosts = onlinePlayers.filter(p => p.uid !== playerId && p.cursorX === c && p.cursorY === r);
+
+                      return (
+                        <div 
+                            key={cell.id}
+                            id={`cell-${cell.id}`} 
+                            className="flex-shrink-0 relative transition-all duration-200"
+                            style={{ width: cellW, height: cellH }}
+                            onMouseDown={(e) => handleMouseDown(c, r, e)}
+                            onMouseEnter={() => handleMouseEnter(c, r)}
+                            onMouseUp={(e) => handleMouseUp(c, r, e)}
+                        >
+                          <Cell 
+                            cell={cell} 
+                            isSelected={visuallySelected} 
+                            onClick={() => {}} 
+                            canInteract={canInteract}
+                            zoneColor={cellZone?.color}
+                            zoneName={cellZone?.name} 
+                            overlayMode={overlayMode}
+                            playerId={playerId}
+                            activeEffects={effects}
+                          />
+                          {activeGhosts.map(ghost => {
+                              const color = stringToColor(ghost.uid);
+                              return (
+                                  <div key={ghost.uid} className="absolute inset-0 z-50 pointer-events-none border-2 border-dashed flex flex-col items-end justify-end p-1 animate-pulse" style={{ borderColor: color }}>
+                                      <div className="flex items-center gap-1 bg-white/90 px-1 rounded shadow-sm scale-75 origin-bottom-right" style={{ color: color }}>
+                                          <MousePointer2 size={10} fill={color} />
+                                          <span className="text-[8px] font-bold whitespace-nowrap">{ghost.nickname}</span>
+                                      </div>
+                                  </div>
+                              );
+                          })}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
+
+                {/* ZONE LABELS OVERLAY */}
+                {zoneLabels.map((lbl, idx) => (
+                    <div 
+                        key={idx}
+                        className="absolute z-30 pointer-events-none flex items-center justify-center transform -translate-x-1/2 -translate-y-1/2"
+                        style={{
+                            left: lbl.x * cellW,
+                            top: lbl.y * cellH,
+                        }}
+                    >
+                        <div 
+                            className="bg-white/90 border-2 px-4 py-2 rounded-lg shadow-lg backdrop-blur-sm flex flex-col items-center"
+                            style={{ borderColor: lbl.color, color: lbl.color }}
+                        >
+                            <span className="text-lg font-black tracking-widest whitespace-nowrap">{lbl.name}</span>
+                            <span className="text-[10px] font-bold bg-gray-100 px-1 rounded text-gray-500 uppercase tracking-widest mt-1">ZONE</span>
+                        </div>
+                    </div>
+                ))}
+
+              </div>
+          </div>
+        </div>
     </div>
   );
 };
