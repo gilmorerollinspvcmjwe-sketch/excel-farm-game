@@ -55,13 +55,21 @@ export const processDayCycle = (
     const currentSeason = environment ? environment.currentSeason : SeasonType.SPRING;
 
     // --- 0. Weather Effects Pre-calculation ---
+    let wateredCount = 0;
     let tempGrid = grid.map(row => row.map(cell => {
         let c = { ...cell };
         if (currentWeather === WeatherType.RAIN && c.type === CellType.FARM && c.soilState === SoilState.TILLED) {
-            c.isWatered = true;
+            if (!c.isWatered) {
+                c.isWatered = true;
+                if (c.ownerId === playerId) wateredCount++;
+            }
         }
         return c;
     }));
+
+    if (wateredCount > 0) {
+        cycleStructuredLogs.push({ message: `🌧️ 降雨自动灌溉了 ${wateredCount} 块农田。`, severity: 'success' });
+    }
 
     // --- 1. Worker Automation Phase ---
     const automationResult = WorkerSystem.runWorkerAutomation(tempGrid, newRes);
@@ -166,7 +174,13 @@ export const processDayCycle = (
                 if (newCell.isWatered && !newCell.readyToHarvest) {
                     const finalSpeed = Math.max(0, (newCell.fertility + ((newCell.fertilizerTurns || 0) > 0 ? 0.8 : 0)) * speedMultiplier);
                     newCell.growth = Math.min(100, newCell.growth + (100 / (itemDef.daysToGrow || 1)) * finalSpeed);
-                    if (newCell.growth >= 100) newCell.readyToHarvest = true;
+                    if (newCell.growth >= 100) {
+                        newCell.readyToHarvest = true;
+                        // NEW LOG: Harvest Ready
+                        if (!cell.readyToHarvest) {
+                            cycleStructuredLogs.push({ message: `${itemDef.name} (位于 ${newCell.id}) 已成熟。`, severity: 'success', cellId: newCell.id });
+                        }
+                    }
                 }
             }
         }
@@ -293,6 +307,16 @@ export const processDayCycle = (
     const disasterRes = EnvironmentSystem.applyDisasterEffects(newGrid);
     newGrid = disasterRes.newGrid;
     disasterRes.logs.forEach(msg => cycleStructuredLogs.push({ message: msg, severity: 'critical' }));
+
+    // --- 5. Daily Summary ---
+    const goldDelta = newRes.gold - currentResources.gold;
+    const woodDelta = newRes.wood - currentResources.wood;
+    if (goldDelta !== 0 || woodDelta !== 0) {
+        cycleStructuredLogs.push({ 
+            message: `日报: 资金变动 ${goldDelta >= 0 ? '+' : ''}${goldDelta}, 木材 ${woodDelta >= 0 ? '+' : ''}${woodDelta}。`,
+            severity: 'normal'
+        });
+    }
 
     return { 
         newGrid, 

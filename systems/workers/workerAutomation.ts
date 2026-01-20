@@ -9,6 +9,9 @@ export const runWorkerAutomation = (grid: CellData[][], resources: ResourceState
     const logs: string[] = [];
     const effects: EffectEvent[] = [];
     const accumulatedStats: Partial<SeasonalStats> = { itemProduction: {} };
+    
+    // To prevent spamming the same error for multiple workers/cells
+    const errorCounts: Record<string, number> = {};
 
     const tryAction = (cell: CellData, tool: ToolType, seed: ItemType | null) => {
         const res = handleToolAction(cell, tool, seed, newResources, { ignoreStamina: true });
@@ -34,8 +37,14 @@ export const runWorkerAutomation = (grid: CellData[][], resources: ResourceState
                 });
             }
             return true;
+        } else {
+            // Log failure reason (deduplicated)
+            if (res.actionLog) {
+                const key = res.actionLog;
+                errorCounts[key] = (errorCounts[key] || 0) + 1;
+            }
+            return false;
         }
-        return false;
     };
 
     for(let r=0; r<newGrid.length; r++) {
@@ -172,10 +181,18 @@ export const runWorkerAutomation = (grid: CellData[][], resources: ResourceState
                             }
                         });
                     }
+                } else if (res.actionLog) {
+                    const key = res.actionLog;
+                    errorCounts[key] = (errorCounts[key] || 0) + 1;
                 }
             }
         }
     }
+
+    // Append error summaries
+    Object.entries(errorCounts).forEach(([msg, count]) => {
+        logs.push(`[自动化受阻] ${msg} (${count}次)`);
+    });
 
     return { newGrid, newResources, logs, effects, statsUpdate: accumulatedStats };
 };
