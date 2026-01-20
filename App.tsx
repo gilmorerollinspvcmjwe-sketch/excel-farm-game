@@ -20,7 +20,8 @@ import { FacilityManager } from './components/screens/FacilityManager';
 import { StaffView } from './components/screens/StaffView';
 import { SeasonalReport } from './components/ui/SeasonalReport'; 
 import { QuestLog } from './components/ui/QuestLog'; 
-import { BossModeOverlay } from './components/ui/BossModeOverlay'; // Import BossMode
+import { BossModeOverlay } from './components/ui/BossModeOverlay'; 
+import { ShareModal } from './components/ui/ShareModal'; // New Import
 import { loadGameConfig } from './services/configService';
 import { onAuthStateChange } from './services/authService'; 
 import { Loader2 } from 'lucide-react';
@@ -91,33 +92,28 @@ export default function App() {
   const [loadingMsg, setLoadingMsg] = useState("正在连接云端数据库...");
   const [zoomLevel, setZoomLevel] = useState(1.0); 
   const [showQuestLog, setShowQuestLog] = useState(false); 
-  const [showBossMode, setShowBossMode] = useState(false); // Boss Mode State
+  const [showBossMode, setShowBossMode] = useState(false); 
+  const [showShareModal, setShowShareModal] = useState(false);
+  const [screenshotUrl, setScreenshotUrl] = useState<string>("");
   
   const [pendingJumpId, setPendingJumpId] = useState<string | null>(null);
+  const appContainerRef = useRef<HTMLDivElement>(null);
 
   // --- GLOBAL KEY LISTENER FOR BOSS MODE ---
   useEffect(() => {
       const handleGlobalKeyDown = (e: KeyboardEvent) => {
           // Toggle Boss Mode on ESC
           if (e.key === 'Escape') {
-              // If boss mode is active, always close it
               if (showBossMode) {
                   setShowBossMode(false);
                   e.stopPropagation(); 
                   return;
               }
-              // If not active, only activate if NO other modal is open (heuristic)
-              // But user asked for "Esc to switch", so we prioritize it or check context.
-              // To avoid conflict with closing menus (like Rename Input or Quest Log), 
-              // we can check if document.activeElement is an input.
-              
               const target = e.target as HTMLElement;
               const isInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA';
               
-              // Only trigger if NOT typing
               if (!isInput) {
-                  // If Quest Log or Report is open, let them handle Esc to close themselves first
-                  if (state.showReport || showQuestLog) {
+                  if (state.showReport || showQuestLog || showShareModal) {
                       return; 
                   }
                   setShowBossMode(true);
@@ -127,7 +123,35 @@ export default function App() {
 
       window.addEventListener('keydown', handleGlobalKeyDown);
       return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [showBossMode, state.showReport, showQuestLog]);
+  }, [showBossMode, state.showReport, showQuestLog, showShareModal]);
+
+  // --- SCREENSHOT HANDLER ---
+  const handleShare = async () => {
+      // @ts-ignore
+      if (typeof html2canvas === 'undefined') {
+          addLog("截图组件未加载，请刷新重试。", { severity: 'warning' });
+          return;
+      }
+      
+      const target = document.body; // Capture full body for context
+      
+      try {
+          addLog("正在生成截图...", { type: 'system' });
+          // @ts-ignore
+          const canvas = await html2canvas(target, {
+              useCORS: true,
+              ignoreElements: (element) => {
+                  // Ignore existing modals or overlays to avoid recursion or clutter
+                  return element.classList.contains('z-[100]') || element.classList.contains('z-[200]');
+              }
+          });
+          setScreenshotUrl(canvas.toDataURL('image/png'));
+          setShowShareModal(true);
+      } catch (e) {
+          console.error(e);
+          addLog("截图失败。", { severity: 'warning' });
+      }
+  };
 
   // --- AUTH LISTENER ---
   useEffect(() => {
@@ -165,7 +189,6 @@ export default function App() {
   // --- AUTO-CENTER CAMERA & PENDING JUMPS ---
   useEffect(() => {
       if (state.gamePhase === GamePhase.PLAYING) {
-          // 1. Handle Pending Jump (from Facility Manager)
           if (pendingJumpId && activeView === 'MAP') {
               const timer = setTimeout(() => {
                   handleJumpToCell(pendingJumpId);
@@ -174,7 +197,6 @@ export default function App() {
               return () => clearTimeout(timer);
           }
 
-          // 2. Handle Initial Spawn Jump
           if (!pendingJumpId && state.selectedCells.length > 0 && state.tickCount === 0) {
               const centerCell = state.selectedCells[0]; 
               if (state.grid[centerCell.y] && state.grid[centerCell.y][centerCell.x]) {
@@ -200,15 +222,12 @@ export default function App() {
 
   const hasPendingRewards = state.quests.some(q => q.isCompleted && !q.isClaimed);
 
-  // --- ACTIVE QUEST TRACKER LOGIC ---
   const activeQuests = useMemo(() => {
-      // Pass all active quests (incomplete OR completed-but-unclaimed)
       return state.quests.filter(q => !q.isClaimed);
   }, [state.quests]);
 
   // --- RENDER ---
 
-  // Boss Mode takes precedence over everything
   if (showBossMode) {
       return <BossModeOverlay />;
   }
@@ -269,7 +288,7 @@ export default function App() {
   }
 
   return (
-    <div className="flex flex-col h-screen w-screen bg-white overflow-hidden text-gray-800 select-none font-sans relative">
+    <div ref={appContainerRef} className="flex flex-col h-screen w-screen bg-white overflow-hidden text-gray-800 select-none font-sans relative">
       
       {/* Modals */}
       {state.showReport && (
@@ -295,6 +314,18 @@ export default function App() {
           />
       )}
 
+      {showShareModal && (
+          <ShareModal 
+              screenshotUrl={screenshotUrl}
+              onClose={() => setShowShareModal(false)}
+              day={state.day}
+              gold={state.resources.gold}
+              workers={state.workers.length}
+              land={landCount}
+              aiProvider={state.aiProvider}
+          />
+      )}
+
       <TopBar 
         onMenuClick={() => setGamePhase(GamePhase.MAIN_MENU)}
         title={state.network.isConnected ? `[联机] 房间 ${state.network.roomId}` : "我的农场"}
@@ -310,6 +341,8 @@ export default function App() {
         onManualSave={handleManualSave}
         isConnected={state.network.isConnected}
         userEmail={state.userEmail}
+        onToggleBossMode={() => setShowBossMode(true)}
+        onShare={handleShare}
       />
       
       <Ribbon
@@ -356,7 +389,7 @@ export default function App() {
                   onHoverCell={handleHoverCell} 
                   onOpenQuestLog={() => setShowQuestLog(true)} 
                   hasPendingRewards={hasPendingRewards}
-                  activeQuests={activeQuests} // PASS ALL ACTIVE QUESTS
+                  activeQuests={activeQuests} 
                   weather={state.environment.currentWeather}
                   zones={state.zones}
                   playerId={state.playerId}

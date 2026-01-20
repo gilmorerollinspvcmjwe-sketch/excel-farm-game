@@ -353,3 +353,26 @@ export const generateNewspaperContent = async (
         };
     }
 };
+
+export const generateShareCopy = async (
+    day: number,
+    gold: number,
+    workersCount: number,
+    landCount: number,
+    provider: AIProvider = AIProvider.DEEPSEEK
+): Promise<string> => {
+    const prompt = `
+        用户正在玩一款上班摸鱼的种田游戏（伪装成 Excel）。
+        现在是第 ${day} 天，资产 ${gold}，员工 ${workersCount} 人，领地 ${landCount} 格。
+        
+        请生成一条发朋友圈的文案（30字以内），风格要非常“凡尔赛”或者“社畜自嘲”，或者“职场黑话”。
+        例如：
+        - “老板还在看 Q3 财报，我已经完成了第 45 次秋收。#摸鱼大亨”
+        - “现实里我是牛马，在这里我是拥有 12 名员工的资本家。别叫醒我。”
+        - “今日产出：小麦 50 吨，PPT 0 页。效率 Max。”
+        
+        只需返回这一句话。不要带引号。
+    `;
+    const text = await generateContent(prompt, provider);
+    return text.trim() || `第 ${day} 天，资产 ${gold}。摸鱼快乐！`;
+};

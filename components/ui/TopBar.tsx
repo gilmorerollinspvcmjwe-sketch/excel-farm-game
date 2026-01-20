@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { IconSheet } from '../Icons';
 import { WeatherType, ResourceState, SeasonType, OnlinePlayer } from '../../types';
-import { Minus, Square, X, Calendar, Sun, Cloud, CloudRain, CloudSnow, Flame, Users, Wifi, Crown, Save } from 'lucide-react';
+import { Minus, Square, X, Calendar, Sun, Cloud, CloudRain, CloudSnow, Flame, Users, Wifi, Crown, Save, Briefcase, Camera } from 'lucide-react';
 import { getWeatherName, getSeasonName, SEASON_DURATION } from '../../systems/environmentSystem';
 
 interface TopBarProps {
@@ -17,12 +17,14 @@ interface TopBarProps {
   players?: OnlinePlayer[]; 
   strikes?: Record<string, number>; 
   hostId?: string | null; 
-  onManualSave?: () => void; // New
-  isConnected?: boolean; // New
-  userEmail?: string | null; // New
+  onManualSave?: () => void;
+  isConnected?: boolean;
+  userEmail?: string | null;
+  onToggleBossMode?: () => void; // New
+  onShare?: () => void; // New
 }
 
-export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title, weather, season, day, onlineCount, players = [], strikes, hostId, onManualSave, isConnected, userEmail }) => {
+export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title, weather, season, day, onlineCount, players = [], strikes, hostId, onManualSave, isConnected, userEmail, onToggleBossMode, onShare }) => {
   const [showRoster, setShowRoster] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -71,6 +73,23 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title, weather, sea
                     <Save size={14} className={isSaving ? "animate-spin" : ""}/>
                 </button>
             )}
+            
+            {/* New Buttons */}
+            <button 
+                onClick={onToggleBossMode}
+                className="hover:bg-white/20 p-1 rounded transition-colors"
+                title="老板键 (Esc)"
+            >
+                <Briefcase size={14}/>
+            </button>
+            
+            <button 
+                onClick={onShare}
+                className="hover:bg-white/20 p-1 rounded transition-colors"
+                title="摸鱼留念 (Share)"
+            >
+                <Camera size={14}/>
+            </button>
          </div>
       </div>
 
