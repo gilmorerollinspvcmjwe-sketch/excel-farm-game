@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { GamePhase, SeasonType, CellType } from './types';
 import { useGameState } from './hooks/useGameState';
 import { MainMenu } from './components/screens/MainMenu';
@@ -8,6 +8,7 @@ import { LoadingScreen } from './components/screens/LoadingScreen';
 import { LobbyScreen } from './components/screens/LobbyScreen';
 import { TopBar } from './components/ui/TopBar';
 import { Ribbon } from './components/ui/Ribbon';
+import { StatsBar } from './components/ui/StatsBar'; // Import StatsBar
 import { GridMap } from './components/ui/GridMap';
 import { Sidebar } from './components/ui/Sidebar';
 import { Toolbar } from './components/ui/Toolbar';
@@ -152,6 +153,18 @@ export default function App() {
       }
   }, [state.gamePhase, activeView, pendingJumpId]);
 
+  // Calculate Land Count
+  const landCount = useMemo(() => {
+      if (!state.grid || state.grid.length === 0) return 0;
+      let count = 0;
+      state.grid.forEach(row => {
+          row.forEach(cell => {
+              if (cell.ownerId === state.playerId) count++;
+          });
+      });
+      return count;
+  }, [state.grid, state.playerId]);
+
   // Check for pending rewards
   const hasPendingRewards = state.quests.some(q => q.isCompleted && !q.isClaimed);
 
@@ -270,6 +283,8 @@ export default function App() {
         onViewChange={(view) => setActiveView(view as any)} 
         activeView={activeView} 
       />
+
+      <StatsBar resources={state.resources} landCount={landCount} />
 
       <div className="flex flex-1 overflow-hidden relative bg-[#f3f2f1]">
         

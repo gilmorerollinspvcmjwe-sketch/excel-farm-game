@@ -32,14 +32,14 @@ export const Ribbon: React.FC<RibbonProps> = ({
     onPlant, onHarvest, onBuild, onUnlockTech, onDevCheat, hasBase = true,
     onViewChange, activeView
 }) => {
-  const [activeTab, setActiveTab] = useState<'home' | 'build' | 'stats' | 'tech'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'build' | 'tech'>('home');
   const [cheatClickCount, setCheatClickCount] = useState(0);
 
   useEffect(() => {
     if (!hasBase) setActiveTab('build');
   }, [hasBase]);
 
-  const handleTabClick = (tabId: 'home' | 'build' | 'stats' | 'tech') => {
+  const handleTabClick = (tabId: 'home' | 'build' | 'tech') => {
       onViewChange('MAP');
       setActiveTab(tabId);
       
@@ -123,8 +123,19 @@ export const Ribbon: React.FC<RibbonProps> = ({
         case 'home': 
             const groupedInventory: Record<string, {item: ItemType, count: number}[]> = {};
             
+            // 1. Inject Top-Level Wood
+            if (resources.wood > 0 && ITEMS[ItemType.WOOD]) {
+                const def = ITEMS[ItemType.WOOD];
+                if (!groupedInventory[def.category]) groupedInventory[def.category] = [];
+                groupedInventory[def.category].push({ item: ItemType.WOOD, count: resources.wood });
+            }
+
+            // 2. Process Inventory
             Object.keys(resources.inventory).forEach(key => {
                 const itemType = key as ItemType;
+                // Skip Wood if we handled it above to avoid duplication or sync issues
+                if (itemType === ItemType.WOOD) return;
+
                 const count = resources.inventory[itemType] || 0;
                 if (count > 0 && ITEMS[itemType]) {
                     const def = ITEMS[itemType];
@@ -154,19 +165,7 @@ export const Ribbon: React.FC<RibbonProps> = ({
 
             return (
                  <div className="flex space-x-6 px-4 h-full items-center overflow-x-auto custom-scrollbar">
-                     <div className="flex flex-col h-full justify-center border-r border-gray-300 pr-4 flex-shrink-0">
-                         <div className="flex gap-4">
-                             <div className="flex flex-col items-center min-w-[50px]">
-                                <span className="font-bold text-lg text-yellow-600 flex items-center gap-1"><Coins size={16}/>{resources.gold}</span>
-                                <span className="text-[10px] text-gray-500">资金</span>
-                             </div>
-                             <div className="flex flex-col items-center min-w-[50px]">
-                                <span className="font-bold text-lg text-amber-700 flex items-center gap-1"><Trees size={16}/>{resources.wood}</span>
-                                <span className="text-[10px] text-gray-500">木材</span>
-                             </div>
-                         </div>
-                         <span className="text-[9px] text-gray-400 text-center mt-1">基础资源</span>
-                     </div>
+                     {/* REMOVED: Basic Resources Block (Gold/Wood) - Gold is in StatsBar, Wood moved to Inventory below */}
 
                      {sortedCategories.map((cat) => (
                          <div key={cat} className="flex flex-col h-full justify-center border-r border-gray-300 pr-4 last:border-0 flex-shrink-0">
@@ -258,29 +257,6 @@ export const Ribbon: React.FC<RibbonProps> = ({
                  </div>
             );
 
-        case 'stats':
-            const stats = [
-                { label: '体力', val: resources.stamina, max: resources.maxStamina, icon: <Battery size={16} className="text-green-600"/>, color: 'bg-green-500' },
-                { label: '人口', val: resources.population, max: resources.maxPopulation, icon: <Users size={16} className="text-blue-600"/>, color: 'bg-blue-500' },
-                { label: '满意度', val: resources.satisfaction, max: 100, icon: <Heart size={16} className="text-red-500"/>, color: 'bg-red-500' },
-            ];
-
-            return (
-                <div className="flex space-x-8 px-8 h-full items-center">
-                    {stats.map(s => (
-                        <div key={s.label} className="flex flex-col w-32">
-                             <div className="flex justify-between items-center mb-1 text-xs text-gray-700 font-bold">
-                                 <span className="flex items-center gap-2">{s.icon} {s.label}</span>
-                                 <span>{s.val} / {s.max}</span>
-                             </div>
-                             <div className="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
-                                 <div className={`h-full ${s.color}`} style={{ width: `${Math.min(100, (s.val / s.max) * 100)}%` }}></div>
-                             </div>
-                        </div>
-                    ))}
-                </div>
-            );
-
         case 'tech': 
             if (!hasBase) return <div className="flex items-center justify-center w-full h-full text-gray-400 italic">请先建立基地以解锁科技树。</div>;
             return (
@@ -320,7 +296,6 @@ export const Ribbon: React.FC<RibbonProps> = ({
         {[
           { id: 'home', label: '资产' },
           { id: 'build', label: '建设' },
-          { id: 'stats', label: '数据' },
           { id: 'tech', label: '科技' },
         ].map(tab => (
           <button
