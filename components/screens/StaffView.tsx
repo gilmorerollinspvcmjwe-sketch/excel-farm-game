@@ -132,6 +132,9 @@ export const StaffView: React.FC<any> = ({ workers = [], resources, grid, onTogg
       return Object.values(ITEMS).filter(i => {
           if ((i.nutrition || 0) <= 0) return false; // Must be edible
           
+          // Inventory Check: Must have at least 1 in stock to show in list (Policy or Feed)
+          if ((resources.inventory[i.type] || 0) <= 0) return false;
+
           if (foodTab === 'MED') return i.category === ItemCategory.MEDICINE;
           if (foodTab === 'DISH') return i.category === ItemCategory.CUISINE;
           if (foodTab === 'RAW') return i.category === ItemCategory.FOOD || i.category === ItemCategory.CROP || i.category === ItemCategory.PRODUCT;
@@ -395,8 +398,6 @@ export const StaffView: React.FC<any> = ({ workers = [], resources, grid, onTogg
                                         if (selectedWorker.dislikedTags?.includes(t)) tagMatchScore -= 1;
                                     });
                                 }
-
-                                if (actionMode === 'FEED' && count <= 0) return null;
                                 
                                 // Visuals for Medicine
                                 const isMed = food.category === ItemCategory.MEDICINE;
