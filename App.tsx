@@ -8,7 +8,7 @@ import { LoadingScreen } from './components/screens/LoadingScreen';
 import { LobbyScreen } from './components/screens/LobbyScreen';
 import { TopBar } from './components/ui/TopBar';
 import { Ribbon } from './components/ui/Ribbon';
-import { StatsBar } from './components/ui/StatsBar'; // Import StatsBar
+import { StatsBar } from './components/ui/StatsBar';
 import { GridMap } from './components/ui/GridMap';
 import { Sidebar } from './components/ui/Sidebar';
 import { Toolbar } from './components/ui/Toolbar';
@@ -20,6 +20,7 @@ import { FacilityManager } from './components/screens/FacilityManager';
 import { StaffView } from './components/screens/StaffView';
 import { SeasonalReport } from './components/ui/SeasonalReport'; 
 import { QuestLog } from './components/ui/QuestLog'; 
+import { BossModeOverlay } from './components/ui/BossModeOverlay'; // Import BossMode
 import { loadGameConfig } from './services/configService';
 import { onAuthStateChange } from './services/authService'; 
 import { Loader2 } from 'lucide-react';
@@ -79,7 +80,7 @@ export default function App() {
     lastSession,
     handleCraft,
     handleClaimQuest, 
-    handleRenameAnimal, // New
+    handleRenameAnimal,
     setOverlayMode,
     addLog, 
     setState 
@@ -90,9 +91,43 @@ export default function App() {
   const [loadingMsg, setLoadingMsg] = useState("正在连接云端数据库...");
   const [zoomLevel, setZoomLevel] = useState(1.0); 
   const [showQuestLog, setShowQuestLog] = useState(false); 
+  const [showBossMode, setShowBossMode] = useState(false); // Boss Mode State
   
-  // NEW: State to handle jumping to a cell after view switch
   const [pendingJumpId, setPendingJumpId] = useState<string | null>(null);
+
+  // --- GLOBAL KEY LISTENER FOR BOSS MODE ---
+  useEffect(() => {
+      const handleGlobalKeyDown = (e: KeyboardEvent) => {
+          // Toggle Boss Mode on ESC
+          if (e.key === 'Escape') {
+              // If boss mode is active, always close it
+              if (showBossMode) {
+                  setShowBossMode(false);
+                  e.stopPropagation(); 
+                  return;
+              }
+              // If not active, only activate if NO other modal is open (heuristic)
+              // But user asked for "Esc to switch", so we prioritize it or check context.
+              // To avoid conflict with closing menus (like Rename Input or Quest Log), 
+              // we can check if document.activeElement is an input.
+              
+              const target = e.target as HTMLElement;
+              const isInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA';
+              
+              // Only trigger if NOT typing
+              if (!isInput) {
+                  // If Quest Log or Report is open, let them handle Esc to close themselves first
+                  if (state.showReport || showQuestLog) {
+                      return; 
+                  }
+                  setShowBossMode(true);
+              }
+          }
+      };
+
+      window.addEventListener('keydown', handleGlobalKeyDown);
+      return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, [showBossMode, state.showReport, showQuestLog]);
 
   // --- AUTH LISTENER ---
   useEffect(() => {
@@ -132,7 +167,6 @@ export default function App() {
       if (state.gamePhase === GamePhase.PLAYING) {
           // 1. Handle Pending Jump (from Facility Manager)
           if (pendingJumpId && activeView === 'MAP') {
-              // Small delay to ensure GridMap is rendered
               const timer = setTimeout(() => {
                   handleJumpToCell(pendingJumpId);
                   setPendingJumpId(null);
@@ -140,7 +174,7 @@ export default function App() {
               return () => clearTimeout(timer);
           }
 
-          // 2. Handle Initial Spawn Jump (Only if no pending jump)
+          // 2. Handle Initial Spawn Jump
           if (!pendingJumpId && state.selectedCells.length > 0 && state.tickCount === 0) {
               const centerCell = state.selectedCells[0]; 
               if (state.grid[centerCell.y] && state.grid[centerCell.y][centerCell.x]) {
@@ -153,7 +187,6 @@ export default function App() {
       }
   }, [state.gamePhase, activeView, pendingJumpId]);
 
-  // Calculate Land Count
   const landCount = useMemo(() => {
       if (!state.grid || state.grid.length === 0) return 0;
       let count = 0;
@@ -165,8 +198,14 @@ export default function App() {
       return count;
   }, [state.grid, state.playerId]);
 
-  // Check for pending rewards
   const hasPendingRewards = state.quests.some(q => q.isCompleted && !q.isClaimed);
+
+  // --- RENDER ---
+
+  // Boss Mode takes precedence over everything
+  if (showBossMode) {
+      return <BossModeOverlay />;
+  }
 
   if (!configLoaded) {
       return (
@@ -382,7 +421,6 @@ export default function App() {
             />
         )}
 
-        {/* SHEET 4: FACILITY MANAGER (Replaced AIAgentView) */}
         {activeView === 'MANAGEMENT' && (
             <FacilityManager 
                 state={state} 
