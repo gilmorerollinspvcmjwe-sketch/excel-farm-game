@@ -1,11 +1,12 @@
 
 import { supabase } from './supabaseClient';
-import { ItemDef, BuildingDef, TechNode, TraitDef, RecipeDef, FoodTagDef, QuestDef } from '../types';
+import { ItemDef, BuildingDef, TechNode, TraitDef, RecipeDef, FoodTagDef, QuestDef, AnimalTagDef } from '../types';
 import { overrideItems } from '../data/items';
 import { overrideBuildings, overrideTechs } from '../data/gameData';
 import { overrideTraits } from '../data/traits';
 import { overrideRecipes, overrideTags } from '../data/recipes';
 import { overrideQuests } from '../data/quests';
+import { overrideAnimalTags } from '../data/animalTags';
 
 // Data mapping helpers to convert Snake Case (DB) to Camel Case (App)
 const mapItem = (row: any): ItemDef => ({
@@ -88,27 +89,32 @@ const mapQuest = (row: any): QuestDef => ({
     autoClaim: row.config?.autoClaim
 });
 
+const mapAnimalTag = (row: any): AnimalTagDef => ({
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    color: row.color,
+    effects: row.effects || {}
+});
+
 export const loadGameConfig = async (): Promise<{ success: boolean; message?: string }> => {
     try {
         console.log("Fetching config from Supabase...");
         
         // Parallel Fetch
-        const [itemsRes, buildingsRes, techsRes, traitsRes, recipesRes, tagsRes, questsRes] = await Promise.all([
+        const [itemsRes, buildingsRes, techsRes, traitsRes, recipesRes, tagsRes, questsRes, animalTagsRes] = await Promise.all([
             supabase.from('game_items').select('*'),
             supabase.from('game_buildings').select('*'),
             supabase.from('game_techs').select('*'),
             supabase.from('game_traits').select('*'),
             supabase.from('game_recipes').select('*'),
             supabase.from('game_food_tags').select('*'),
-            supabase.from('game_quests').select('*')
+            supabase.from('game_quests').select('*'),
+            supabase.from('game_animal_tags').select('*')
         ]);
 
         if (itemsRes.error) console.warn("Items fetch error:", itemsRes.error);
-        if (buildingsRes.error) console.warn("Buildings fetch error:", buildingsRes.error);
         
-        // Don't throw for tables that might not exist yet during migration
-        if (questsRes.error && questsRes.error.code !== '42P01') console.warn("Quests fetch error:", questsRes.error);
-
         // Process Items
         if (itemsRes.data) {
             const newItems: Record<string, ItemDef> = {};
@@ -144,7 +150,7 @@ export const loadGameConfig = async (): Promise<{ success: boolean; message?: st
             overrideRecipes(newRecipes);
         }
 
-        // Process Tags
+        // Process Food Tags
         if (tagsRes.data) {
             const newTags: Record<string, FoodTagDef> = {};
             tagsRes.data.forEach(row => { newTags[row.id] = mapTag(row); });
@@ -156,6 +162,13 @@ export const loadGameConfig = async (): Promise<{ success: boolean; message?: st
             const newQuests: Record<string, QuestDef> = {};
             questsRes.data.forEach(row => { newQuests[row.id] = mapQuest(row); });
             overrideQuests(newQuests);
+        }
+
+        // Process Animal Tags
+        if (animalTagsRes.data) {
+            const newAnimalTags: Record<string, AnimalTagDef> = {};
+            animalTagsRes.data.forEach(row => { newAnimalTags[row.id] = mapAnimalTag(row); });
+            overrideAnimalTags(newAnimalTags);
         }
 
         console.log("Config loaded successfully.");

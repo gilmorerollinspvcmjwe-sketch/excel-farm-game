@@ -23,6 +23,27 @@ export interface LootRule {
     mode: 'DAILY' | 'SLAUGHTER'; // Harvest vs Death
 }
 
+// NEW: Animal Tag Configuration from Database
+export interface AnimalTagEffects {
+    feed_consumption_mult?: number;
+    slaughter_yield_mult?: number;
+    interact_happiness?: number;
+    slaughter_mood_penalty?: number;
+    ignore_filth_penalty?: boolean;
+    neighbor_bonus_chance?: number;
+    solitary_bonus_chance?: number;
+    forage_chance?: number;
+    forage_loot_table?: string[];
+}
+
+export interface AnimalTagDef {
+    id: string;
+    name: string;
+    description: string;
+    color: string;
+    effects?: AnimalTagEffects;
+}
+
 export interface ItemDef {
   type: ItemType;
   name: string;

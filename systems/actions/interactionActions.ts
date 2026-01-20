@@ -1,26 +1,29 @@
 
-import { CellData, CellType, ItemType, ResourceState, AnimalTag } from '../../types';
+import { CellData, CellType, ItemType, ResourceState, ItemCategory } from '../../types';
 import { ITEMS } from '../../data/items';
+import { ANIMAL_TAGS } from '../../data/animalTags';
 import { ToolResult, consumeFromInventory, addToInventory, deductStamina, createEffect } from './utils';
 
 export const handleFeed = (cell: CellData, resources: ResourceState, staminaCost: number): ToolResult => {
     const newCell = { ...cell };
     const mergeSize = (newCell.mergeData?.width || 1) * (newCell.mergeData?.height || 1);
 
-    if (cell.item && ITEMS[cell.item].isAnimal) {
+    if (cell.item && (ITEMS[cell.item].isAnimal || ITEMS[cell.item].category === ItemCategory.ANIMAL)) {
         if (cell.fedToday) return { success: false, newCell, newResources: resources, actionLog: "今天已经喂过了。" };
         
         const itemDef = ITEMS[cell.item];
         const tags = itemDef.animalTags || [];
         
+        let consumptionMult = 1.0;
+        tags.forEach(tagId => {
+            const def = ANIMAL_TAGS[tagId];
+            if (def && def.effects?.feed_consumption_mult) {
+                consumptionMult *= def.effects.feed_consumption_mult;
+            }
+        });
+        
         let baseConsumption = itemDef.feedConsumption || 1;
-        
-        // --- TAG: LARGE / SMALL ---
-        if (tags.includes(AnimalTag.LARGE)) baseConsumption *= 2;
-        if (tags.includes(AnimalTag.SMALL)) baseConsumption *= 0.5;
-        
-        // Ensure at least 1 if not exactly 0 (though merged buildings scale up)
-        const totalConsumption = Math.max(1, Math.ceil(baseConsumption * mergeSize));
+        const totalConsumption = Math.max(1, Math.ceil(baseConsumption * consumptionMult * mergeSize));
 
         const consumeRes = consumeFromInventory(resources, ItemType.FEED, totalConsumption);
         
@@ -62,14 +65,21 @@ export const handleInteract = (cell: CellData, resources: ResourceState, stamina
             }
     }
 
-    if (cell.item && ITEMS[cell.item].isAnimal) {
+    if (cell.item && (ITEMS[cell.item].isAnimal || ITEMS[cell.item].category === ItemCategory.ANIMAL)) {
         if (cell.interactedToday) return { success: false, newCell, newResources: resources, actionLog: "今天已经抚摸过了。" };
         
         const itemDef = ITEMS[cell.item];
         const tags = itemDef.animalTags || [];
         
-        // --- TAG: CUTE ---
-        const happinessGain = tags.includes(AnimalTag.CUTE) ? 20 : 10;
+        let happinessGain = 10;
+        tags.forEach(tagId => {
+            const def = ANIMAL_TAGS[tagId];
+            if (def && def.effects?.interact_happiness) {
+                // If multiple tags boost happiness, we take the max (or sum, but max logic was previous)
+                // Let's use Max for overrides
+                happinessGain = Math.max(happinessGain, def.effects.interact_happiness);
+            }
+        });
 
         newCell.interactedToday = true;
         newCell.happiness = Math.min(100, (newCell.happiness || 0) + happinessGain);

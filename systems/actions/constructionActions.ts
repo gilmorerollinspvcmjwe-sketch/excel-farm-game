@@ -1,6 +1,7 @@
 
-import { CellData, CellType, ResourceState, DisasterType, HazardType, SeasonalStats, AnimalTag } from '../../types';
+import { CellData, CellType, ResourceState, DisasterType, HazardType, SeasonalStats, ItemCategory } from '../../types';
 import { BUILDINGS, ITEMS } from '../../data/gameData';
+import { ANIMAL_TAGS } from '../../data/animalTags';
 import { ToolResult, deductStamina, createEffect, addToInventory, getRandomInt } from './utils';
 import * as FishingSystem from '../fishingSystem';
 import * as BuildingSystem from '../buildingSystem';
@@ -156,21 +157,28 @@ export const handleDestroy = (cell: CellData, resources: ResourceState, staminaC
         const tags = itemDef.animalTags || [];
 
         // SLAUGHTER LOGIC
-        if (itemDef.isAnimal) {
-            // CUTE PENALTY
-            if (tags.includes(AnimalTag.CUTE)) {
-                newResources.satisfaction = Math.max(0, newResources.satisfaction - 5);
-                slaughterLog.push("(可爱惩罚: 满意度 -5)");
-            }
+        if (itemDef.isAnimal || itemDef.category === ItemCategory.ANIMAL) {
+            let yieldMult = 1.0;
+            let moodPenalty = 0;
 
-            // YIELD MULTIPLIER
-            const multiplier = tags.includes(AnimalTag.LARGE) ? 3 : 1;
+            tags.forEach(t => {
+                const def = ANIMAL_TAGS[t];
+                if (def && def.effects) {
+                    if (def.effects.slaughter_yield_mult) yieldMult *= def.effects.slaughter_yield_mult;
+                    if (def.effects.slaughter_mood_penalty) moodPenalty += def.effects.slaughter_mood_penalty;
+                }
+            });
+
+            if (moodPenalty < 0) {
+                newResources.satisfaction = Math.max(0, newResources.satisfaction + moodPenalty); // penalty is negative
+                slaughterLog.push(`(心理阴影: 满意度 ${moodPenalty})`);
+            }
 
             const dropTable = itemDef.lootTable?.filter(r => r.mode === 'SLAUGHTER');
             if (dropTable) {
                 dropTable.forEach(rule => {
                     if (Math.random() <= rule.chance) {
-                        const count = getRandomInt(rule.min, rule.max) * multiplier;
+                        const count = Math.ceil(getRandomInt(rule.min, rule.max) * yieldMult);
                         const res = addToInventory(newResources, rule.itemId, count);
                         if (res.success) {
                             newResources = res.newResources;

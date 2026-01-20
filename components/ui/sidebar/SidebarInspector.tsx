@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { CellData, CellType, ItemType, ResourceState, WorkerData, EnvironmentState, WeatherType, SeasonType, HazardType, OnlinePlayer, ZoneData, ZonePolicy, AnimalTag } from '../../../types';
 import { BUILDINGS, ITEMS, TERRAINS } from '../../../data/gameData';
+import { ANIMAL_TAGS } from '../../../data/animalTags';
 import { BAIT_STATS } from '../../../systems/fishingSystem';
 import { Maximize, Map, Trash2, Users, UserPlus, MinusCircle, Sprout, Pickaxe, Settings, Anchor, Fish, AlertTriangle, TrendingUp, Flame, CheckCircle, BarChart2, ZapOff, Landmark, Gem, Split, Home, Layers, Edit3, Check, X, Skull } from 'lucide-react';
 import { DynamicIcon } from '../../Icons';
@@ -21,18 +22,6 @@ interface SidebarInspectorProps {
     onRenameAnimal?: (cellId: string, name: string) => void;
     playerId?: string;
 }
-
-const ANIMAL_TAG_INFO: Record<AnimalTag, { label: string, desc: string, color: string }> = {
-    [AnimalTag.MAMMAL]: { label: '哺乳', desc: '允许产奶；通常胎生；宰杀产出红肉', color: 'bg-orange-100 text-orange-700' },
-    [AnimalTag.BIRD]: { label: '鸟类', desc: '允许产蛋；宰杀产出禽肉和羽毛', color: 'bg-sky-100 text-sky-700' },
-    [AnimalTag.HERD]: { label: '群居', desc: '周围有同类时，产出率+10%', color: 'bg-green-100 text-green-700' },
-    [AnimalTag.SOLITARY]: { label: '独居', desc: '周围无同类时，产出率+30%', color: 'bg-purple-100 text-purple-700' },
-    [AnimalTag.FORAGER]: { label: '觅食者', desc: '放牧时有概率挖掘物资', color: 'bg-amber-100 text-amber-700' },
-    [AnimalTag.LARGE]: { label: '大型', desc: '食量x2，肉产量x3，独占一格', color: 'bg-red-100 text-red-700' },
-    [AnimalTag.SMALL]: { label: '小型', desc: '食量x0.5，群聚展示', color: 'bg-blue-100 text-blue-700' },
-    [AnimalTag.CUTE]: { label: '可爱', desc: '抚摸效果翻倍；宰杀惩罚：员工心情下降', color: 'bg-pink-100 text-pink-700' },
-    [AnimalTag.DIRTY]: { label: '喜脏', desc: '不怕粪便堆积影响心情', color: 'bg-stone-100 text-stone-700' },
-};
 
 export const SidebarInspector: React.FC<SidebarInspectorProps> = ({ 
     cell, grid, workers, resources, environment, zones, onAssignWorker, onDemolish, onSetPreferredSeed, onSplit, onUpdateZonePolicy, onRenameAnimal, playerId
@@ -527,15 +516,15 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
                             <span className="text-orange-600 font-mono text-[10px]">{cell.animalState?.age}岁</span>
                         </div>
 
-                        {/* ANIMAL TAGS */}
+                        {/* ANIMAL TAGS DYNAMIC */}
                         {itemDef?.animalTags && (
                             <div className="flex flex-wrap gap-1 mt-1">
                                 {itemDef.animalTags.map(tag => {
-                                    const info = ANIMAL_TAG_INFO[tag];
+                                    const info = ANIMAL_TAGS[tag]; // Use dynamic registry
                                     if (!info) return null;
                                     return (
-                                        <div key={tag} className={`text-[9px] px-1.5 py-0.5 rounded border cursor-help ${info.color}`} title={`${info.label}: ${info.desc}`}>
-                                            {info.label}
+                                        <div key={tag} className={`text-[9px] px-1.5 py-0.5 rounded border cursor-help ${info.color}`} title={`${info.name}: ${info.description}`}>
+                                            {info.name}
                                         </div>
                                     );
                                 })}

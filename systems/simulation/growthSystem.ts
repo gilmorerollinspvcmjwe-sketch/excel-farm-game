@@ -1,7 +1,8 @@
 
-import { CellData, ResourceState, EnvironmentState, WeatherType, SeasonType, CellType, SoilState, BuildingCategory, WorkerData, DisasterType, ZonePolicy, BiomeType, ItemType, EffectEvent, SeasonalStats, AnimalTag } from '../../types';
+import { CellData, ResourceState, EnvironmentState, WeatherType, SeasonType, CellType, SoilState, BuildingCategory, WorkerData, DisasterType, ZonePolicy, BiomeType, ItemType, EffectEvent, SeasonalStats, ItemCategory } from '../../types';
 import { BUILDINGS } from '../../data/gameData';
 import { ITEMS } from '../../data/items';
+import { ANIMAL_TAGS } from '../../data/animalTags';
 import * as WorkerSystem from '../workerSystem';
 import * as EnvironmentSystem from '../environmentSystem';
 import * as FishingSystem from '../fishingSystem';
@@ -173,7 +174,7 @@ export const processDayCycle = (
         // Animals
         if (newCell.type === CellType.BARN && newCell.item) {
              const itemDef = ITEMS[newCell.item];
-             if (itemDef.isAnimal) {
+             if (itemDef.isAnimal || itemDef.category === ItemCategory.ANIMAL) {
                  const tags = itemDef.animalTags || [];
 
                  // --- AGING LOGIC ---
@@ -192,8 +193,15 @@ export const processDayCycle = (
 
                  // --- DIRTY & MANURE LOGIC ---
                  let happinessChange = newCell.fedToday ? 5 : -10;
-                 // Dirty penalty if not "DIRTY" tag and manure > 3
-                 if (!tags.includes(AnimalTag.DIRTY) && (newCell.manureCount || 0) > 3) {
+                 
+                 // Check if ignores filth
+                 let ignoreFilth = false;
+                 tags.forEach(t => {
+                     const def = ANIMAL_TAGS[t];
+                     if (def && def.effects?.ignore_filth_penalty) ignoreFilth = true;
+                 });
+
+                 if (!ignoreFilth && (newCell.manureCount || 0) > 3) {
                      happinessChange -= 5;
                  }
                  
@@ -206,24 +214,35 @@ export const processDayCycle = (
                      }
                      newCell.manureCount = Math.min(10, (newCell.manureCount || 0) + 1);
                      
-                     // --- FORAGER LOGIC (Digging) ---
-                     if (tags.includes(AnimalTag.FORAGER)) {
-                         if (Math.random() < 0.2) {
-                             const forageItems = [ItemType.STONE, ItemType.WOOD, ItemType.FIBER];
-                             const foundItem = forageItems[Math.floor(Math.random() * forageItems.length)];
-                             const addRes = addToInventory(newRes, foundItem, 1);
-                             if (addRes.success) {
-                                 newRes = addRes.newResources;
-                                 cycleEffects.push({
-                                     id: `forage-${newCell.id}-${Date.now()}`,
-                                     cellId: newCell.id,
-                                     type: 'RESOURCE',
-                                     content: `+1 ${ITEMS[foundItem].name}`,
-                                     createdAt: Date.now()
-                                 });
-                                 if (!cycleStats.miningYield) cycleStats.miningYield = 0;
-                                 cycleStats.miningYield += 1;
+                     // --- FORAGER LOGIC (Dynamic) ---
+                     let forageChance = 0;
+                     let lootTable: string[] = [];
+                     
+                     tags.forEach(t => {
+                         const def = ANIMAL_TAGS[t];
+                         if (def && def.effects?.forage_chance) {
+                             forageChance = Math.max(forageChance, def.effects.forage_chance);
+                             if (def.effects.forage_loot_table) {
+                                 lootTable.push(...def.effects.forage_loot_table);
                              }
+                         }
+                     });
+
+                     if (forageChance > 0 && Math.random() < forageChance) {
+                         const items = lootTable.length > 0 ? lootTable : [ItemType.STONE, ItemType.WOOD, ItemType.FIBER];
+                         const foundItem = items[Math.floor(Math.random() * items.length)];
+                         const addRes = addToInventory(newRes, foundItem, 1);
+                         if (addRes.success) {
+                             newRes = addRes.newResources;
+                             cycleEffects.push({
+                                 id: `forage-${newCell.id}-${Date.now()}`,
+                                 cellId: newCell.id,
+                                 type: 'RESOURCE',
+                                 content: `+1 ${ITEMS[foundItem].name}`,
+                                 createdAt: Date.now()
+                             });
+                             if (!cycleStats.miningYield) cycleStats.miningYield = 0;
+                             cycleStats.miningYield += 1;
                          }
                      }
                  }
@@ -233,14 +252,17 @@ export const processDayCycle = (
                      let productionChance = newCell.happiness / 100;
                      const sameNeighbors = countSameNeighbors(prevStepGrid, c, r, newCell.item);
 
-                     // HERD
-                     if (tags.includes(AnimalTag.HERD) && sameNeighbors > 0) {
-                         productionChance += 0.1;
-                     }
-                     // SOLITARY
-                     if (tags.includes(AnimalTag.SOLITARY) && sameNeighbors === 0) {
-                         productionChance += 0.3;
-                     }
+                     tags.forEach(t => {
+                         const def = ANIMAL_TAGS[t];
+                         if (def && def.effects) {
+                             if (def.effects.neighbor_bonus_chance && sameNeighbors > 0) {
+                                 productionChance += def.effects.neighbor_bonus_chance;
+                             }
+                             if (def.effects.solitary_bonus_chance && sameNeighbors === 0) {
+                                 productionChance += def.effects.solitary_bonus_chance;
+                             }
+                         }
+                     });
 
                      if (Math.random() < productionChance) {
                          newCell.productReady = true;
