@@ -2,9 +2,9 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { CellData, GamePhase, VisibilityState, WeatherType, ZoneData, MapOverlay, EffectEvent, OnlinePlayer, QuestInstance } from '../../types';
 import { Cell } from './Cell';
-import { Home, MousePointer2, BookOpen, CheckCircle2, Circle, ChevronRight } from 'lucide-react';
+import { Home, MousePointer2, BookOpen } from 'lucide-react';
 import { QUESTS } from '../../data/quests';
-import { ITEMS } from '../../data/items'; // Added import
+import { ITEMS } from '../../data/items';
 import { formatQuestText } from '../../systems/questSystem';
 
 interface GridMapProps {
@@ -19,7 +19,7 @@ interface GridMapProps {
   onHoverCell?: (x: number, y: number) => void; 
   onOpenQuestLog?: () => void; 
   hasPendingRewards?: boolean; 
-  activeQuests?: QuestInstance[]; // Changed from trackedQuest (single) to activeQuests (list)
+  activeQuests?: QuestInstance[]; 
   weather?: WeatherType;
   zones?: ZoneData[];
   playerId?: string;
@@ -39,6 +39,18 @@ const stringToColor = (str: string) => {
   return '#' + '00000'.substring(0, 6 - c.length) + c;
 }
 
+// Helper for Column Labels (A, B, ... Z, AA, AB...)
+const getColLabel = (index: number) => {
+    let label = "";
+    index++;
+    while (index > 0) {
+        let rem = (index - 1) % 26;
+        label = String.fromCharCode(65 + rem) + label;
+        index = Math.floor((index - 1) / 26);
+    }
+    return label;
+};
+
 export const GridMap: React.FC<GridMapProps> = ({ 
     grid, selectedCell, selectedCells = [], gamePhase, onCellClick, onSpawnSelect, onBoxSelect, onJumpToCamp, onHoverCell, onOpenQuestLog, hasPendingRewards, activeQuests = [], weather, zones = [], playerId = "PLAYER_1", activeEffects = [], onlinePlayers = [], zoomLevel, overlayMode
 }) => {
@@ -48,6 +60,11 @@ export const GridMap: React.FC<GridMapProps> = ({
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState<{x: number, y: number} | null>(null);
   const [dragCurrent, setDragCurrent] = useState<{x: number, y: number} | null>(null);
+
+  // Pan State (Right Click)
+  const isPanning = useRef(false);
+  const lastMouse = useRef<{x: number, y: number} | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   // Cell Dimensions based on Zoom
   const baseW = 96; // w-24
@@ -79,6 +96,11 @@ export const GridMap: React.FC<GridMapProps> = ({
               setIsDragging(false);
               setDragStart(null);
               setDragCurrent(null);
+          }
+          if (isPanning.current) {
+              isPanning.current = false;
+              lastMouse.current = null;
+              if (containerRef.current) containerRef.current.style.cursor = 'cell';
           }
       };
       window.addEventListener('mouseup', handleGlobalMouseUp);
@@ -136,24 +158,57 @@ export const GridMap: React.FC<GridMapProps> = ({
       return labels;
   }, [grid, zones, overlayMode]);
 
-  // --- MOUSE HANDLERS ---
+  // --- MOUSE HANDLERS (Container Level for Panning) ---
+  const handleContainerMouseDown = (e: React.MouseEvent) => {
+      // Middle or Right click for Panning
+      if (e.button === 2 || e.button === 1) {
+          e.preventDefault();
+          isPanning.current = true;
+          lastMouse.current = { x: e.clientX, y: e.clientY };
+          if (containerRef.current) containerRef.current.style.cursor = 'grabbing';
+      }
+  };
 
-  const handleMouseDown = (x: number, y: number, e: React.MouseEvent) => {
-      if (e.button !== 0) return; // Only left click
+  const handleContainerMouseMove = (e: React.MouseEvent) => {
+      if (isPanning.current && lastMouse.current && containerRef.current) {
+          const dx = e.clientX - lastMouse.current.x;
+          const dy = e.clientY - lastMouse.current.y;
+          containerRef.current.scrollLeft -= dx;
+          containerRef.current.scrollTop -= dy;
+          lastMouse.current = { x: e.clientX, y: e.clientY };
+      }
+  };
+
+  const handleContainerMouseUp = () => {
+      isPanning.current = false;
+      lastMouse.current = null;
+      if (containerRef.current) containerRef.current.style.cursor = 'cell';
+  };
+
+  const handleContextMenu = (e: React.MouseEvent) => {
+      e.preventDefault(); // Prevent context menu for right-click pan
+  };
+
+  // --- MOUSE HANDLERS (Cell Level for Selection) ---
+
+  const handleCellMouseDown = (x: number, y: number, e: React.MouseEvent) => {
+      if (e.button !== 0) return; // Only left click for selection
+      e.stopPropagation(); // Stop propagation to prevent conflict with pan
       setIsDragging(true);
       setDragStart({x, y});
       setDragCurrent({x, y});
   };
 
-  const handleMouseEnter = (x: number, y: number) => {
+  const handleCellMouseEnter = (x: number, y: number) => {
       if (isDragging) {
           setDragCurrent({x, y});
       }
       if (onHoverCell) onHoverCell(x, y);
   };
 
-  const handleMouseUp = (x: number, y: number, e: React.MouseEvent) => {
+  const handleCellMouseUp = (x: number, y: number, e: React.MouseEvent) => {
       if (e.button !== 0) return;
+      e.stopPropagation();
       
       // Check if it was a click or a drag
       if (dragStart && (dragStart.x !== x || dragStart.y !== y)) {
@@ -262,6 +317,10 @@ export const GridMap: React.FC<GridMapProps> = ({
       );
   };
 
+  const hasRows = grid.length > 0;
+  const numRows = grid.length;
+  const numCols = hasRows ? grid[0].length : 0;
+
   return (
     <div className="flex-1 relative overflow-hidden flex flex-col">
         {/* HUD Layer */}
@@ -290,84 +349,126 @@ export const GridMap: React.FC<GridMapProps> = ({
         </div>
 
         {/* Map Scroll Container */}
-        <div className="flex-1 overflow-auto bg-[#e2e8f0] relative select-none shadow-inner cursor-cell" id="grid-container">
-          
-          <div className="p-10 min-w-max min-h-max">
-              <div className="relative shadow-xl rounded-sm overflow-visible border border-gray-400 bg-white" onMouseLeave={() => setIsDragging(false)}>
-                
-                {/* WEATHER OVERLAY MOVED HERE TO MATCH GRID SIZE */}
-                {weather && <div className={`absolute inset-0 z-40 w-full h-full pointer-events-none ${getWeatherOverlay()}`}></div>}
+        <div 
+            className="flex-1 overflow-auto bg-[#f3f2f1] relative select-none cursor-cell" 
+            id="grid-container"
+            ref={containerRef}
+            onMouseDown={handleContainerMouseDown}
+            onMouseMove={handleContainerMouseMove}
+            onMouseUp={handleContainerMouseUp}
+            onMouseLeave={handleContainerMouseUp}
+            onContextMenu={handleContextMenu}
+        >
+          <div className="min-w-max min-h-max relative">
+              
+              {/* TOP HEADER ROW (Sticky) */}
+              <div className="flex sticky top-0 z-[60] bg-[#f3f2f1] shadow-[0_1px_2px_rgba(0,0,0,0.1)]">
+                  {/* Corner Piece (Sticky Left as well) */}
+                  <div className="w-8 flex-shrink-0 bg-[#f3f2f1] border-b border-r border-gray-300 z-[61] sticky left-0"></div>
+                  
+                  {/* Column Letters */}
+                  {Array.from({ length: numCols }).map((_, c) => (
+                      <div 
+                        key={c} 
+                        className="flex-shrink-0 bg-[#f3f2f1] border-b border-r border-gray-300 text-center text-[10px] font-bold text-gray-500 leading-normal flex items-center justify-center transition-all duration-200"
+                        style={{width: cellW, height: 24}}
+                      >
+                          {getColLabel(c)}
+                      </div>
+                  ))}
+              </div>
 
-                {grid.map((row, r) => (
-                  <div key={r} className="flex" style={{ height: cellH }}>
-                    {row.map((cell, c) => {
-                      const isSelected = finalSelectedCells.some(s => s.x === c && s.y === r);
-                      const isDragSelected = isInDragBox(c, r);
-                      const visuallySelected = isSelected || isDragSelected;
-                      const canInteract = gamePhase === GamePhase.PLAYING || (gamePhase === GamePhase.SPAWN_SELECTION && cell.visibility === VisibilityState.VISIBLE);
-                      
-                      const cellZone = cell.zoneId ? zones.find(z => z.id === cell.zoneId) : null;
-                      const effects = activeEffects.filter(e => e.cellId === cell.id);
-                      const activeGhosts = onlinePlayers.filter(p => p.uid !== playerId && p.cursorX === c && p.cursorY === r);
-
-                      return (
-                        <div 
-                            key={cell.id}
-                            id={`cell-${cell.id}`} 
-                            className="flex-shrink-0 relative transition-all duration-200"
-                            style={{ width: cellW, height: cellH }}
-                            onMouseDown={(e) => handleMouseDown(c, r, e)}
-                            onMouseEnter={() => handleMouseEnter(c, r)}
-                            onMouseUp={(e) => handleMouseUp(c, r, e)}
-                        >
-                          <Cell 
-                            cell={cell} 
-                            isSelected={visuallySelected} 
-                            onClick={() => {}} 
-                            canInteract={canInteract}
-                            zoneColor={cellZone?.color}
-                            zoneName={cellZone?.name} 
-                            overlayMode={overlayMode}
-                            playerId={playerId}
-                            activeEffects={effects}
-                          />
-                          {activeGhosts.map(ghost => {
-                              const color = stringToColor(ghost.uid);
-                              return (
-                                  <div key={ghost.uid} className="absolute inset-0 z-50 pointer-events-none border-2 border-dashed flex flex-col items-end justify-end p-1 animate-pulse" style={{ borderColor: color }}>
-                                      <div className="flex items-center gap-1 bg-white/90 px-1 rounded shadow-sm scale-75 origin-bottom-right" style={{ color: color }}>
-                                          <MousePointer2 size={10} fill={color} />
-                                          <span className="text-[8px] font-bold whitespace-nowrap">{ghost.nickname}</span>
-                                      </div>
-                                  </div>
-                              );
-                          })}
-                        </div>
-                      );
-                    })}
+              <div className="flex">
+                  {/* LEFT HEADER COL (Sticky) */}
+                  <div className="flex flex-col sticky left-0 z-[50] shadow-[1px_0_2px_rgba(0,0,0,0.1)] bg-[#f3f2f1]">
+                      {Array.from({ length: numRows }).map((_, r) => (
+                          <div 
+                            key={r} 
+                            className="flex-shrink-0 bg-[#f3f2f1] border-b border-r border-gray-300 w-8 text-center text-[10px] font-bold text-gray-500 flex items-center justify-center transition-all duration-200"
+                            style={{height: cellH}}
+                          >
+                              {r + 1}
+                          </div>
+                      ))}
                   </div>
-                ))}
 
-                {/* ZONE LABELS OVERLAY */}
-                {zoneLabels.map((lbl, idx) => (
-                    <div 
-                        key={idx}
-                        className="absolute z-30 pointer-events-none flex items-center justify-center transform -translate-x-1/2 -translate-y-1/2"
-                        style={{
-                            left: lbl.x * cellW,
-                            top: lbl.y * cellH,
-                        }}
-                    >
+                  {/* MAIN GRID */}
+                  <div className="relative bg-white border border-gray-300">
+                    
+                    {/* WEATHER OVERLAY */}
+                    {weather && <div className={`absolute inset-0 z-40 w-full h-full pointer-events-none ${getWeatherOverlay()}`}></div>}
+
+                    {grid.map((row, r) => (
+                      <div key={r} className="flex" style={{ height: cellH }}>
+                        {row.map((cell, c) => {
+                          const isSelected = finalSelectedCells.some(s => s.x === c && s.y === r);
+                          const isDragSelected = isInDragBox(c, r);
+                          const visuallySelected = isSelected || isDragSelected;
+                          const canInteract = gamePhase === GamePhase.PLAYING || (gamePhase === GamePhase.SPAWN_SELECTION && cell.visibility === VisibilityState.VISIBLE);
+                          
+                          const cellZone = cell.zoneId ? zones.find(z => z.id === cell.zoneId) : null;
+                          const effects = activeEffects.filter(e => e.cellId === cell.id);
+                          const activeGhosts = onlinePlayers.filter(p => p.uid !== playerId && p.cursorX === c && p.cursorY === r);
+
+                          return (
+                            <div 
+                                key={cell.id}
+                                id={`cell-${cell.id}`} 
+                                className="flex-shrink-0 relative transition-all duration-200"
+                                style={{ width: cellW, height: cellH }}
+                                onMouseDown={(e) => handleCellMouseDown(c, r, e)}
+                                onMouseEnter={() => handleCellMouseEnter(c, r)}
+                                onMouseUp={(e) => handleCellMouseUp(c, r, e)}
+                            >
+                              <Cell 
+                                cell={cell} 
+                                isSelected={visuallySelected} 
+                                onClick={() => {}} 
+                                canInteract={canInteract}
+                                zoneColor={cellZone?.color}
+                                zoneName={cellZone?.name} 
+                                overlayMode={overlayMode}
+                                playerId={playerId}
+                                activeEffects={effects}
+                              />
+                              {activeGhosts.map(ghost => {
+                                  const color = stringToColor(ghost.uid);
+                                  return (
+                                      <div key={ghost.uid} className="absolute inset-0 z-50 pointer-events-none border-2 border-dashed flex flex-col items-end justify-end p-1 animate-pulse" style={{ borderColor: color }}>
+                                          <div className="flex items-center gap-1 bg-white/90 px-1 rounded shadow-sm scale-75 origin-bottom-right" style={{ color: color }}>
+                                              <MousePointer2 size={10} fill={color} />
+                                              <span className="text-[8px] font-bold whitespace-nowrap">{ghost.nickname}</span>
+                                          </div>
+                                      </div>
+                                  );
+                              })}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ))}
+
+                    {/* ZONE LABELS OVERLAY */}
+                    {zoneLabels.map((lbl, idx) => (
                         <div 
-                            className="bg-white/90 border-2 px-4 py-2 rounded-lg shadow-lg backdrop-blur-sm flex flex-col items-center"
-                            style={{ borderColor: lbl.color, color: lbl.color }}
+                            key={idx}
+                            className="absolute z-30 pointer-events-none flex items-center justify-center transform -translate-x-1/2 -translate-y-1/2"
+                            style={{
+                                left: lbl.x * cellW,
+                                top: lbl.y * cellH,
+                            }}
                         >
-                            <span className="text-lg font-black tracking-widest whitespace-nowrap">{lbl.name}</span>
-                            <span className="text-[10px] font-bold bg-gray-100 px-1 rounded text-gray-500 uppercase tracking-widest mt-1">ZONE</span>
+                            <div 
+                                className="bg-white/90 border-2 px-4 py-2 rounded-lg shadow-lg backdrop-blur-sm flex flex-col items-center"
+                                style={{ borderColor: lbl.color, color: lbl.color }}
+                            >
+                                <span className="text-lg font-black tracking-widest whitespace-nowrap">{lbl.name}</span>
+                                <span className="text-[10px] font-bold bg-gray-100 px-1 rounded text-gray-500 uppercase tracking-widest mt-1">ZONE</span>
+                            </div>
                         </div>
-                    </div>
-                ))}
+                    ))}
 
+                  </div>
               </div>
           </div>
         </div>

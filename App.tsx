@@ -228,10 +228,6 @@ export default function App() {
 
   // --- RENDER ---
 
-  if (showBossMode) {
-      return <BossModeOverlay />;
-  }
-
   if (!configLoaded) {
       return (
           <div className="flex h-screen w-screen items-center justify-center bg-gray-900 text-white flex-col gap-4">
@@ -250,7 +246,7 @@ export default function App() {
         <MainMenu 
             onNewGame={() => setGamePhase(GamePhase.GAME_SETUP)} 
             onLoadGame={hydrateGame}
-            version="v1.3.1 (Fixes)" 
+            version="v1.3.2 (Optimized)" 
             aiProvider={state.aiProvider}
             setAIProvider={setAIProvider}
             onMultiplayer={() => setGamePhase(GamePhase.LOBBY)} 
@@ -290,6 +286,9 @@ export default function App() {
   return (
     <div ref={appContainerRef} className="flex flex-col h-screen w-screen bg-white overflow-hidden text-gray-800 select-none font-sans relative">
       
+      {/* Boss Mode Overlay - Rendered conditionally on top to preserve state below */}
+      {showBossMode && <BossModeOverlay />}
+
       {/* Modals */}
       {state.showReport && (
           <SeasonalReport 
