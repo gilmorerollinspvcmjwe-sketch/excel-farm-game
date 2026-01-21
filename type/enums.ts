@@ -248,7 +248,8 @@ export enum MapOverlay {
     FERTILITY = 'FERTILITY',
     RICHNESS = 'RICHNESS',
     OWNERSHIP = 'OWNERSHIP',
-    ZONES = 'ZONES'
+    ZONES = 'ZONES',
+    ELEVATION = 'ELEVATION' // NEW
 }
 
 export enum ZonePolicy {

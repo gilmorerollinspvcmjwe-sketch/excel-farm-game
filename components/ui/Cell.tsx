@@ -1,3 +1,4 @@
+
 import React, { useMemo } from 'react';
 import { CellData, CellType, VisibilityState, TerrainType, BiomeType, DisasterType, MapOverlay, EffectEvent, HazardType, AnimalTag, SoilState } from '../../types';
 import { BUILDINGS, ITEMS } from '../../data/gameData';
@@ -80,6 +81,71 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
      if (minimal) return "";
      return "border-r border-b border-gray-300"; 
   }
+
+  // --- 2.5D ELEVATION LOGIC ---
+  const getElevationStyle = (): React.CSSProperties => {
+    if (overlayMode !== MapOverlay.ELEVATION || minimal || cell.visibility === VisibilityState.HIDDEN) return {};
+    
+    // Config: Height (px) and Side Color (Darker variant of top)
+    let y = 0;
+    let sideColor = '#9ca3af'; // default gray-400
+    let isWater = false;
+
+    // 1. Terrain Base
+    if (cell.terrain === TerrainType.WATER) { 
+        isWater = true; 
+        // Water doesn't go up, it stays flat but gets depth via inset shadow
+        sideColor = '#06b6d4'; // cyan-500
+    } 
+    else if (cell.terrain === TerrainType.MOUNTAIN) { y = 12; sideColor = '#78716c'; } // stone-500
+    else if (cell.terrain === TerrainType.DESERT) { y = 2; sideColor = '#fdba74'; } // orange-300
+    else if (cell.terrain === TerrainType.SNOW) { y = 2; sideColor = '#cbd5e1'; } // slate-300
+    else { y = 0; sideColor = '#d1d5db'; } // plains/grass
+
+    // 2. Buildings & Features (Add to terrain height)
+    if (cell.type === CellType.FARM) { y += 3; sideColor = '#86efac'; } // green-300
+    else if (cell.type === CellType.WELL) { y += 6; sideColor = '#67e8f9'; } // cyan-300
+    else if (cell.type === CellType.CAMP) { y += 14; sideColor = '#fcd34d'; } // amber-300
+    else if (cell.type === CellType.MUSEUM) { y += 16; sideColor = '#f59e0b'; } // amber-500
+    else if (cell.type === CellType.FISHING_HUT) { y += 6; sideColor = '#93c5fd'; } // blue-300
+    else if (( [CellType.BARN, CellType.HOUSE, CellType.WAREHOUSE, CellType.SAWMILL, CellType.KITCHEN] as string[] ).includes(cell.type)) { 
+        y += 10; sideColor = '#d1d5db'; // gray-300
+    }
+    else if (cell.type === CellType.CONSTRUCTION) { y += 2; sideColor = '#fde047'; } // yellow-300
+    
+    // Hazards
+    if (cell.hazardType === HazardType.BOULDER) { y += 8; sideColor = '#57534e'; }
+
+    // Merge Bonus (Massive structures feeling)
+    if (isMerged && isMaster) y += 6;
+
+    // --- STYLE GENERATION ---
+    const style: React.CSSProperties = {
+        transition: 'transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s',
+        zIndex: isSelected ? 100 : undefined, // Row-based z-index is handled by GridMap order naturally? 
+        // Actually, we need explicit z-index for overlapping shadows if next row is rendered later.
+        // But standard DOM order (later on top) works for standard "downward" shadows.
+    };
+
+    if (isWater) {
+        // Water Effect: Inner Shadow for depth, no translation
+        style.boxShadow = 'inset 0 0 12px rgba(6,182,212, 0.4)'; // Cyan glow/depth
+        style.transform = 'translateY(0)';
+    } else if (y > 0) {
+        // Solid Block Effect
+        style.transform = `translateY(-${y}px)`;
+        // Layer 1: The "Side" (Solid Color)
+        // Layer 2: The "Cast Shadow" (Blurry Black)
+        style.boxShadow = `
+            0 ${y}px 0 ${sideColor},
+            0 ${y + 4}px 6px rgba(0,0,0,0.15)
+        `;
+        // Top Highlight to emphasize 3D edge
+        style.borderTop = '1px solid rgba(255,255,255,0.6)';
+    }
+
+    return style;
+  };
 
   const renderOverlay = () => {
       if (overlayMode === MapOverlay.FERTILITY) {
@@ -221,15 +287,20 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
     return (
       <div 
         className={`flex flex-col items-center justify-center w-full h-full p-1 relative transition-all duration-300 ${getCellBg()} ${getCellBorder()} ${isSelected ? 'ring-2 ring-blue-500 z-40' : ''}`}
-        style={isMerged && isMaster ? { 
-            width: `${cell.mergeData!.width * 100}%`, 
-            height: `${cell.mergeData!.height * 100}%`,
-            zIndex: isSelected ? 40 : 30, 
-            position: 'absolute', top: 0, left: 0,
-            background: 'inherit', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
-            borderRadius: '0.2rem', border: '2px solid rgba(0,0,0,0.1)',
-            backgroundColor: (zoneColor && overlayMode === MapOverlay.ZONES) ? `${zoneColor}20` : '#fff' 
-        } : {}}
+        style={{
+            ...(isMerged && isMaster ? { 
+                width: `${cell.mergeData!.width * 100}%`, 
+                height: `${cell.mergeData!.height * 100}%`,
+                position: 'absolute', top: 0, left: 0,
+                background: 'inherit', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
+                borderRadius: '0.2rem', border: '2px solid rgba(0,0,0,0.1)',
+                backgroundColor: (zoneColor && overlayMode === MapOverlay.ZONES) ? `${zoneColor}20` : '#fff' 
+            } : {}),
+            // Apply Elevation 2.5D Styles
+            ...getElevationStyle(),
+            // Ensure merged master is on top of neighbors if needed (though usually grid order handles it)
+            zIndex: isSelected ? 100 : (isMerged && isMaster ? 30 : undefined)
+        }}
         onClick={onClick}
       >
         {renderOverlay()}

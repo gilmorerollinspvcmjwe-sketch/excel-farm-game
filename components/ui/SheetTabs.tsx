@@ -1,7 +1,7 @@
 
 import React from 'react';
 import { NetworkState, MapOverlay } from '../../types';
-import { ChevronLeft, ChevronRight, Plus, Check, Loader2, PieChart, LayoutGrid, ArrowRightLeft, Bot, ZoomIn, ZoomOut, Minus, Map as MapIcon, Layers, Sprout, Pickaxe, Shield } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Check, Loader2, PieChart, LayoutGrid, ArrowRightLeft, Bot, ZoomIn, ZoomOut, Minus, Map as MapIcon, Layers, Sprout, Pickaxe, Shield, Box } from 'lucide-react';
 
 export type SheetView = 'DASHBOARD' | 'MAP' | 'EXCHANGE' | 'MANAGEMENT';
 
@@ -99,6 +99,13 @@ export const SheetTabs: React.FC<SheetTabsProps> = ({
                         title="默认视图"
                     >
                         <MapIcon size={12}/>
+                    </button>
+                    <button 
+                        onClick={() => setOverlayMode(overlayMode === MapOverlay.ELEVATION ? MapOverlay.NONE : MapOverlay.ELEVATION)} 
+                        className={`p-1 rounded hover:bg-white ${overlayMode === MapOverlay.ELEVATION ? 'text-purple-600 font-bold bg-white shadow-sm' : 'text-gray-500'}`}
+                        title="海拔视图 (2.5D)"
+                    >
+                        <Box size={12}/>
                     </button>
                     <button 
                         onClick={() => setOverlayMode(overlayMode === MapOverlay.ZONES ? MapOverlay.NONE : MapOverlay.ZONES)} 
