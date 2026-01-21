@@ -96,6 +96,22 @@ export function useGameState() {
         handleRenameWorker, handleManualFeed, handlePraiseWorker 
     } = useWorkerManager(state, setState, addLog, syncNetworkWorker, syncNetworkCell);
 
+    // --- CLEANUP EFFECTS (BUBBLE FIX) ---
+    useEffect(() => {
+        const timer = setInterval(() => {
+            setState(prev => {
+                if (prev.activeEffects.length === 0) return prev;
+                const now = Date.now();
+                // Filter out effects older than 3 seconds (animation duration is ~2-3s)
+                const active = prev.activeEffects.filter(e => now - e.createdAt < 3000);
+                // Only update if count changed
+                if (active.length === prev.activeEffects.length) return prev;
+                return { ...prev, activeEffects: active };
+            });
+        }, 1000);
+        return () => clearInterval(timer);
+    }, [setState]);
+
     // --- AFK & EXIT PERSISTENCE ---
     useEffect(() => {
         // Disable AFK Logic for Single Player
@@ -428,7 +444,6 @@ export function useGameState() {
 
             nextState = QuestSystem.checkQuestProgress(nextState, { type: 'HAVE', targetId: 'LAND_COUNT', amount: ownedLand });
             nextState = QuestSystem.checkQuestProgress(nextState, { type: 'HAVE', targetId: 'WATER', amount: hasWater });
-            // Add custom check for tilled soil
             nextState = QuestSystem.checkQuestProgress(nextState, { type: 'HAVE_TILLED_SOIL' as any, targetId: 'FARM', amount: tilledLand });
 
             if (!prev.network.isConnected && prev.userEmail) {
@@ -520,13 +535,11 @@ export function useGameState() {
             for (const pos of selected) {
                 const cell = currentGrid[pos.y][pos.x];
                 
-                // Permission check
                 if (cell.ownerId !== prev.playerId) {
                     extraLog.push({ id: `err-${Date.now()}`, timestamp: `第 ${prev.day} 天`, message: "无法拆除别人的建筑", type: 'system', severity: 'warning' });
                     continue;
                 }
 
-                // Check and unassign worker before destroy
                 if (cell.workerId) {
                     const wIdx = updatedWorkers.findIndex(w => w.id === cell.workerId);
                     if (wIdx !== -1) {
@@ -535,7 +548,6 @@ export function useGameState() {
                     }
                 }
 
-                // Call the destroy logic
                 const result = FarmingSystem.handleToolAction(cell, ToolType.DESTROY, null, currentRes, { 
                     unlockedTechs: prev.unlockedTechs, 
                     hasBase: prev.hasBase, 
@@ -546,11 +558,9 @@ export function useGameState() {
                     currentGrid[pos.y][pos.x] = result.newCell;
                     currentRes = result.newResources;
                     
-                    // Handle Merged Members clearing (extraCells)
                     if (result.extraCells) {
                         result.extraCells.forEach(ex => {
                             if (currentGrid[ex.y] && currentGrid[ex.y][ex.x]) {
-                                // Clear worker on members too if present (unlikely for members but safe to check)
                                 const memberCell = currentGrid[ex.y][ex.x];
                                 if (memberCell.workerId) {
                                     const wIdx = updatedWorkers.findIndex(w => w.id === memberCell.workerId);
@@ -573,7 +583,6 @@ export function useGameState() {
                     }
 
                     if (result.statsUpdate) {
-                        // Merge stats
                         Object.entries(result.statsUpdate).forEach(([k, v]) => {
                              // @ts-ignore
                              statsUpdate[k] = (statsUpdate[k] || 0) + v;
@@ -592,14 +601,12 @@ export function useGameState() {
 
             if (workersChanged && prev.network.isConnected && prev.network.roomId) {
                 updatedWorkers.forEach(w => {
-                    // Sync only changed workers (optimization possible but sync all safe)
                     if (prev.workers.find(pw => pw.id === w.id)?.assignedCellId !== w.assignedCellId) {
                         NetworkSystem.syncWorker(prev.network.roomId!, w, prev.playerId);
                     }
                 });
             }
 
-            // Update stats
             const newStats = { ...prev.currentSeasonStats };
             Object.entries(statsUpdate).forEach(([k, v]) => {
                  // @ts-ignore
@@ -624,7 +631,6 @@ export function useGameState() {
                 }
                 return c;
             }));
-            // Sync if network
             const cell = newGrid.flat().find(c => c.id === cellId);
             if (cell && prev.network.isConnected && prev.network.roomId) {
                 NetworkSystem.syncCell(prev.network.roomId, cell);
@@ -655,11 +661,9 @@ export function useGameState() {
                 next = { ...next, hasBase };
             }
             
-            // Check Land Count Quest on any grid change
             const ownedLand = flatGrid.filter(c => c.ownerId === next.playerId).length;
             next = QuestSystem.checkQuestProgress(next, { type: 'HAVE', targetId: 'LAND_COUNT', amount: ownedLand });
 
-            // NEW: Check Tilled Land Quest instantly
             const tilledLand = flatGrid.filter(c => c.ownerId === next.playerId && c.type === CellType.FARM && c.soilState === SoilState.TILLED).length;
             next = QuestSystem.checkQuestProgress(next, { type: 'HAVE_TILLED_SOIL' as any, targetId: 'FARM', amount: tilledLand });
 
@@ -699,7 +703,7 @@ export function useGameState() {
         handleBuyItem, handleSellItem, handleBuyLand, handleBatchBuyLand, handleUnlockTech, 
         handleToggleFoodPolicy, handlePlaceOrder, handleFillOrder, handleCancelOrder, handleClaimEarnings
     } = useEconomy(
-        state, (update) => onActionSuccess(update), // Wrap with quest checker
+        state, (update) => onActionSuccess(update), 
         (msg, typeOrOptions) => {
             if (typeof typeOrOptions === 'string') {
                 addLog(msg, { type: typeOrOptions as any });
@@ -764,7 +768,7 @@ export function useGameState() {
         handlePlaceOrder, handleFillOrder, handleCancelOrder, handleClaimEarnings,
         handleManualSave, handleCloseReport, handleCraft, handleClaimQuest,
         setOverlayMode: (mode: MapOverlay) => setState(prev => ({ ...prev, overlayMode: mode })),
-        addLog, // Expose addLog for FacilityManager
+        addLog, 
         setState 
     };
 }

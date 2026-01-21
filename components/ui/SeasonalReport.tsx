@@ -75,7 +75,10 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
             const def = ITEMS[id];
             if (!def) return;
             
-            if (def.category === ItemCategory.CROP) {
+            // Check for Artifacts that are actually crops (Tier 3)
+            const isCropArtifact = def.category === ItemCategory.ARTIFACT && def.baseItem && ITEMS[def.baseItem]?.category === ItemCategory.CROP;
+
+            if (def.category === ItemCategory.CROP || isCropArtifact) {
                 cats.AGRI.push({id, count});
             } else if (def.category === ItemCategory.PRODUCT || def.category === ItemCategory.ANIMAL) {
                 cats.HUSBANDRY.push({id, count});
@@ -132,7 +135,7 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
                 </button>
 
                 {/* Header Section */}
-                <div className="border-b-4 border-double border-black/80 m-6 mb-2 pb-2 flex justify-between items-end relative z-10">
+                <div className="border-b-4 border-double border-black/80 m-6 mb-2 pb-2 flex justify-between items-end relative z-10 flex-shrink-0">
                     <div className="flex flex-col">
                         <h1 className="text-6xl font-calligraphy text-black tracking-widest leading-none mb-2">摸鱼月报</h1>
                         <div className="text-[10px] text-gray-500 uppercase tracking-[0.3em] font-sans">内部参考资料 · 绝密</div>
@@ -156,10 +159,10 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
                 </div>
 
                 {/* Main Grid */}
-                <div className="flex-1 px-6 pb-6 grid grid-cols-12 gap-6 relative z-10 overflow-hidden">
+                <div className="flex-1 px-6 pb-6 grid grid-cols-12 gap-6 relative z-10 overflow-hidden min-h-0">
                     
                     {/* LEFT COLUMN: Gossip & Basic Stats */}
-                    <div className="col-span-4 flex flex-col gap-4 border-r border-black/10 pr-6">
+                    <div className="col-span-4 flex flex-col gap-4 border-r border-black/10 pr-6 overflow-y-auto custom-scrollbar">
                         {/* Headline & Abstract */}
                         <div className="border-b border-black/20 pb-4">
                             <h2 className="text-xl font-bold text-gray-900 leading-snug mb-2 font-serif-sc">
@@ -174,8 +177,6 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
                                 {isLoading ? "正在生成..." : content.gossip}
                             </p>
                         </div>
-
-                        {/* REMOVED FLEX-1 SPACER HERE to move stats up */}
 
                         {/* Quirky Stats */}
                         <div className="border-t-2 border-black pt-2 font-sans mt-2">
@@ -201,13 +202,13 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
                     </div>
 
                     {/* MIDDLE COLUMN: Production Stats */}
-                    <div className="col-span-5 flex flex-col gap-2 font-sans border-r border-black/10 pr-6">
-                        <div className="text-center font-bold text-sm border-b-2 border-black mb-3 pb-1">生产部门报告</div>
+                    <div className="col-span-5 flex flex-col gap-2 font-sans border-r border-black/10 pr-6 overflow-hidden">
+                        <div className="text-center font-bold text-sm border-b-2 border-black mb-3 pb-1 flex-shrink-0">生产部门报告</div>
                         
-                        <div className="flex-1 overflow-y-auto custom-scrollbar pr-2 space-y-2">
+                        <div className="flex-1 overflow-y-auto custom-scrollbar pr-2 space-y-2 min-h-0">
                             
                             {/* 1. Agriculture Tree */}
-                            <div className="border border-gray-300 rounded bg-white overflow-hidden">
+                            <div className="border border-gray-300 rounded bg-white overflow-hidden flex-shrink-0">
                                 <div 
                                     className="bg-green-50 p-2 flex items-center justify-between cursor-pointer hover:bg-green-100 transition-colors"
                                     onClick={() => toggleSection('AGRI')}
@@ -222,7 +223,7 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
                                 </div>
                                 
                                 {expandedSections['AGRI'] && (
-                                    <div className="p-2 border-t border-gray-200 bg-gray-50/50 text-xs">
+                                    <div className="p-2 border-t border-gray-200 bg-gray-50/50 text-xs animate-in slide-in-from-top-1">
                                         {/* Sub-summary for Tiers */}
                                         <div className="flex gap-2 mb-2 pb-2 border-b border-gray-200 justify-around">
                                             <div className="text-center"><div className="text-[9px] text-gray-500">普通</div><div className="font-mono font-bold text-gray-700">{stats.tier1Crops}</div></div>
@@ -246,7 +247,7 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
                             </div>
 
                             {/* 2. Husbandry Tree */}
-                            <div className="border border-gray-300 rounded bg-white overflow-hidden">
+                            <div className="border border-gray-300 rounded bg-white overflow-hidden flex-shrink-0">
                                 <div 
                                     className="bg-orange-50 p-2 flex items-center justify-between cursor-pointer hover:bg-orange-100 transition-colors"
                                     onClick={() => toggleSection('HUSBANDRY')}
@@ -261,7 +262,7 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
                                 </div>
                                 
                                 {expandedSections['HUSBANDRY'] && (
-                                    <div className="p-2 border-t border-gray-200 bg-gray-50/50 text-xs">
+                                    <div className="p-2 border-t border-gray-200 bg-gray-50/50 text-xs animate-in slide-in-from-top-1">
                                         <div className="space-y-1">
                                             {categorizedItems.HUSBANDRY.length > 0 ? categorizedItems.HUSBANDRY.map(({id, count}) => (
                                                 <div key={id} className="flex justify-between pl-6 pr-2 py-0.5 hover:bg-gray-100 rounded">
@@ -278,7 +279,7 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
                             </div>
 
                             {/* 3. Fishing Tree */}
-                            <div className="border border-gray-300 rounded bg-white overflow-hidden">
+                            <div className="border border-gray-300 rounded bg-white overflow-hidden flex-shrink-0">
                                 <div 
                                     className="bg-blue-50 p-2 flex items-center justify-between cursor-pointer hover:bg-blue-100 transition-colors"
                                     onClick={() => toggleSection('FISH')}
@@ -293,7 +294,7 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
                                 </div>
                                 
                                 {expandedSections['FISH'] && (
-                                    <div className="p-2 border-t border-gray-200 bg-gray-50/50 text-xs">
+                                    <div className="p-2 border-t border-gray-200 bg-gray-50/50 text-xs animate-in slide-in-from-top-1">
                                         <div className="space-y-1">
                                             {categorizedItems.FISH.length > 0 ? categorizedItems.FISH.map(({id, count}) => (
                                                 <div key={id} className="flex justify-between pl-6 pr-2 py-0.5 hover:bg-gray-100 rounded">
@@ -310,7 +311,7 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
                             </div>
 
                             {/* 4. Mining/Gathering Tree */}
-                            <div className="border border-gray-300 rounded bg-white overflow-hidden">
+                            <div className="border border-gray-300 rounded bg-white overflow-hidden flex-shrink-0">
                                 <div 
                                     className="bg-stone-50 p-2 flex items-center justify-between cursor-pointer hover:bg-stone-100 transition-colors"
                                     onClick={() => toggleSection('MINING')}
@@ -325,7 +326,7 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
                                 </div>
                                 
                                 {expandedSections['MINING'] && (
-                                    <div className="p-2 border-t border-gray-200 bg-gray-50/50 text-xs">
+                                    <div className="p-2 border-t border-gray-200 bg-gray-50/50 text-xs animate-in slide-in-from-top-1">
                                         <div className="space-y-1">
                                             {categorizedItems.MINING.length > 0 ? categorizedItems.MINING.map(({id, count}) => (
                                                 <div key={id} className="flex justify-between pl-6 pr-2 py-0.5 hover:bg-gray-100 rounded">
@@ -345,10 +346,10 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
                     </div>
 
                     {/* RIGHT COLUMN: Financials & Employee Gossip */}
-                    <div className="col-span-3 flex flex-col gap-4 h-full">
+                    <div className="col-span-3 flex flex-col gap-4 h-full overflow-hidden">
                         
                         {/* 1. FINANCIALS (Moved Top) */}
-                        <div className="bg-white border-2 border-black/10 py-3 shadow-sm relative">
+                        <div className="bg-white border-2 border-black/10 py-3 shadow-sm relative flex-shrink-0">
                             <div className="text-[10px] font-bold uppercase text-gray-400 mb-1 flex items-center gap-1 px-3">
                                 <Coins size={10}/> 本季净利
                             </div>
@@ -368,8 +369,8 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
                         </div>
 
                         {/* 2. EMPLOYEE VOICES (Gossip) - New Section */}
-                        <div className="flex-1 flex flex-col overflow-hidden bg-[#f9f9f7] border border-gray-300 p-2">
-                            <h3 className="font-bold text-xs mb-2 text-center border-b border-gray-300 pb-1 flex items-center justify-center gap-1 text-gray-600">
+                        <div className="flex-1 flex flex-col overflow-hidden bg-[#f9f9f7] border border-gray-300 p-2 min-h-0">
+                            <h3 className="font-bold text-xs mb-2 text-center border-b border-gray-300 pb-1 flex items-center justify-center gap-1 text-gray-600 flex-shrink-0">
                                 <MessageSquareQuote size={12}/> 员工心声墙
                             </h3>
                             <div className="flex-1 overflow-y-auto custom-scrollbar space-y-3 pr-1">

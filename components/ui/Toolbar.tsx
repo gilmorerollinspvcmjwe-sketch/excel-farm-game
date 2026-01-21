@@ -5,7 +5,7 @@ import { ITEMS } from '../../data/items';
 import { 
     MousePointer2, Hammer, Droplets, Sprout, Axe, ArrowRight, Hand, Cookie, 
     ZapOff, FlaskConical, Pickaxe, HardHat, Anchor, Plus, X, Package, Trash2,
-    Check, Clock, Layers
+    Check, Clock, Layers, Egg
 } from 'lucide-react';
 import { IconBarn, DynamicIcon } from '../Icons';
 import { useGameState } from '../../hooks/useGameState'; 
@@ -19,22 +19,22 @@ interface ToolbarProps {
   hotbar: (string | null)[];
   onSetHotbarSlot: (index: number, itemId: string | null) => void;
   inventory: Partial<Record<ItemType, number>>;
-  isGuest?: boolean; // Legacy flag, we use networkState now for cleaner logic if available
-  networkState?: NetworkState; // NEW: To access voting data
-  playerId?: string; // NEW
+  isGuest?: boolean; 
+  networkState?: NetworkState; 
+  playerId?: string; 
 }
 
 export const Toolbar: React.FC<ToolbarProps> = ({ 
     selectedTool, selectedSeed, onSelectTool, onSelectSeed, onNextDay, hotbar, onSetHotbarSlot, inventory, isGuest = false, networkState, playerId
 }) => {
   const [editingSlot, setEditingSlot] = useState<number | null>(null);
-  const [selectorTab, setSelectorTab] = useState<'TOOLS' | 'SEEDS' | 'CONSUMABLES'>('TOOLS');
+  // Split categories for better UX
+  const [selectorTab, setSelectorTab] = useState<'TOOLS' | 'PLANTS' | 'ANIMALS' | 'GOODS'>('TOOLS');
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
 
   const handleSlotClick = (index: number) => {
       const id = hotbar[index];
       
-      // UX Fix: Clicking empty slot opens selector immediately
       if (!id) {
           setEditingSlot(index);
           return;
@@ -58,7 +58,6 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   // Keyboard Shortcuts (1-8 and Q/E)
   useEffect(() => {
       const handleKeyDown = (e: KeyboardEvent) => {
-          // Safety: Do not trigger if user is typing in an input
           const target = e.target as HTMLElement;
           if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return;
 
@@ -73,20 +72,15 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 
           // Q / E Cycling
           if (key === 'q' || key === 'e') {
-              // Find current active index
               let currentIndex = -1;
-              
-              // Helper to check match
               const isMatch = (slotId: string | null) => {
                   if (!slotId) return false;
                   if (slotId === selectedTool) return true;
                   if (selectedTool === ToolType.SEED && slotId === selectedSeed) return true;
-                  if ((selectedTool === ToolType.FEED || selectedTool === ToolType.FERTILIZE) && slotId === selectedSeed) return true; // Actually seed var is reused for item context sometimes? Or need separate selectedItem?
-                  // In existing logic, seed variable is used for "held item"
+                  if ((selectedTool === ToolType.FEED || selectedTool === ToolType.FERTILIZE) && slotId === selectedSeed) return true; 
                   return false;
               };
 
-              // Scan hotbar
               for(let i=0; i<hotbar.length; i++) {
                   if (isMatch(hotbar[i])) {
                       currentIndex = i;
@@ -94,7 +88,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                   }
               }
 
-              if (currentIndex === -1) currentIndex = 0; // Default to first if unknown
+              if (currentIndex === -1) currentIndex = 0; 
 
               let nextIndex = currentIndex;
               if (key === 'q') {
@@ -178,12 +172,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   const setSlotAndSelect = (slotIndex: number, id: string | null) => {
       onSetHotbarSlot(slotIndex, id);
       setEditingSlot(null);
-      // Automatically activate new tool
       if (id) {
-          // Delay slightly to allow state update or just call direct
-          // Since onSetHotbarSlot is async via parent state, we can't rely on hotbar[index] being updated yet.
-          // But handleSlotClick logic relies on `hotbar`.
-          // We can simulate the selection logic directly here.
           if (Object.values(ToolType).includes(id as any)) {
               onSelectTool(id as ToolType);
           } else if (ITEMS[id]) {
@@ -210,18 +199,32 @@ export const Toolbar: React.FC<ToolbarProps> = ({
       ];
 
       const allItems = Object.keys(ITEMS);
-      const seedAnimals = allItems.filter(k => {
+      
+      // Separated Categories
+      const plants = allItems.filter(k => ITEMS[k].category === ItemCategory.SEED);
+      const animals = allItems.filter(k => ITEMS[k].category === ItemCategory.ANIMAL);
+      const goods = allItems.filter(k => {
           const cat = ITEMS[k].category;
-          return (cat === ItemCategory.SEED || cat === ItemCategory.ANIMAL || cat === ItemCategory.BAIT);
+          return (cat === ItemCategory.CONSUMABLE || cat === ItemCategory.BAIT || k === ItemType.FERTILIZER || k === ItemType.FEED);
       });
-      const consumables = allItems.filter(k => {
-          const cat = ITEMS[k].category;
-          return (cat === ItemCategory.CONSUMABLE || k === ItemType.FERTILIZER || k === ItemType.FEED);
-      });
+
+      const renderGrid = (list: string[]) => (
+          <div className="grid grid-cols-5 gap-1">
+              {list.map(i => {
+                  const count = inventory[i as ItemType] || 0;
+                  return (
+                    <button key={i} onClick={() => setSlotAndSelect(editingSlot, i)} className={`flex flex-col items-center justify-center p-1.5 border rounded relative transition-all ${count > 0 ? 'hover:bg-green-50 border-gray-200 hover:border-green-300' : 'bg-gray-50 opacity-60 border-transparent hover:opacity-100 hover:border-gray-300'}`}>
+                        {getIconForId(i)}
+                        <span className="text-[8px] mt-1 truncate w-full text-center leading-none">{ITEMS[i].name}</span>
+                        <span className={`absolute top-0 right-0 text-[8px] px-1 rounded-bl ${count > 0 ? 'bg-gray-100 text-gray-700' : 'bg-red-100 text-red-600'}`}>{count}</span>
+                    </button>
+                  );
+              })}
+          </div>
+      );
 
       return (
           <div className="absolute bottom-20 left-1/2 -translate-x-1/2 bg-white border border-gray-300 shadow-2xl rounded-lg overflow-hidden z-[60] w-[340px] animate-in slide-in-from-bottom-2 flex flex-col">
-              {/* Header */}
               <div className="flex justify-between items-center px-3 py-2 bg-gray-100 border-b border-gray-200">
                   <span className="text-xs font-bold text-gray-700 flex items-center gap-1">
                       配置栏位 {editingSlot + 1}
@@ -229,14 +232,13 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                   <button onClick={() => setEditingSlot(null)} className="text-gray-400 hover:text-black hover:bg-gray-200 rounded p-1"><X size={14}/></button>
               </div>
 
-              {/* Tabs */}
               <div className="flex text-[10px] font-bold border-b border-gray-200 bg-gray-50">
                   <button onClick={() => setSelectorTab('TOOLS')} className={`flex-1 py-2 ${selectorTab === 'TOOLS' ? 'bg-white text-blue-600 border-b-2 border-blue-600' : 'text-gray-500 hover:text-gray-700'}`}>工具</button>
-                  <button onClick={() => setSelectorTab('SEEDS')} className={`flex-1 py-2 ${selectorTab === 'SEEDS' ? 'bg-white text-green-600 border-b-2 border-green-600' : 'text-gray-500 hover:text-gray-700'}`}>种子/生物</button>
-                  <button onClick={() => setSelectorTab('CONSUMABLES')} className={`flex-1 py-2 ${selectorTab === 'CONSUMABLES' ? 'bg-white text-amber-600 border-b-2 border-amber-600' : 'text-gray-500 hover:text-gray-700'}`}>消耗品</button>
+                  <button onClick={() => setSelectorTab('PLANTS')} className={`flex-1 py-2 ${selectorTab === 'PLANTS' ? 'bg-white text-green-600 border-b-2 border-green-600' : 'text-gray-500 hover:text-gray-700'}`}>种植</button>
+                  <button onClick={() => setSelectorTab('ANIMALS')} className={`flex-1 py-2 ${selectorTab === 'ANIMALS' ? 'bg-white text-orange-600 border-b-2 border-orange-600' : 'text-gray-500 hover:text-gray-700'}`}>养殖</button>
+                  <button onClick={() => setSelectorTab('GOODS')} className={`flex-1 py-2 ${selectorTab === 'GOODS' ? 'bg-white text-amber-600 border-b-2 border-amber-600' : 'text-gray-500 hover:text-gray-700'}`}>物品</button>
               </div>
               
-              {/* Content */}
               <div className="p-2 h-[180px] overflow-y-auto custom-scrollbar bg-white">
                   {selectorTab === 'TOOLS' && (
                       <div className="grid grid-cols-5 gap-1">
@@ -248,39 +250,11 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                           ))}
                       </div>
                   )}
-
-                  {selectorTab === 'SEEDS' && (
-                      <div className="grid grid-cols-5 gap-1">
-                          {seedAnimals.map(i => {
-                              const count = inventory[i as ItemType] || 0;
-                              return (
-                                <button key={i} onClick={() => setSlotAndSelect(editingSlot, i)} className={`flex flex-col items-center justify-center p-1.5 border rounded relative transition-all ${count > 0 ? 'hover:bg-green-50 border-gray-200 hover:border-green-300' : 'bg-gray-50 opacity-60 border-transparent hover:opacity-100 hover:border-gray-300'}`}>
-                                    {getIconForId(i)}
-                                    <span className="text-[8px] mt-1 truncate w-full text-center leading-none">{ITEMS[i].name}</span>
-                                    <span className={`absolute top-0 right-0 text-[8px] px-1 rounded-bl ${count > 0 ? 'bg-gray-100 text-gray-700' : 'bg-red-100 text-red-600'}`}>{count}</span>
-                                </button>
-                              );
-                          })}
-                      </div>
-                  )}
-
-                  {selectorTab === 'CONSUMABLES' && (
-                      <div className="grid grid-cols-5 gap-1">
-                          {consumables.map(i => {
-                              const count = inventory[i as ItemType] || 0;
-                              return (
-                                <button key={i} onClick={() => setSlotAndSelect(editingSlot, i)} className={`flex flex-col items-center justify-center p-1.5 border rounded relative transition-all ${count > 0 ? 'hover:bg-amber-50 border-gray-200 hover:border-amber-300' : 'bg-gray-50 opacity-60 border-transparent hover:opacity-100 hover:border-gray-300'}`}>
-                                    {getIconForId(i)}
-                                    <span className="text-[8px] mt-1 truncate w-full text-center leading-none">{ITEMS[i].name}</span>
-                                    <span className={`absolute top-0 right-0 text-[8px] px-1 rounded-bl ${count > 0 ? 'bg-gray-100 text-gray-700' : 'bg-red-100 text-red-600'}`}>{count}</span>
-                                </button>
-                              );
-                          })}
-                      </div>
-                  )}
+                  {selectorTab === 'PLANTS' && renderGrid(plants)}
+                  {selectorTab === 'ANIMALS' && renderGrid(animals)}
+                  {selectorTab === 'GOODS' && renderGrid(goods)}
               </div>
 
-              {/* Footer */}
               <div className="p-2 border-t border-gray-200 bg-gray-50">
                   <button onClick={() => { onSetHotbarSlot(editingSlot, null); setEditingSlot(null); }} className="w-full py-1.5 bg-white border border-red-200 text-red-600 text-xs rounded hover:bg-red-50 flex items-center justify-center gap-1 shadow-sm">
                       <Trash2 size={12}/> 清空此栏位
@@ -291,7 +265,6 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   };
 
   const getNextDayButtonContent = () => {
-      // Single Player
       if (!networkState || !networkState.isConnected) {
           return <ArrowRight size={24} strokeWidth={3} />;
       }
@@ -349,7 +322,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 
                 return (
                     <div key={index} className="relative group">
-                        {/* Clear Button (Visible on Hover) */}
+                        {/* Clear Button */}
                         {slotId && (
                             <button 
                                 onClick={(e) => clearSlot(e, index)}
@@ -371,7 +344,6 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                                 ${isOutOfStock ? 'grayscale opacity-80' : ''}
                             `}
                         >
-                            {/* Number Key */}
                             <span className="absolute top-0.5 left-1 text-[8px] font-mono text-gray-400 font-bold">{index + 1}</span>
                             
                             {slotId ? (
@@ -393,7 +365,6 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                             )}
                         </button>
                         
-                        {/* Hover Hint */}
                         {!editingSlot && (
                             <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-gray-900 text-white text-[10px] px-2 py-1 rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-50">
                                 {slotId ? (isOutOfStock ? "库存不足" : getLabelForId(slotId)) : "点击配置"}
@@ -404,7 +375,6 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             })}
         </div>
 
-        {/* Next Day Button (Unified) */}
         <button 
             onClick={onNextDay}
             className={`flex flex-col items-center justify-center w-14 h-14 rounded-full text-white shadow-[0_4px_0_#1a5c38] transition-all border-2 border-[#1e6b41]
