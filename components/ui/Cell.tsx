@@ -1,4 +1,3 @@
-
 import React, { useMemo } from 'react';
 import { CellData, CellType, VisibilityState, TerrainType, BiomeType, DisasterType, MapOverlay, EffectEvent, HazardType, AnimalTag, SoilState } from '../../types';
 import { BUILDINGS, ITEMS } from '../../data/gameData';
@@ -310,17 +309,17 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
                 </>
             )}
             
-            {/* FARM STATUS BADGES */}
+            {/* FARM STATUS BADGES - Positioned at top to not block crops */}
             {cell.type === CellType.FARM && overlayMode !== MapOverlay.ZONES && (
-                <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 flex flex-col gap-0.5 pointer-events-none z-30 items-center">
+                <div className="absolute top-0 left-1/2 transform -translate-x-1/2 flex flex-col gap-0.5 pointer-events-none z-30 items-center w-full">
                     {cell.soilState === SoilState.UNTILLED && (
-                        <span className="text-[8px] bg-gray-200 text-gray-600 px-1 rounded border border-gray-300 shadow-sm whitespace-nowrap">需耕作</span>
+                        <span className="text-[8px] bg-gray-200/90 text-gray-600 px-1 rounded-b border-x border-b border-gray-300 shadow-sm whitespace-nowrap">需耕作</span>
                     )}
                     {cell.soilState === SoilState.TILLED && !cell.item && (
-                        <span className="text-[8px] bg-yellow-100 text-yellow-700 px-1 rounded border border-yellow-200 shadow-sm whitespace-nowrap">缺种子</span>
+                        <span className="text-[8px] bg-yellow-100/90 text-yellow-700 px-1 rounded-b border-x border-b border-yellow-200 shadow-sm whitespace-nowrap">缺种子</span>
                     )}
                     {cell.item && !cell.isWatered && !cell.readyToHarvest && (
-                        <span className="text-[8px] bg-blue-100 text-blue-600 px-1 rounded border border-blue-200 shadow-sm whitespace-nowrap animate-pulse">需浇水</span>
+                        <span className="text-[8px] bg-blue-100/90 text-blue-600 px-1 rounded-b border-x border-b border-blue-200 shadow-sm whitespace-nowrap animate-pulse">需浇水</span>
                     )}
                 </div>
             )}

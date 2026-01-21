@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { CellData, GamePhase, VisibilityState, WeatherType, ZoneData, MapOverlay, EffectEvent, OnlinePlayer, QuestInstance } from '../../types';
 import { Cell } from './Cell';
@@ -267,7 +266,7 @@ export const GridMap: React.FC<GridMapProps> = ({
       }).slice(0, 5); // Limit to 5 max
 
       return (
-          <div className="absolute top-12 left-4 z-40 flex flex-col items-start gap-1.5 pointer-events-none font-sans select-none animate-in fade-in slide-in-from-left-4">
+          <div className="absolute top-12 left-12 z-40 flex flex-col items-start gap-1.5 pointer-events-none font-sans select-none animate-in fade-in slide-in-from-left-4">
               {displayList.map(quest => {
                   const def = QUESTS[quest.defId];
                   if (!def) return null;
