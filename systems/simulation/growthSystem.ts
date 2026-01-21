@@ -11,7 +11,6 @@ import { addToInventory } from '../actions/utils';
 
 const getRandomInt = (min: number, max: number) => Math.floor(Math.random() * (max - min + 1)) + min;
 
-// Helper to count neighbors with same item
 const countSameNeighbors = (grid: CellData[][], x: number, y: number, itemType: string): number => {
     let count = 0;
     for (let dy = -1; dy <= 1; dy++) {
@@ -102,7 +101,6 @@ export const processDayCycle = (
     newGrid = fishingResult.newGrid;
     fishingResult.logs.forEach(msg => cycleStructuredLogs.push({ message: msg, severity: 'normal' }));
 
-    // Need a read-only copy of grid for neighbor checks to ensure simultaneous update logic
     const prevStepGrid = newGrid.map(row => row.map(c => ({...c})));
 
     newGrid = newGrid.map((row, r) => row.map((cell, c) => {
@@ -119,7 +117,6 @@ export const processDayCycle = (
 
         let newCell = { ...cell };
         const bDef = BUILDINGS[newCell.type];
-        const mergeSize = newCell.mergeData ? (newCell.mergeData.width * newCell.mergeData.height) : 1;
         
         // --- CONSTRUCTION LOGIC ---
         if (newCell.type === CellType.CONSTRUCTION && newCell.constructionData && newCell.workerId) {
@@ -145,6 +142,7 @@ export const processDayCycle = (
                     cycleStructuredLogs.push({ message: `${targetDef.name} 建造完成！工人已释放。`, severity: 'success', cellId: newCell.id });
                 }
 
+                const mergeSize = newCell.mergeData ? (newCell.mergeData.width * newCell.mergeData.height) : 1;
                 if (targetDef.storageBonus) newRes.storageCapacity += targetDef.storageBonus * mergeSize;
                 if (targetDef.type === CellType.HOUSE) newRes.maxPopulation += 2 * mergeSize;
                 if (targetDef.type === CellType.CAMP) newRes.maxPopulation += 1;
@@ -176,7 +174,6 @@ export const processDayCycle = (
                     newCell.growth = Math.min(100, newCell.growth + (100 / (itemDef.daysToGrow || 1)) * finalSpeed);
                     if (newCell.growth >= 100) {
                         newCell.readyToHarvest = true;
-                        // NEW LOG: Harvest Ready
                         if (!cell.readyToHarvest) {
                             cycleStructuredLogs.push({ message: `${itemDef.name} (位于 ${newCell.id}) 已成熟。`, severity: 'success', cellId: newCell.id });
                         }
@@ -190,6 +187,12 @@ export const processDayCycle = (
              const itemDef = ITEMS[newCell.item];
              if (itemDef.isAnimal || itemDef.category === ItemCategory.ANIMAL) {
                  const tags = itemDef.animalTags || [];
+
+                 // --- TROUGH LOGIC: AUTO FEED ---
+                 if (!newCell.fedToday && (newCell.troughAmount || 0) > 0) {
+                     newCell.troughAmount = (newCell.troughAmount || 0) - 1;
+                     newCell.fedToday = true;
+                 }
 
                  // --- AGING LOGIC ---
                  if (newCell.animalState) {
@@ -208,7 +211,6 @@ export const processDayCycle = (
                  // --- DIRTY & MANURE LOGIC ---
                  let happinessChange = newCell.fedToday ? 5 : -10;
                  
-                 // Check if ignores filth
                  let ignoreFilth = false;
                  tags.forEach(t => {
                      const def = ANIMAL_TAGS[t];
@@ -222,13 +224,12 @@ export const processDayCycle = (
                  newCell.happiness = Math.max(0, Math.min(100, (newCell.happiness || 50) + happinessChange));
                  
                  if (newCell.fedToday) {
-                     // Growth
                      if (newCell.growth < 100) {
                          newCell.growth = Math.min(100, newCell.growth + (100 / (itemDef.daysToGrow || 1)) * speedMultiplier);
                      }
                      newCell.manureCount = Math.min(10, (newCell.manureCount || 0) + 1);
                      
-                     // --- FORAGER LOGIC (Dynamic) ---
+                     // --- FORAGER LOGIC ---
                      let forageChance = 0;
                      let lootTable: string[] = [];
                      

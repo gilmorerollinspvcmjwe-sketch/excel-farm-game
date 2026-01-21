@@ -79,6 +79,10 @@ export interface CellData {
   interactedToday?: boolean; 
   manureCount?: number; 
   
+  // Feed Trough System
+  troughAmount?: number;
+  troughCapacity?: number;
+
   animalState?: AnimalState; // NEW: Individual Data
 
   workerId?: string | null; 

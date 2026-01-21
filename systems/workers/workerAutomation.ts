@@ -9,8 +9,6 @@ export const runWorkerAutomation = (grid: CellData[][], resources: ResourceState
     const logs: string[] = [];
     const effects: EffectEvent[] = [];
     const accumulatedStats: Partial<SeasonalStats> = { itemProduction: {} };
-    
-    // To prevent spamming the same error for multiple workers/cells
     const errorCounts: Record<string, number> = {};
 
     const tryAction = (cell: CellData, tool: ToolType, seed: ItemType | null) => {
@@ -38,7 +36,6 @@ export const runWorkerAutomation = (grid: CellData[][], resources: ResourceState
             }
             return true;
         } else {
-            // Log failure reason (deduplicated)
             if (res.actionLog) {
                 const key = res.actionLog;
                 errorCounts[key] = (errorCounts[key] || 0) + 1;
@@ -52,25 +49,21 @@ export const runWorkerAutomation = (grid: CellData[][], resources: ResourceState
             const cell = newGrid[r][c];
             if (!cell.workerId) continue;
 
-            // Workers in Clinic do not "work", they just heal (handled in consumption phase)
             if (cell.type === CellType.CLINIC) continue;
 
             // --- FISHING HUT AUTOMATION ---
             if (cell.type === CellType.FISHING_HUT) {
-                // 1. Harvest if ready
                 if (cell.fishingData?.caughtItem || cell.productReady) {
                     if (tryAction(cell, ToolType.HARVEST, null)) {
                         logs.push(`[自动化] 收获了 ${cell.id} 的渔获。`);
                     }
                 }
-                // 2. Bait if idle
                 else if (!cell.fishingData || (!cell.fishingData.isFishing && !cell.fishingData.activeBait)) {
                     let baitToUse = cell.preferredSeed || null;
                     if (!baitToUse) {
-                         // Find any bait
                          const baits = Object.keys(newResources.inventory).filter(k => ITEMS[k].category === 'BAIT') as ItemType[];
                          if (baits.length > 0) {
-                             baitToUse = baits[0]; // Simple pick
+                             baitToUse = baits[0];
                          }
                     }
                     if (baitToUse && (newResources.inventory[baitToUse] || 0) > 0) {
@@ -101,7 +94,6 @@ export const runWorkerAutomation = (grid: CellData[][], resources: ResourceState
                     }
                 }
                 
-                // Auto-Fertilize (Priority over watering/planting if needed, but usually anytime)
                 if ((cell.fertilizerTurns || 0) <= 0 && (newResources.inventory[ItemType.FERTILIZER] || 0) > 0) {
                     if (tryAction(cell, ToolType.FERTILIZE, null)) {
                         logs.push(`[自动化] 为 ${cell.id} 施了肥。`);
@@ -146,20 +138,28 @@ export const runWorkerAutomation = (grid: CellData[][], resources: ResourceState
                      }
                  }
                  else if (cell.item && ITEMS[cell.item].isAnimal) {
+                     // 1. Manure Check
                      if ((cell.manureCount || 0) > 0) {
                          tryAction(cell, ToolType.GATHER, null);
                      }
+                     // 2. Product Check
                      if (cell.productReady) {
                          if (tryAction(cell, ToolType.HARVEST, null)) {
                              logs.push(`[自动化] 收集了 ${cell.id} 的副产品。`);
                          }
                      }
-                     if (!cell.fedToday) {
+                     // 3. Trough Refill (Priority)
+                     // If trough is low (<= 2 days), refill it.
+                     const troughLevel = cell.troughAmount || 0;
+                     if (troughLevel <= 2) {
                          const feedCount = newResources.inventory[ItemType.FEED] || 0;
                          if (feedCount > 0) {
-                             tryAction(cell, ToolType.FEED, null);
+                             if (tryAction(cell, ToolType.FEED, null)) {
+                                 logs.push(`[自动化] 员工为 ${cell.id} 补充了食槽。`);
+                             }
                          }
                      }
+                     // 4. Interaction (Mood)
                      if (!cell.interactedToday) {
                           tryAction(cell, ToolType.INTERACT, null);
                      }
@@ -197,7 +197,6 @@ export const runWorkerAutomation = (grid: CellData[][], resources: ResourceState
         }
     }
 
-    // Append error summaries
     Object.entries(errorCounts).forEach(([msg, count]) => {
         logs.push(`[自动化受阻] ${msg} (${count}次)`);
     });

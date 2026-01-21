@@ -16,21 +16,24 @@ export const handleGather = (cell: CellData, resources: ResourceState, staminaCo
     
     // SPECIAL: Gather Manure from Barn
     if (cell.type === CellType.BARN) {
-        if ((cell.manureCount || 0) > 0) {
-            const amount = cell.manureCount || 0;
-            const addRes = addToInventory(resources, ItemType.MANURE, amount);
+        // FIX: Strict check for manure count to prevent double dipping
+        const manureCount = Math.max(0, cell.manureCount || 0);
+        
+        if (manureCount > 0) {
+            const addRes = addToInventory(resources, ItemType.MANURE, manureCount);
             if (!addRes.success) return { success: false, newCell, newResources: resources, actionLog: "仓库已满！" };
             
             const newResources = deductStamina(addRes.newResources, staminaCost);
-            newCell.manureCount = 0;
-            effects.push(createEffect(cell.id, `+${amount} 粪便`));
-            statsUpdate.husbandryYield = amount;
-            if(statsUpdate.itemProduction) statsUpdate.itemProduction[ItemType.MANURE] = amount;
+            newCell.manureCount = 0; // Clear immediately
+            
+            effects.push(createEffect(cell.id, `+${manureCount} 粪便`));
+            statsUpdate.husbandryYield = manureCount;
+            if(statsUpdate.itemProduction) statsUpdate.itemProduction[ItemType.MANURE] = manureCount;
 
             const currentManure = newResources.inventory[ItemType.MANURE] || 0;
             const questEvents = [{ type: 'HAVE', targetId: ItemType.MANURE, amount: currentManure }] as any;
 
-            return { success: true, newCell, newResources, actionLog: `清理了 ${amount} 堆粪便。`, effects, statsUpdate, questEvents };
+            return { success: true, newCell, newResources: newResources, actionLog: `清理了 ${manureCount} 堆粪便。`, effects, statsUpdate, questEvents };
         } else {
             return { success: false, newCell, newResources: resources, actionLog: "这里很干净，没有粪便。" };
         }
@@ -179,25 +182,19 @@ export const handleHarvest = (cell: CellData, resources: ResourceState, staminaC
             let isElite = false;
 
             if (t3Item && totalScore > 240) {
-                // Legendary Logic: Base 5% + 0.5% per merge cell
                 const chance = 0.05 + (mergeSize - 1) * 0.005;
                 if (Math.random() < chance) {
                     finalItemId = t3Item.type;
                     isElite = true;
-                    // Legendary Yield: 1 + 1 extra per 4 merge cells
                     totalCount = 1 + Math.floor(mergeSize / 4);
                 } else if (t2Item) {
-                    // Fallback to Tier 2 if high score but missed legendary roll
                     finalItemId = t2Item.type;
                     isPremium = true;
-                    // Tier 2 Yield: 50% of normal
                     totalCount = Math.max(1, Math.floor((baseCount * mergeSize) * 0.5));
                 }
             } else if (t2Item && totalScore > 160) {
-                // Tier 2 Logic
                 finalItemId = t2Item.type;
                 isPremium = true;
-                // Tier 2 Yield: 50% of normal
                 totalCount = Math.max(1, Math.floor((baseCount * mergeSize) * 0.5));
             }
 
@@ -247,12 +244,10 @@ export const handleHarvest = (cell: CellData, resources: ResourceState, staminaC
 
         if (itemDef.isAnimal) {
             if (cell.productReady) {
-                // MULTI-DROP LOGIC (Daily)
                 let dropLog = [];
                 let newResources = { ...resources };
-                const countMult = mergeSize; // Merged barns produce more
+                const countMult = mergeSize; 
 
-                // Use LootTable if available, otherwise fallback to single product
                 if (itemDef.lootTable) {
                     const dailyDrops = itemDef.lootTable.filter(l => l.mode === 'DAILY');
                     for (const rule of dailyDrops) {
@@ -263,8 +258,6 @@ export const handleHarvest = (cell: CellData, resources: ResourceState, staminaC
                                 newResources = res.newResources;
                                 dropLog.push(`${ITEMS[rule.itemId].name} x${count}`);
                                 effects.push(createEffect(cell.id, `+${count} ${ITEMS[rule.itemId].name}`));
-                                
-                                // Stats & Quests
                                 statsUpdate.husbandryYield = (statsUpdate.husbandryYield || 0) + count;
                                 if(statsUpdate.itemProduction) {
                                     statsUpdate.itemProduction[rule.itemId] = (statsUpdate.itemProduction[rule.itemId] || 0) + count;
@@ -274,7 +267,6 @@ export const handleHarvest = (cell: CellData, resources: ResourceState, staminaC
                         }
                     }
                 } else if (itemDef.productItem) {
-                    // Legacy Fallback
                     const count = (cell.productCount || 1) * countMult;
                     const res = addToInventory(newResources, itemDef.productItem, count);
                     if (res.success) {
@@ -289,18 +281,11 @@ export const handleHarvest = (cell: CellData, resources: ResourceState, staminaC
                     return { success: false, newCell, newResources: resources, actionLog: "什么也没产出 (仓库满或概率失败)。" };
                 }
 
-                newResources = deductStamina(newResources, staminaCost);
+                const finalRes = deductStamina(newResources, staminaCost);
                 newCell.productReady = false;
                 newCell.productCount = 0;
                 
-                // Trigger HAVE checks for all drops
-                dropLog.forEach(str => {
-                    const itemName = str.split(' x')[0];
-                    // Reverse lookup or pass IDs in logs? Better to iterate lootTable again for events if precise needed
-                    // Simplified: The QUEST system handles HAVE checks on state update anyway.
-                });
-
-                return { success: true, newCell, newResources, actionLog: `收集: ${dropLog.join(', ')}`, effects, statsUpdate, questEvents };
+                return { success: true, newCell, newResources: finalRes, actionLog: `收集: ${dropLog.join(', ')}`, effects, statsUpdate, questEvents };
             } else {
                 return { success: false, newCell, newResources: resources, actionLog: "还没有产出 (需等待成熟/快乐值)。" };
             }

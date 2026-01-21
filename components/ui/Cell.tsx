@@ -12,7 +12,7 @@ interface CellProps {
   canInteract?: boolean;
   minimal?: boolean; 
   zoneColor?: string;
-  zoneName?: string; // New
+  zoneName?: string; 
   overlayMode?: MapOverlay;
   playerId?: string;
   activeEffects?: EffectEvent[]; 
@@ -34,11 +34,9 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
   const animDelay = minimal ? 0 : ((cell.x * 3 + cell.y * 7) % 20) * 0.2; 
   const delayStyle = { animationDelay: `-${animDelay}s` };
 
-  // Unpack merge dimensions for stable dependencies
   const mergeW = cell.mergeData?.width || 1;
   const mergeH = cell.mergeData?.height || 1;
 
-  // Visual Seeds for Static Items
   const visualRandom = useMemo(() => {
       const seed = cell.x * 13 + cell.y * 7; 
       const flipMain = (seed % 2) === 0; 
@@ -126,7 +124,6 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
         );
     }
 
-    // EMPTY CELLS + HAZARDS
     if (cell.type === CellType.EMPTY) {
       if (cell.isDiscoveryRevealed) {
         return <div className="flex justify-center items-center h-full opacity-60 text-[10px] animate-pulse">?</div>;
@@ -171,7 +168,6 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
     return null;
   };
 
-    // BUILDINGS & ITEMS
     let label = getLabelCN(cell.type);
     const itemDef = cell.item ? ITEMS[cell.item] : null;
 
@@ -191,9 +187,8 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
         }
     }
 
-    // ZONE MODE OVERRIDE
     if (overlayMode === MapOverlay.ZONES) {
-        label = ""; // Hide ALL text labels in Zone Mode to reduce clutter
+        label = ""; 
     }
 
     const isReady = cell.readyToHarvest || cell.productReady;
@@ -203,10 +198,7 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
     let mainIconClass = "";
     if (isReady) mainIconClass = "animate-breathe";
     else if (cell.type === CellType.FARM && cell.item && !isAnimal) mainIconClass = "animate-sway";
-    // Animals use internal swaying in RoamingAnimal or their own loop, we remove the class from parent to avoid double anim if needed
-    // But for RoamingAnimal, we handle it inside.
 
-    // Progress Calculation
     let showProgress = false;
     let progressPct = 0;
     let progressColor = "bg-green-500";
@@ -232,7 +224,7 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
         style={isMerged && isMaster ? { 
             width: `${cell.mergeData!.width * 100}%`, 
             height: `${cell.mergeData!.height * 100}%`,
-            zIndex: isSelected ? 40 : 30, // Override zIndex if selected
+            zIndex: isSelected ? 40 : 30, 
             position: 'absolute', top: 0, left: 0,
             background: 'inherit', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
             borderRadius: '0.2rem', border: '2px solid rgba(0,0,0,0.1)',
@@ -246,20 +238,14 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
 
         <div className={`flex flex-col items-center z-10 relative w-full h-full justify-end ${mainIconClass}`} style={delayStyle}>
             {itemDef?.imageUrl ? (
-                // Image Container
                 <div className="relative w-full h-full flex items-end justify-center pointer-events-none">
                     {isAnimal ? (
-                        // ANIMALS: Use RoamingAnimal logic
                         <>
                             {(() => {
-                                // Default count based on merging
                                 let baseCount = isMerged ? Math.max(2, Math.floor(mergeW * mergeH * 1.5)) : 1;
-                                
-                                // SMALL Tag multiplier (3x animals for small type)
                                 if (itemDef.animalTags?.includes(AnimalTag.SMALL)) {
                                     baseCount = Math.max(3, baseCount * 2);
                                 }
-
                                 const animals = [];
                                 for(let i=0; i<baseCount; i++) {
                                     animals.push(
@@ -278,7 +264,6 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
                             })()}
                         </>
                     ) : (
-                        // Standard Image for non-animal (Static Crop)
                         <img 
                             src={itemDef.imageUrl} 
                             alt={label}
@@ -299,7 +284,6 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
                     )}
                 </div>
             ) : (
-                // Fallback Text Label
                 <>
                     {label && (
                         <span className={`text-[12px] font-bold text-slate-700 truncate ${isReady ? 'text-green-700' : ''} mb-4 pointer-events-none ${overlayMode === MapOverlay.ZONES ? 'bg-white/80 px-1 rounded shadow-sm text-black' : ''}`}>
@@ -309,7 +293,6 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
                 </>
             )}
             
-            {/* FARM STATUS BADGES - Positioned at top to not block crops */}
             {cell.type === CellType.FARM && overlayMode !== MapOverlay.ZONES && (
                 <div className="absolute top-0 left-1/2 transform -translate-x-1/2 flex flex-col gap-0.5 pointer-events-none z-30 items-center w-full">
                     {cell.soilState === SoilState.UNTILLED && (
@@ -327,7 +310,6 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
             {(cell.fertilizerTurns || 0) > 0 && overlayMode !== MapOverlay.ZONES && <Zap size={10} className="text-purple-600 fill-purple-600 absolute top-0 right-0 z-30 pointer-events-none" />}
         </div>
         
-        {/* Production Progress Bar */}
         {showProgress && (
             <div className="absolute bottom-1 w-[80%] h-1 bg-black/10 rounded-full overflow-hidden z-40 pointer-events-none backdrop-blur-sm shadow-sm ring-1 ring-white/30">
                 <div className={`h-full ${progressColor} transition-all duration-500`} style={{ width: `${Math.min(100, Math.max(0, progressPct))}%` }}></div>
@@ -345,7 +327,8 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
             <div className="absolute top-1 right-1 flex flex-col items-end space-y-0.5 z-30 pointer-events-none">
                 {cell.readyToHarvest && !isAnimal && <div className="p-0.5 bg-green-100 rounded-full"><PackageCheck size={12} className="text-green-600" /></div>}
                 {(cell.productReady || (cell.fishingData?.caughtItem)) && <PackageCheck size={12} className="text-purple-600 animate-bounce" />}
-                {isHungry && <Utensils size={12} className="text-red-500 animate-pulse" />}
+                {isAnimal && (cell.troughAmount || 0) <= 0 && <Utensils size={12} className="text-red-500 animate-pulse" />}
+                {isHungry && (cell.troughAmount || 0) <= 0 && <AlertTriangle size={10} className="text-amber-500" />}
                 {cell.type === CellType.CAMP && <Flag size={12} className="text-blue-600 fill-blue-600" />}
             </div>
         )}
