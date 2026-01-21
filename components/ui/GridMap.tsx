@@ -267,7 +267,7 @@ export const GridMap: React.FC<GridMapProps> = ({
       }).slice(0, 5); // Limit to 5 max
 
       return (
-          <div className="absolute top-4 left-4 z-40 flex flex-col items-start gap-1.5 pointer-events-none font-sans select-none animate-in fade-in slide-in-from-left-4">
+          <div className="absolute top-12 left-4 z-40 flex flex-col items-start gap-1.5 pointer-events-none font-sans select-none animate-in fade-in slide-in-from-left-4">
               {displayList.map(quest => {
                   const def = QUESTS[quest.defId];
                   if (!def) return null;
@@ -327,24 +327,29 @@ export const GridMap: React.FC<GridMapProps> = ({
         {renderQuestTracker()}
 
         {/* Floating Controls (Moved inside root but outside scroll to stay visible) */}
-        <div className="absolute bottom-12 right-4 flex gap-2 z-50 pointer-events-auto">
+        <div className="absolute bottom-24 right-6 flex flex-col gap-3 z-50 pointer-events-auto items-center">
+           
+           {/* CAMP JUMP */}
+           <button 
+                onClick={onJumpToCamp} 
+                className="w-10 h-10 bg-white/90 rounded-full shadow-lg border border-gray-200 backdrop-blur text-blue-600 hover:bg-blue-50 hover:scale-110 transition-all flex items-center justify-center" 
+                title="回到基地"
+            >
+               <Home size={20}/>
+           </button>
+
            {/* QUEST BOOK BUTTON */}
            <div className="relative group">
                 <button 
                     onClick={onOpenQuestLog} 
-                    className="flex gap-1 bg-amber-50 p-2 rounded-full shadow-lg border border-amber-200 backdrop-blur text-[#3e2723] hover:bg-amber-100 hover:scale-110 transition-all" 
+                    className="w-10 h-10 flex items-center justify-center bg-amber-50 rounded-full shadow-lg border border-amber-200 backdrop-blur text-[#3e2723] hover:bg-amber-100 hover:scale-110 transition-all" 
                     title="开拓者年鉴 (Quests)"
                 >
-                    <BookOpen size={16}/>
+                    <BookOpen size={20}/>
                 </button>
                 {hasPendingRewards && (
                     <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full animate-bounce shadow-sm border border-white"></span>
                 )}
-           </div>
-
-           {/* CAMP JUMP */}
-           <div className="flex gap-1 bg-white/90 p-1 rounded-full shadow-lg border border-gray-200 backdrop-blur mr-2">
-               <button onClick={onJumpToCamp} className="p-2 rounded-full hover:bg-blue-100 text-blue-600" title="回到基地"><Home size={16}/></button>
            </div>
         </div>
 

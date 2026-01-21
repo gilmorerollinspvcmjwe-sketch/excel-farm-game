@@ -94,20 +94,8 @@ export const Ribbon: React.FC<RibbonProps> = ({
   };
 
   const renderContent = () => {
-    if (activeView === 'STAFF') {
-        return (
-            <div className="flex items-center px-6 h-full text-gray-500 italic text-sm">
-                正在管理员工档案... (点击上方其他选项卡返回地图)
-            </div>
-        );
-    }
-
-    if (activeView === 'MANAGEMENT') {
-        return (
-            <div className="flex items-center px-6 h-full text-gray-500 italic text-sm">
-                正在管理农场资产与设施... (点击上方其他选项卡返回地图)
-            </div>
-        );
+    if (activeView === 'STAFF' || activeView === 'MANAGEMENT') {
+        return null;
     }
 
     if (gamePhase === GamePhase.SPAWN_SELECTION) {
@@ -233,7 +221,7 @@ export const Ribbon: React.FC<RibbonProps> = ({
                     {Object.keys(categories).map(cat => (
                         <div key={cat} className="flex flex-col h-full justify-center border-r border-gray-300 pr-4 flex-shrink-0">
                             <div className="flex space-x-1">
-                              {Object.values(BUILDINGS).filter(d => d.type !== CellType.CAMP && d.category === cat).map((def) => {
+                              {Object.values(BUILDINGS).filter(d => d.type !== CellType.CAMP && d.type !== CellType.CONSTRUCTION && d.category === cat).map((def) => {
                                   const isLocked = def.requiredTech && !unlockedTechs.includes(def.requiredTech);
                                   return (
                                       <button 
@@ -290,6 +278,8 @@ export const Ribbon: React.FC<RibbonProps> = ({
     }
   };
 
+  const showContent = activeView !== 'STAFF' && activeView !== 'MANAGEMENT';
+
   return (
     <div className="flex flex-col bg-white border-b border-gray-300 flex-shrink-0 shadow-sm z-40">
       <div className="flex px-4 pt-1 space-x-1 bg-[#217346] text-white">
@@ -337,9 +327,11 @@ export const Ribbon: React.FC<RibbonProps> = ({
         </button>
       </div>
       
-      <div className="h-24 bg-[#f3f2f1] flex items-center overflow-x-auto whitespace-nowrap shadow-inner border-b border-gray-300 custom-scrollbar">
-        {renderContent()}
-      </div>
+      {showContent && (
+          <div className="h-24 bg-[#f3f2f1] flex items-center overflow-x-auto whitespace-nowrap shadow-inner border-b border-gray-300 custom-scrollbar">
+            {renderContent()}
+          </div>
+      )}
     </div>
   );
 };
