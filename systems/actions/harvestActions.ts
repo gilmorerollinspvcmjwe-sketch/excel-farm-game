@@ -174,19 +174,33 @@ export const handleHarvest = (cell: CellData, resources: ResourceState, staminaC
             const t2Item = potentialUpgrades.find(i => (i.tier === 2 || i.rarity === 'UNCOMMON' || i.rarity === 'RARE') && i !== t3Item);
 
             let finalItemId = harvestItem;
+            let totalCount = baseCount * mergeSize;
             let isPremium = false;
             let isElite = false;
 
             if (t3Item && totalScore > 240) {
-                finalItemId = t3Item.type;
-                isElite = true;
+                // Legendary Logic: Base 5% + 0.5% per merge cell
+                const chance = 0.05 + (mergeSize - 1) * 0.005;
+                if (Math.random() < chance) {
+                    finalItemId = t3Item.type;
+                    isElite = true;
+                    // Legendary Yield: 1 + 1 extra per 4 merge cells
+                    totalCount = 1 + Math.floor(mergeSize / 4);
+                } else if (t2Item) {
+                    // Fallback to Tier 2 if high score but missed legendary roll
+                    finalItemId = t2Item.type;
+                    isPremium = true;
+                    // Tier 2 Yield: 50% of normal
+                    totalCount = Math.max(1, Math.floor((baseCount * mergeSize) * 0.5));
+                }
             } else if (t2Item && totalScore > 160) {
+                // Tier 2 Logic
                 finalItemId = t2Item.type;
                 isPremium = true;
+                // Tier 2 Yield: 50% of normal
+                totalCount = Math.max(1, Math.floor((baseCount * mergeSize) * 0.5));
             }
 
-            const totalCount = baseCount * mergeSize;
-            
             const addRes = addToInventory(resources, finalItemId, totalCount);
             if (!addRes.success) return { success: false, newCell, newResources: resources, actionLog: "仓库已满！无法收获。" };
             const newResources = deductStamina(addRes.newResources, staminaCost);

@@ -100,6 +100,14 @@ export const runWorkerAutomation = (grid: CellData[][], resources: ResourceState
                         continue; 
                     }
                 }
+                
+                // Auto-Fertilize (Priority over watering/planting if needed, but usually anytime)
+                if ((cell.fertilizerTurns || 0) <= 0 && (newResources.inventory[ItemType.FERTILIZER] || 0) > 0) {
+                    if (tryAction(cell, ToolType.FERTILIZE, null)) {
+                        logs.push(`[自动化] 为 ${cell.id} 施了肥。`);
+                    }
+                }
+
                 if (cell.soilState === SoilState.UNTILLED && !cell.item) {
                     tryAction(cell, ToolType.HOE, null);
                 }

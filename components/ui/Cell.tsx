@@ -1,6 +1,6 @@
 
 import React, { useMemo } from 'react';
-import { CellData, CellType, VisibilityState, TerrainType, BiomeType, DisasterType, MapOverlay, EffectEvent, HazardType, AnimalTag } from '../../types';
+import { CellData, CellType, VisibilityState, TerrainType, BiomeType, DisasterType, MapOverlay, EffectEvent, HazardType, AnimalTag, SoilState } from '../../types';
 import { BUILDINGS, ITEMS } from '../../data/gameData';
 import { Flag, Mountain, Trees, Waves, PackageCheck, Utensils, Zap, Flame, Hammer, User, AlertTriangle, Snowflake, Sun } from 'lucide-react';
 import { FloatingBubble } from './FloatingBubble';
@@ -309,6 +309,22 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
                     )}
                 </>
             )}
+            
+            {/* FARM STATUS BADGES */}
+            {cell.type === CellType.FARM && overlayMode !== MapOverlay.ZONES && (
+                <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 flex flex-col gap-0.5 pointer-events-none z-30 items-center">
+                    {cell.soilState === SoilState.UNTILLED && (
+                        <span className="text-[8px] bg-gray-200 text-gray-600 px-1 rounded border border-gray-300 shadow-sm whitespace-nowrap">需耕作</span>
+                    )}
+                    {cell.soilState === SoilState.TILLED && !cell.item && (
+                        <span className="text-[8px] bg-yellow-100 text-yellow-700 px-1 rounded border border-yellow-200 shadow-sm whitespace-nowrap">缺种子</span>
+                    )}
+                    {cell.item && !cell.isWatered && !cell.readyToHarvest && (
+                        <span className="text-[8px] bg-blue-100 text-blue-600 px-1 rounded border border-blue-200 shadow-sm whitespace-nowrap animate-pulse">需浇水</span>
+                    )}
+                </div>
+            )}
+
             {(cell.fertilizerTurns || 0) > 0 && overlayMode !== MapOverlay.ZONES && <Zap size={10} className="text-purple-600 fill-purple-600 absolute top-0 right-0 z-30 pointer-events-none" />}
         </div>
         

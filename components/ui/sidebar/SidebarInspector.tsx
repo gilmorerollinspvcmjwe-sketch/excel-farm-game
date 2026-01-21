@@ -1,6 +1,6 @@
 
 import React, { useState } from 'react';
-import { CellData, CellType, ItemType, ResourceState, WorkerData, EnvironmentState, WeatherType, SeasonType, HazardType, OnlinePlayer, ZoneData, ZonePolicy, AnimalTag } from '../../../types';
+import { CellData, CellType, ItemType, ResourceState, WorkerData, EnvironmentState, WeatherType, SeasonType, HazardType, OnlinePlayer, ZoneData, ZonePolicy, AnimalTag, TerrainType, ItemCategory } from '../../../types';
 import { BUILDINGS, ITEMS, TERRAINS } from '../../../data/gameData';
 import { ANIMAL_TAGS } from '../../../data/animalTags';
 import { BAIT_STATS } from '../../../systems/fishingSystem';
@@ -134,6 +134,30 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
             case HazardType.FROST: return "永冻冰层";
             default: return "";
         }
+    };
+
+    const getAvailableSeeds = (terrain: TerrainType) => {
+        return Object.values(ITEMS).filter(item => {
+            if (item.category !== ItemCategory.SEED || item.isAnimal) return false;
+            
+            // Map seed to crop to check terrain restrictions (Simplified mapping logic)
+            // Ideally this should be property of seed item directly, but we map manually for now or infer
+            
+            // Plains
+            if (terrain === TerrainType.PLAINS) {
+                return ([ItemType.WHEAT_SEED, ItemType.CORN_SEED, ItemType.CARROT_SEED] as string[]).includes(item.type);
+            }
+            // Desert
+            if (terrain === TerrainType.DESERT) {
+                return ([ItemType.YUCCA_SEED, ItemType.PEPPER_SEED] as string[]).includes(item.type);
+            }
+            // Snow
+            if (terrain === TerrainType.SNOW) {
+                return ([ItemType.LOTUS_SEED, ItemType.FROZEN_SEED] as string[]).includes(item.type);
+            }
+            
+            return false;
+        });
     };
 
     const legendaryItems = Object.keys(resources.inventory).filter(k => {
@@ -573,28 +597,28 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
                     </div>
                 )}
                 
-                {/* Preferences for Farm */}
+                {/* Preferences for Farm (UPDATED DROPDOWN) */}
                 {workerAssigned && cell.type === CellType.FARM && isOwner && (
                     <div className="bg-white p-3 rounded-lg border border-gray-200 shadow-sm mt-2">
                         <div className="font-bold text-gray-700 flex items-center gap-2 mb-2">
                             <Settings size={14} /> 生产计划
                         </div>
-                        <div className="grid grid-cols-2 gap-1">
-                            {[ItemType.WHEAT_SEED, ItemType.CORN_SEED, ItemType.CARROT_SEED].map(seed => (
-                                <button
-                                    key={seed}
-                                    onClick={() => onSetPreferredSeed(cell.id, seed)}
-                                    className={`p-1.5 text-xs border rounded transition-colors ${cell.preferredSeed === seed ? 'bg-green-100 border-green-500 text-green-800 font-bold' : 'hover:bg-gray-50 text-gray-600'}`}
-                                >
-                                    {ITEMS[seed].name}
-                                </button>
-                            ))}
-                            <button
-                                onClick={() => onSetPreferredSeed(cell.id, undefined)}
-                                className={`p-1.5 text-xs border rounded transition-colors ${!cell.preferredSeed ? 'bg-gray-200 border-gray-400 text-gray-800 font-bold' : 'hover:bg-gray-50 text-gray-600'}`}
+                        <div className="space-y-2">
+                            <select
+                                value={cell.preferredSeed || ""}
+                                onChange={(e) => onSetPreferredSeed(cell.id, e.target.value ? e.target.value as ItemType : undefined)}
+                                className="w-full text-xs p-2 border border-gray-300 rounded bg-gray-50 focus:border-green-500 outline-none"
                             >
-                                自动选择
-                            </button>
+                                <option value="">自动选择 (Auto)</option>
+                                {getAvailableSeeds(cell.terrain).map(item => (
+                                    <option key={item.type} value={item.type}>
+                                        {item.name} (消耗: {item.name})
+                                    </option>
+                                ))}
+                            </select>
+                            <div className="text-[10px] text-gray-400 italic">
+                                * 仅显示适合当前地形 ({terrainName}) 的作物。
+                            </div>
                         </div>
                     </div>
                 )}
