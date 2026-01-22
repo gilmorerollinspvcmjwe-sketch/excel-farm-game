@@ -269,6 +269,7 @@ export function useGameInit() {
         // Specific Setup based on Script
         if (scriptId === 'FARMING') {
             newState.resources.inventory = { [ItemType.WHEAT_SEED]: 5 };
+            newState.unlockedTechs = ['LOGISTICS_1']; // Unlock Well
             // Ensure BUILD is in hotbar for the first step
             newState.hotbar = [ToolType.CURSOR, ToolType.HOE, ToolType.WATER, ItemType.WHEAT_SEED, ToolType.HARVEST, ToolType.GATHER, ToolType.BUILD, null];
         } else if (scriptId === 'RANCHING') {

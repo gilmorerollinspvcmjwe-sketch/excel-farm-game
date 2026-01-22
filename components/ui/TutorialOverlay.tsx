@@ -1,14 +1,23 @@
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { GameState } from '../../types';
 import { TUTORIAL_SCRIPTS } from '../../data/tutorialScripts';
-import { ChevronRight, LogOut } from 'lucide-react';
+import { ChevronRight, LogOut, SkipForward } from 'lucide-react';
 
 interface TutorialOverlayProps {
     state: GameState;
     setState: React.Dispatch<React.SetStateAction<GameState>>;
     onComplete: () => void;
 }
+
+const GUIDE_BASE_URL = "https://xskonglfdjygjopypipe.supabase.co/storage/v1/object/public/Excel/";
+const GUIDE_OPTIONS = [
+    { file: 'ji.jpg', name: '入职导师 (鸡哥)' },
+    { file: 'mao.jpg', name: '入职导师 (喵娘)' },
+    { file: 'niu.jpg', name: '入职导师 (牛牛)' },
+    { file: 'ya.jpg', name: '入职导师 (鸭鸭)' },
+    { file: 'yang.jpg', name: '入职导师 (羊羊)' }
+];
 
 export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ state, setState, onComplete }) => {
     const { tutorial } = state;
@@ -17,6 +26,12 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ state, setStat
     const step = script ? script[tutorial.stepIndex] : null;
     const [displayedText, setDisplayedText] = useState("");
     
+    // Select Guide Randomly Once on Mount
+    const guideInfo = useMemo(() => {
+        const randomIndex = Math.floor(Math.random() * GUIDE_OPTIONS.length);
+        return GUIDE_OPTIONS[randomIndex];
+    }, []);
+
     // Typewriter effect
     useEffect(() => {
         if (!step) return;
@@ -31,6 +46,8 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ state, setStat
     }, [step]);
 
     // Locate Target Logic
+    // OPTIMIZATION: Removed `state` from dependency array to prevent rapid re-renders 
+    // when game state changes (e.g. cursor moves, ticks). The interval handles updates.
     useEffect(() => {
         if (!step) return;
 
@@ -51,10 +68,10 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ state, setStat
         };
 
         const timer = setInterval(updateRect, 200);
-        updateRect();
+        updateRect(); // Run once immediately
         
         return () => clearInterval(timer);
-    }, [step, tutorial.stepIndex, state]);
+    }, [step, tutorial.stepIndex]); // Removed `state` to fix freeze/lag issues
 
     // Execute Side Effects
     useEffect(() => {
@@ -166,23 +183,23 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ state, setStat
             )}
 
             {/* 2. CHARACTER DIALOG */}
-            <div className={`absolute left-1/2 transform -translate-x-1/2 w-[600px] flex items-end gap-4 animate-in pointer-events-auto transition-all duration-300 ${dialogPositionClass}`}>
-                {/* Catgirl Avatar */}
-                <div className="w-32 h-32 bg-white rounded-full border-4 border-white shadow-lg overflow-hidden flex-shrink-0 relative z-10 -mr-8">
+            <div className={`absolute left-1/2 transform -translate-x-1/2 w-[640px] flex items-end gap-4 animate-in pointer-events-auto transition-all duration-300 ${dialogPositionClass}`}>
+                {/* Random Guide Avatar (Enlarged) */}
+                <div className="w-48 h-48 bg-white rounded-full border-4 border-white shadow-lg overflow-hidden flex-shrink-0 relative z-10 -mr-10">
                     <img 
-                        src="https://api.dicebear.com/7.x/notionists/svg?seed=Catgirl&backgroundColor=ffdfbf" 
+                        src={`${GUIDE_BASE_URL}${guideInfo.file}`} 
                         alt="Guide" 
                         className="w-full h-full object-cover"
                     />
                 </div>
                 
                 {/* Dialog Box */}
-                <div className="bg-white rounded-2xl p-6 shadow-2xl border-2 border-[#217346] flex-1 relative min-h-[120px] flex flex-col">
-                    <div className="absolute -top-3 left-10 bg-[#217346] text-white px-3 py-1 rounded-full text-xs font-bold shadow-sm">
-                        入职导师 (喵娘)
+                <div className="bg-white rounded-2xl p-6 shadow-2xl border-2 border-[#217346] flex-1 relative min-h-[140px] flex flex-col">
+                    <div className="absolute -top-3 left-12 bg-[#217346] text-white px-3 py-1 rounded-full text-xs font-bold shadow-sm">
+                        {guideInfo.name}
                     </div>
                     
-                    <p className="text-gray-800 text-sm leading-relaxed font-medium mt-2">
+                    <p className="text-gray-800 text-sm leading-relaxed font-medium mt-2 pl-4">
                         {displayedText}
                         <span className="animate-pulse inline-block w-1.5 h-4 bg-gray-800 ml-1 align-middle"></span>
                     </p>
@@ -206,20 +223,22 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ state, setStat
                 </div>
             </div>
 
-            {/* 3. CONTROL BUTTONS */}
-            <button 
-                onClick={onComplete}
-                className="absolute top-4 left-4 text-white/50 hover:text-white text-xs border border-white/30 rounded px-3 py-1 hover:bg-white/10 transition-colors z-[10000] pointer-events-auto flex items-center gap-1"
-            >
-                <LogOut size={12} /> 退出教学
-            </button>
+            {/* 3. CONTROL BUTTONS (Moved to Top Right) */}
+            <div className="absolute top-1 right-32 flex gap-2 z-[10000] pointer-events-auto">
+                <button 
+                    onClick={onComplete}
+                    className="text-white/70 hover:text-white text-[10px] bg-black/30 hover:bg-black/50 border border-white/20 rounded px-3 py-1 transition-colors flex items-center gap-1 backdrop-blur-sm"
+                >
+                    <LogOut size={12} /> 退出教学
+                </button>
 
-            <button 
-                onClick={onComplete}
-                className="absolute top-4 right-4 text-white/50 hover:text-white text-xs border border-white/30 rounded px-3 py-1 hover:bg-white/10 transition-colors z-[10000] pointer-events-auto"
-            >
-                跳过教程
-            </button>
+                <button 
+                    onClick={onComplete}
+                    className="text-white/70 hover:text-white text-[10px] bg-black/30 hover:bg-black/50 border border-white/20 rounded px-3 py-1 transition-colors flex items-center gap-1 backdrop-blur-sm"
+                >
+                    <SkipForward size={12} /> 跳过
+                </button>
+            </div>
         </div>
     );
 };
