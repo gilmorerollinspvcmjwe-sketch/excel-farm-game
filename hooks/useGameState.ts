@@ -37,7 +37,7 @@ import { usePlayerTools } from './usePlayerTools';
 import { useWorkerManager } from './useWorkerManager';
 
 export function useGameState() {
-    const { state, setState, initializeGame, hydrateGame, setGamePhase, setAIProvider } = useGameInit();
+    const { state, setState, initializeGame, startTutorial, hydrateGame, setGamePhase, setAIProvider } = useGameInit();
     const afkTimer = useRef<any>(null);
     const prevTurnNumberRef = useRef<number>(1);
 
@@ -732,7 +732,7 @@ export function useGameState() {
     };
 
     return {
-        state, initializeGame, hydrateGame, setGamePhase, handleCellClick, handleBuild, 
+        state, initializeGame, hydrateGame, startTutorial, setGamePhase, handleCellClick, handleBuild, 
         handlePlant,
         handleHarvest,
         handleUnlockTech, handleAssignWorker, handleRecruitWorker, handleNextDay,

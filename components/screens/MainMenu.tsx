@@ -1,10 +1,11 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { IconSheet } from '../Icons';
-import { Play, Users, Cpu, Settings, Cloud, LogOut, Mail, Loader2, CheckCircle, ArrowRight, KeyRound, RefreshCw, Save, Trash2, Calendar, Coins, Clock, Upload } from 'lucide-react';
+import { Play, Users, Cpu, Settings, Cloud, LogOut, Mail, Loader2, CheckCircle, ArrowRight, KeyRound, RefreshCw, Save, Trash2, Calendar, Coins, Clock, Upload, GraduationCap, ChevronDown } from 'lucide-react';
 import { AIProvider } from '../../types';
 import { signInWithEmail, verifyEmailOtp, signOut } from '../../services/authService';
 import { loadSaveFromCloud, deleteSaveFromCloud } from '../../services/saveService';
+import { useGameInit } from '../../hooks/useGameInit'; // Import to access startTutorial if we pass it down
 
 interface MainMenuProps {
   onNewGame: () => void;
@@ -15,9 +16,10 @@ interface MainMenuProps {
   onMultiplayer: () => void;
   userEmail?: string | null; 
   userId?: string; 
+  onStartTutorial: (scriptId: string) => void; // New Prop
 }
 
-export const MainMenu: React.FC<MainMenuProps> = ({ onNewGame, onLoadGame, version, aiProvider, setAIProvider, onMultiplayer, userEmail, userId }) => {
+export const MainMenu: React.FC<MainMenuProps> = ({ onNewGame, onLoadGame, version, aiProvider, setAIProvider, onMultiplayer, userEmail, userId, onStartTutorial }) => {
   const [showLogin, setShowLogin] = useState(false);
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
@@ -25,6 +27,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onNewGame, onLoadGame, versi
   const [step, setStep] = useState<'EMAIL' | 'OTP'>('EMAIL'); 
   const [errorMsg, setErrorMsg] = useState('');
   
+  // Tutorial Menu State
+  const [showTutorialMenu, setShowTutorialMenu] = useState(false);
+
   // Save State
   const [hasSave, setHasSave] = useState(false);
   const [saveMeta, setSaveMeta] = useState<{ day: number, gold: number, time: string } | null>(null);
@@ -273,6 +278,30 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onNewGame, onLoadGame, versi
           <div className="w-[280px] bg-[#f8f9fa] p-6 space-y-3 border-r border-gray-200 flex flex-col">
             <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 pl-1">游戏模式 (GAME MODES)</div>
             
+            {/* NEW: TUTORIAL BUTTON */}
+            <div className="relative group/tut">
+                <button 
+                    onClick={() => setShowTutorialMenu(!showTutorialMenu)}
+                    className="w-full py-3 px-4 bg-orange-50 border border-orange-200 text-orange-800 rounded-lg hover:border-orange-400 hover:shadow-md flex items-center gap-3 transition-all text-left"
+                >
+                    <div className="p-2 bg-orange-100 text-orange-600 rounded-md"><GraduationCap size={20} /></div>
+                    <div className="flex-1">
+                        <div className="text-sm font-bold flex justify-between items-center">
+                            入职培训 <ChevronDown size={14} className={`transform transition-transform ${showTutorialMenu ? 'rotate-180' : ''}`}/>
+                        </div>
+                        <div className="text-[10px] text-orange-600/70">新手教学关卡</div>
+                    </div>
+                </button>
+                
+                {showTutorialMenu && (
+                    <div className="mt-2 ml-4 space-y-1 border-l-2 border-orange-200 pl-2 animate-in slide-in-from-top-2">
+                        <button onClick={() => onStartTutorial('FARMING')} className="block w-full text-left px-3 py-2 text-xs text-gray-600 hover:bg-orange-100 hover:text-orange-800 rounded">1. 土地的艺术 (种植)</button>
+                        <button onClick={() => onStartTutorial('RANCHING')} className="block w-full text-left px-3 py-2 text-xs text-gray-600 hover:bg-orange-100 hover:text-orange-800 rounded">2. 生命的循环 (养殖)</button>
+                        <button onClick={() => onStartTutorial('HR')} className="block w-full text-left px-3 py-2 text-xs text-gray-600 hover:bg-orange-100 hover:text-orange-800 rounded">3. 资本的力量 (招募)</button>
+                    </div>
+                )}
+            </div>
+
             <button onClick={onNewGame} className="w-full py-4 px-4 bg-white border border-gray-200 text-gray-700 rounded-lg hover:border-green-500 hover:text-green-700 hover:shadow-md flex items-center gap-3 transition-all group text-left">
               <div className="p-2 bg-green-50 text-green-600 rounded-md group-hover:bg-green-100"><Play size={20} /></div>
               <div>

@@ -27,12 +27,18 @@ export const StaffView: React.FC<any> = ({ workers = [], resources, grid, onTogg
   const [showFireConfirm, setShowFireConfirm] = useState(false);
   const [tooltip, setTooltip] = useState<{text: string, x: number, y: number} | null>(null);
 
-  // Sync selection if current worker disappears
+  // Sync selection: Auto select first if none selected, or if current selection invalid
   useEffect(() => {
+      // Case 1: No selection but we have workers (e.g. first open after hiring)
+      if (!selectedWorkerId && workers.length > 0) {
+          setSelectedWorkerId(workers[0].id);
+          return;
+      }
+      // Case 2: Current selected worker was fired/removed
       if (selectedWorkerId && !workers.find(w => w.id === selectedWorkerId)) {
           setSelectedWorkerId(workers.length > 0 ? workers[0].id : null);
       }
-  }, [workers]);
+  }, [workers, selectedWorkerId]);
 
   const selectedWorker = workers.find(w => w.id === selectedWorkerId);
 
@@ -156,9 +162,10 @@ export const StaffView: React.FC<any> = ({ workers = [], resources, grid, onTogg
                 </div>
                 <div className="flex-1 overflow-y-auto custom-scrollbar">
                     {workers.length > 0 ? (
-                        workers.map(worker => (
+                        workers.map((worker: WorkerData, index: number) => (
                             <div 
                                 key={worker.id}
+                                id={`staff-list-item-${index}`}
                                 onClick={() => { setSelectedWorkerId(worker.id); setIsEditingName(false); }}
                                 className={`p-2 border-b border-gray-200 cursor-pointer flex items-center justify-between transition-colors
                                     ${selectedWorkerId === worker.id ? 'bg-blue-50 border-l-4 border-l-blue-600 shadow-inner' : 'hover:bg-white'}
@@ -263,7 +270,7 @@ export const StaffView: React.FC<any> = ({ workers = [], resources, grid, onTogg
                                         连续工作: <span className={`font-mono ${selectedWorker.consecutiveWorkDays > 7 ? 'text-red-500 font-bold' : 'text-gray-600'}`}>{selectedWorker.consecutiveWorkDays} 天</span>
                                     </div>
                                     <div className="flex gap-1">
-                                        <button onClick={() => onPraiseWorker(selectedWorker.id)} className="p-1 bg-yellow-50 text-yellow-700 border border-yellow-200 rounded hover:bg-yellow-100 transition-colors" title="夸奖"><Smile size={12}/></button>
+                                        <button id="staff-praise-btn" onClick={() => onPraiseWorker(selectedWorker.id)} className="p-1 bg-yellow-50 text-yellow-700 border border-yellow-200 rounded hover:bg-yellow-100 transition-colors" title="夸奖"><Smile size={12}/></button>
                                         <button onClick={(e) => { e.stopPropagation(); setShowFireConfirm(true); }} className="p-1 bg-white text-red-600 border border-red-200 rounded hover:bg-red-50 transition-colors" title="解雇"><UserX size={12}/></button>
                                     </div>
                                 </div>
@@ -271,7 +278,7 @@ export const StaffView: React.FC<any> = ({ workers = [], resources, grid, onTogg
                         </div>
 
                         {/* 2. STATS ROW (Horizontal) */}
-                        <div className="flex border-b border-gray-200 bg-gray-50/50 p-2 gap-4 flex-shrink-0 text-[10px] items-center">
+                        <div id="staff-stats-panel" className="flex border-b border-gray-200 bg-gray-50/50 p-2 gap-4 flex-shrink-0 text-[10px] items-center">
                             {/* Health */}
                             <div className="flex-1">
                                 <div className="flex justify-between mb-0.5">
@@ -312,7 +319,7 @@ export const StaffView: React.FC<any> = ({ workers = [], resources, grid, onTogg
                             </h3>
                             <div className="flex-1 overflow-y-auto custom-scrollbar bg-gray-50 border border-gray-200 rounded p-3 shadow-inner">
                                 {selectedWorker.diaryHistory.length > 0 ? (
-                                    selectedWorker.diaryHistory.map((entry, idx) => (
+                                    selectedWorker.diaryHistory.map((entry: any, idx: number) => (
                                         <div key={idx} className="flex gap-3 text-xs border-b border-gray-100 pb-2 mb-2 last:border-0 last:mb-0 group">
                                             <div className="flex flex-col items-center w-8 flex-shrink-0 pt-0.5">
                                                 <span className="text-[9px] text-gray-400 font-mono">Day</span>
@@ -355,8 +362,8 @@ export const StaffView: React.FC<any> = ({ workers = [], resources, grid, onTogg
                     <div className="flex justify-between items-center mb-2">
                         {/* Tab Switcher */}
                         <div className="flex items-center bg-gray-200 rounded-full p-0.5 shadow-inner">
-                            <button onClick={() => setActionMode('POLICY')} className={`px-3 py-1 rounded-full text-[10px] font-bold flex items-center gap-1 transition-all ${actionMode === 'POLICY' ? 'bg-white shadow text-gray-800' : 'text-gray-500 hover:text-gray-700'}`}><Ban size={10}/> 配给政策</button>
-                            <button onClick={() => setActionMode('FEED')} disabled={!selectedWorker} className={`px-3 py-1 rounded-full text-[10px] font-bold flex items-center gap-1 transition-all ${actionMode === 'FEED' ? 'bg-blue-600 shadow text-white' : 'text-gray-500 hover:text-gray-700 disabled:opacity-30'}`}><Utensils size={10}/> 投喂/治疗</button>
+                            <button id="staff-mode-policy" onClick={() => setActionMode('POLICY')} className={`px-3 py-1 rounded-full text-[10px] font-bold flex items-center gap-1 transition-all ${actionMode === 'POLICY' ? 'bg-white shadow text-gray-800' : 'text-gray-500 hover:text-gray-700'}`}><Ban size={10}/> 配给政策</button>
+                            <button id="staff-mode-feed" onClick={() => setActionMode('FEED')} disabled={!selectedWorker} className={`px-3 py-1 rounded-full text-[10px] font-bold flex items-center gap-1 transition-all ${actionMode === 'FEED' ? 'bg-blue-600 shadow text-white' : 'text-gray-500 hover:text-gray-700 disabled:opacity-30'}`}><Utensils size={10}/> 投喂/治疗</button>
                         </div>
                         
                         {/* Sub-Filters */}
@@ -410,6 +417,7 @@ export const StaffView: React.FC<any> = ({ workers = [], resources, grid, onTogg
                                 return (
                                     <button 
                                         key={food.type} 
+                                        id={`staff-item-${food.type}`}
                                         onClick={() => handleFoodClick(food.type)} 
                                         className={`flex items-center gap-2 p-1.5 rounded border transition-all relative hover:scale-[1.02] active:scale-95 ${bgClass}`}
                                     >

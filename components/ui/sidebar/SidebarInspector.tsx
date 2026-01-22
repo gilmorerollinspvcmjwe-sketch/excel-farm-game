@@ -331,6 +331,7 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
                             </div>
                         ) : (
                             <button 
+                                id="sidebar-assign-btn"
                                 onClick={() => onAssignWorker(cell.id)}
                                 disabled={!isOwner || workers.filter(w => !w.assignedCellId).length === 0 || (cell.hazardType && cell.hazardType !== HazardType.NONE)}
                                 className={`w-full py-2 rounded text-[11px] border flex justify-center items-center gap-2 font-bold transition-all

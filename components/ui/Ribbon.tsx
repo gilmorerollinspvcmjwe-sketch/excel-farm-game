@@ -226,6 +226,7 @@ export const Ribbon: React.FC<RibbonProps> = ({
                                   return (
                                       <button 
                                           key={def.type}
+                                          id={`ribbon-btn-${def.type}`}
                                           disabled={isLocked}
                                           onClick={() => onBuild(def.type)} 
                                           className={`flex flex-col items-center justify-center p-1 rounded h-[60px] w-[50px] text-center transition-all border border-transparent
@@ -290,6 +291,7 @@ export const Ribbon: React.FC<RibbonProps> = ({
         ].map(tab => (
           <button
             key={tab.id}
+            id={`ribbon-tab-${tab.id}`}
             onClick={() => handleTabClick(tab.id as any)}
             className={`px-4 py-1 text-xs rounded-t transition-colors
                 ${activeTab === tab.id && activeView === 'MAP'
@@ -315,6 +317,7 @@ export const Ribbon: React.FC<RibbonProps> = ({
         </button>
 
         <button
+            id="ribbon-tab-STAFF"
             onClick={() => onViewChange('STAFF')}
             className={`px-4 py-1 text-xs rounded-t transition-colors ml-1
                 ${activeView === 'STAFF'

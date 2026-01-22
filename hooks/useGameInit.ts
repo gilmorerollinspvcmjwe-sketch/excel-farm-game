@@ -12,15 +12,17 @@ import {
     SeasonType, 
     AIProvider,
     CellType,
-    MapOverlay
+    MapOverlay,
+    SoilState
 } from '../types';
 import * as NetworkSystem from '../systems/networkSystem';
 import * as MapGenerator from '../systems/mapGenerator';
 import * as EnvironmentSystem from '../systems/environmentSystem';
-import * as QuestSystem from '../systems/questSystem'; // Import Quest System
+import * as QuestSystem from '../systems/questSystem'; 
 import { registerItem } from '../data/items';
 import { registerBuilding, registerTech } from '../data/gameData';
 import { getCurrentUser } from '../services/authService';
+import * as WorkerSystem from '../systems/workerSystem'; // Import
 
 const defaultMapConfig: MapConfig = {
     width: 20,
@@ -89,7 +91,7 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
     day: 1,
     resourceHistory: [],
     gamePhase: GamePhase.MAIN_MENU,
-    playerId: getGuestPlayerId(), // Default to guest initially
+    playerId: getGuestPlayerId(), 
     userEmail: null,
     unlockedTechs: [],
     workers: [],
@@ -133,7 +135,13 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
     seasonalStartGold: 600,
     reportData: undefined,
     currentSeasonStats: { ...initialStats },
-    statsHistory: []
+    statsHistory: [],
+    tutorial: {
+        isActive: false,
+        scriptId: '',
+        stepIndex: 0,
+        isComplete: false
+    }
 });
 
 export function useGameInit() {
@@ -168,8 +176,6 @@ export function useGameInit() {
         const newState = getInitialState(config);
         newState.aiProvider = currentAI;
         
-        // Fix: Only preserve network state if actually connected. 
-        // Otherwise, reset to initial to prevents ghost data in Single Player.
         if (currentNetwork.isConnected) {
             newState.network = currentNetwork;
         } else {
@@ -203,6 +209,8 @@ export function useGameInit() {
             
             for(let ry = 0; ry < grid.length; ry++) {
                 for(let rx = 0; rx < grid[0].length; rx++) {
+                    // For standard game, limited start. 
+                    // For Tutorial, we might override this later in startTutorial logic, but here is base.
                     if (Math.abs(ry - startY) <= 1 && Math.abs(rx - startX) <= 1) {
                          grid[ry][rx].ownerId = currentPlayerId;
                          grid[ry][rx].visibility = VisibilityState.VISIBLE;
@@ -229,14 +237,91 @@ export function useGameInit() {
         }, 1000);
     };
 
+    const startTutorial = (scriptId: string) => {
+        // Pre-configured small map for tutorial
+        const tutorialConfig: MapConfig = {
+            width: 10,
+            height: 10,
+            terrainRatios: { water: 0, plains: 100, mountain: 0, desert: 0, snow: 0 },
+            resourceRichness: 0,
+            mysteryFrequency: 0,
+            hazardDensity: 0,
+            seed: 'TUTORIAL_SEED'
+        };
+
+        const currentAI = state.aiProvider; 
+        const currentPlayerId = state.playerId; 
+
+        const newState = getInitialState(tutorialConfig);
+        newState.aiProvider = currentAI;
+        newState.playerId = currentPlayerId;
+        newState.gamePhase = GamePhase.PLAYING; // Use Playing phase but with overlay
+        newState.hasBase = true; // Assume base exists for tutorials
+        
+        // Init Tutorial State
+        newState.tutorial = {
+            isActive: true,
+            scriptId: scriptId,
+            stepIndex: 0,
+            isComplete: false
+        };
+
+        // Specific Setup based on Script
+        if (scriptId === 'FARMING') {
+            newState.resources.inventory = { [ItemType.WHEAT_SEED]: 5 };
+            // Ensure BUILD is in hotbar for the first step
+            newState.hotbar = [ToolType.CURSOR, ToolType.HOE, ToolType.WATER, ItemType.WHEAT_SEED, ToolType.HARVEST, ToolType.GATHER, ToolType.BUILD, null];
+        } else if (scriptId === 'RANCHING') {
+            newState.resources.inventory = { [ItemType.CHICKEN]: 1, [ItemType.FEED]: 10 };
+            newState.resources.gold = 500;
+            newState.resources.wood = 500;
+            // UPDATE: Move Build to Slot 7 (Index 6) to match description
+            newState.hotbar = [ToolType.CURSOR, null, ItemType.CHICKEN, ToolType.FEED, null, null, ToolType.BUILD, null];
+            newState.unlockedTechs = ['AGRICULTURE_1']; // Unlock Barn
+        } else if (scriptId === 'HR') {
+            newState.resources.gold = 1000;
+            newState.resources.wood = 1000;
+            newState.resources.stamina = 5; // Sim exhausted
+            // Provide Wheat (to forbid) and Berries (to feed)
+            newState.resources.inventory = { [ItemType.WHEAT]: 10, [ItemType.BERRY]: 10 };
+            newState.candidates = WorkerSystem.generateCandidates(3, 1); // Pre-gen candidates
+            newState.hotbar = [ToolType.CURSOR, null, null, null, null, null, null, null];
+        }
+
+        // Generate Map immediately
+        const { grid } = MapGenerator.generateWorld(tutorialConfig);
+        // Force clear map to plains
+        for(let r=0; r<10; r++) {
+            for(let c=0; c<10; c++) {
+                grid[r][c].ownerId = currentPlayerId;
+                grid[r][c].visibility = VisibilityState.VISIBLE;
+                
+                // Pre-build Camp for all tutorials
+                if (r === 4 && c === 4) {
+                    grid[r][c].type = CellType.CAMP;
+                }
+
+                // Pre-build for HR tutorial
+                if (scriptId === 'HR' && r === 4 && c === 2) {
+                    grid[r][c].type = CellType.FARM;
+                    grid[r][c].soilState = SoilState.TILLED; 
+                    grid[r][c].item = ItemType.WHEAT; // Pre-planted
+                    grid[r][c].growth = 50;
+                }
+
+                // Farming tutorial starts with empty land to teach building
+            }
+        }
+
+        newState.grid = grid;
+        newState.selectedCells = [{x: 4, y: 4}]; // Center on Camp
+
+        setState(newState);
+    };
+
     // Used for Loading Save
     const hydrateGame = (saveData: any) => {
-        // We merge the save data into the initial state to ensure structure integrity
         const base = getInitialState(saveData.mapConfig || defaultMapConfig);
-        
-        // Preserve Network State if currently connected
-        // If loading a save while offline/main menu, we want a clean network state (Single Player)
-        // If loading a save while in a Lobby (Drop-in), we keep the network state
         const preservedNetwork = state.network.isConnected ? state.network : NetworkSystem.initialNetworkState;
 
         const restoredState: GameState = {
@@ -244,13 +329,12 @@ export function useGameInit() {
             ...saveData,
             gamePhase: GamePhase.PLAYING,
             network: preservedNetwork,
-            playerId: state.playerId, // Keep current auth ID
+            playerId: state.playerId, 
             userEmail: state.userEmail,
             aiProvider: state.aiProvider,
-            activeEffects: [] // Clear visual effects
+            activeEffects: [] 
         };
 
-        // Re-register Mods if saved
         if (saveData.activeMods) {
              saveData.activeMods.forEach((mod: AIModPack) => {
                 mod.items.forEach(i => registerItem(i));
@@ -266,6 +350,7 @@ export function useGameInit() {
         state,
         setState,
         initializeGame,
+        startTutorial,
         hydrateGame,
         setGamePhase,
         setAIProvider

@@ -22,7 +22,7 @@ export const SidebarTavern: React.FC<SidebarTavernProps> = ({ candidates, resour
             
             <div className="space-y-3 overflow-y-auto custom-scrollbar flex-1">
                 {candidates.length > 0 ? (
-                    candidates.map(candidate => (
+                    candidates.map((candidate, idx) => (
                         <div key={candidate.id} className="bg-white p-3 rounded shadow-sm border border-amber-200">
                             <div className="flex justify-between items-start mb-2">
                                 <div className="flex items-center gap-2">
@@ -49,6 +49,7 @@ export const SidebarTavern: React.FC<SidebarTavernProps> = ({ candidates, resour
                             )}
 
                             <button
+                                id={`sidebar-hire-btn-${idx}`}
                                 onClick={() => onHireWorker && onHireWorker(candidate.id)}
                                 disabled={resources.gold < candidate.recruitCost || resources.population >= resources.maxPopulation}
                                 className="w-full py-1.5 bg-amber-600 text-white rounded text-xs font-bold hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1"

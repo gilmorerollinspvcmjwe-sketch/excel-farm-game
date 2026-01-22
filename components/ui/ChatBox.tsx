@@ -11,7 +11,8 @@ interface ChatBoxProps {
 
 export const ChatBox: React.FC<ChatBoxProps> = ({ logs, onJumpToCell, onJumpToWorker }) => {
     const [isCollapsed, setIsCollapsed] = useState(false);
-    const [height, setHeight] = useState(250);
+    // Reduced default height to approx 120px (Header 40px + ~3 lines of 24px + padding)
+    const [height, setHeight] = useState(120);
     const [isResizing, setIsResizing] = useState(false);
     
     const scrollRef = useRef<HTMLDivElement>(null);

@@ -20,7 +20,7 @@ export const StatsBar: React.FC<StatsBarProps> = ({ resources, landCount }) => {
             <div className="w-[1px] h-4 bg-gray-200"></div>
 
             {/* Stamina */}
-            <div className="flex items-center gap-1.5 min-w-[80px]" title="体力">
+            <div className="flex items-center gap-1.5 min-w-[80px]" title="体力" id="stats-stamina">
                 <Zap size={14} className="text-green-600 fill-green-100" />
                 <span className="font-mono text-gray-700">{Math.floor(resources.stamina)} <span className="text-gray-400">/ {resources.maxStamina}</span></span>
             </div>

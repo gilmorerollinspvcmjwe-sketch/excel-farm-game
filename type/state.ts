@@ -16,6 +16,13 @@ export interface ClipboardContent {
     }[];
 }
 
+export interface TutorialState {
+    isActive: boolean;
+    scriptId: string; // 'FARMING' | 'RANCHING' | 'HR'
+    stepIndex: number;
+    isComplete: boolean;
+}
+
 export interface GameState {
   grid: CellData[][];
   resources: ResourceState;
@@ -26,11 +33,11 @@ export interface GameState {
   resourceHistory: { tick: number; gold: number; wood: number; pop: number }[];
   gamePhase: GamePhase;
   playerId: string;
-  userEmail?: string | null; // NEW: Track logged in user email
+  userEmail?: string | null; 
   unlockedTechs: string[];
   selectedTool: ToolType;
   selectedSeed: ItemType | null; 
-  selectedBuilding: CellType | null; // NEW: Track building to place
+  selectedBuilding: CellType | null; 
   mapConfig: MapConfig;
   hasBase: boolean; 
   workers: WorkerData[];
@@ -39,7 +46,7 @@ export interface GameState {
   
   // --- QUEST SYSTEM ---
   quests: QuestInstance[]; 
-  completedQuestIds: string[]; // History of completed Def IDs (for one-time quests)
+  completedQuestIds: string[]; 
 
   network: NetworkState;
   activeMods: AIModPack[];
@@ -47,19 +54,22 @@ export interface GameState {
   clipboard: ClipboardContent | null;
   zones: ZoneData[];
   activeEffects: EffectEvent[];
-  hotbar: (string | null)[]; // NEW: Stores ItemType or ToolType IDs for the belt (8 slots)
-  aiProvider: AIProvider; // NEW: Selected AI Model Provider
-  overlayMode: MapOverlay; // NEW: Global map overlay state
+  hotbar: (string | null)[]; 
+  aiProvider: AIProvider; 
+  overlayMode: MapOverlay; 
 
   // Seasonal Report State
   showReport: boolean;
-  seasonalStartGold: number; // Snapshot of gold at the start of the season
-  currentSeasonStats: SeasonalStats; // Track stats for the current season
-  statsHistory: SeasonalStats[]; // History of past reports
+  seasonalStartGold: number; 
+  currentSeasonStats: SeasonalStats; 
+  statsHistory: SeasonalStats[]; 
   reportData?: {
       headline: string;
       gossip: string;
       luckyTip: string;
       stats: SeasonalStats;
   };
+
+  // --- NEW: TUTORIAL STATE ---
+  tutorial: TutorialState;
 }

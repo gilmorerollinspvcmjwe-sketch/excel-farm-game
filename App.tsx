@@ -21,7 +21,8 @@ import { StaffView } from './components/screens/StaffView';
 import { SeasonalReport } from './components/ui/SeasonalReport'; 
 import { QuestLog } from './components/ui/QuestLog'; 
 import { BossModeOverlay } from './components/ui/BossModeOverlay'; 
-import { ShareModal } from './components/ui/ShareModal'; // New Import
+import { ShareModal } from './components/ui/ShareModal'; 
+import { TutorialOverlay } from './components/ui/TutorialOverlay'; // New Import
 import { loadGameConfig } from './services/configService';
 import { onAuthStateChange } from './services/authService'; 
 import { Loader2 } from 'lucide-react';
@@ -30,6 +31,7 @@ export default function App() {
   const {
     state,
     initializeGame,
+    startTutorial, // New from hook
     hydrateGame,
     setGamePhase,
     setAIProvider, 
@@ -113,7 +115,7 @@ export default function App() {
               const isInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA';
               
               if (!isInput) {
-                  if (state.showReport || showQuestLog || showShareModal) {
+                  if (state.showReport || showQuestLog || showShareModal || state.tutorial.isActive) {
                       return; 
                   }
                   setShowBossMode(true);
@@ -123,7 +125,14 @@ export default function App() {
 
       window.addEventListener('keydown', handleGlobalKeyDown);
       return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [showBossMode, state.showReport, showQuestLog, showShareModal]);
+  }, [showBossMode, state.showReport, showQuestLog, showShareModal, state.tutorial.isActive]);
+
+  // --- RESET VIEW ON MENU ---
+  useEffect(() => {
+      if (state.gamePhase === GamePhase.MAIN_MENU) {
+          setActiveView('MAP');
+      }
+  }, [state.gamePhase]);
 
   // --- SCREENSHOT HANDLER ---
   const handleShare = async () => {
@@ -142,7 +151,7 @@ export default function App() {
               useCORS: true,
               ignoreElements: (element) => {
                   // Ignore existing modals or overlays to avoid recursion or clutter
-                  return element.classList.contains('z-[100]') || element.classList.contains('z-[200]');
+                  return element.classList.contains('z-[100]') || element.classList.contains('z-[200]') || element.classList.contains('z-[9999]');
               }
           });
           setScreenshotUrl(canvas.toDataURL('image/png'));
@@ -252,6 +261,7 @@ export default function App() {
             onMultiplayer={() => setGamePhase(GamePhase.LOBBY)} 
             userEmail={state.userEmail} 
             userId={state.playerId}
+            onStartTutorial={startTutorial}
         />
     );
   }
@@ -286,8 +296,25 @@ export default function App() {
   return (
     <div ref={appContainerRef} className="flex flex-col h-screen w-screen bg-white overflow-hidden text-gray-800 select-none font-sans relative">
       
-      {/* Boss Mode Overlay - Rendered conditionally on top to preserve state below */}
+      {/* Boss Mode Overlay - Rendered conditionally on top */}
       {showBossMode && <BossModeOverlay />}
+
+      {/* Tutorial Overlay */}
+      {state.tutorial.isActive && (
+          <TutorialOverlay 
+              state={state} 
+              setState={setState} 
+              onComplete={() => {
+                  setState(prev => ({ 
+                      ...prev, 
+                      tutorial: { ...prev.tutorial, isActive: false, isComplete: true },
+                      gamePhase: GamePhase.MAIN_MENU // Go back to menu after tutorial
+                  }));
+                  setActiveView('MAP'); // Explicitly reset view upon tutorial completion
+                  addLog("教程已完成！", { type: 'system', severity: 'success' });
+              }}
+          />
+      )}
 
       {/* Modals */}
       {state.showReport && (

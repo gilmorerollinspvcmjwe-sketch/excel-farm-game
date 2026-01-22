@@ -213,7 +213,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
               {list.map(i => {
                   const count = inventory[i as ItemType] || 0;
                   return (
-                    <button key={i} onClick={() => setSlotAndSelect(editingSlot, i)} className={`flex flex-col items-center justify-center p-1.5 border rounded relative transition-all ${count > 0 ? 'hover:bg-green-50 border-gray-200 hover:border-green-300' : 'bg-gray-50 opacity-60 border-transparent hover:opacity-100 hover:border-gray-300'}`}>
+                    <button id={`selector-btn-${i}`} key={i} onClick={() => setSlotAndSelect(editingSlot, i)} className={`flex flex-col items-center justify-center p-1.5 border rounded relative transition-all ${count > 0 ? 'hover:bg-green-50 border-gray-200 hover:border-green-300' : 'bg-gray-50 opacity-60 border-transparent hover:opacity-100 hover:border-gray-300'}`}>
                         {getIconForId(i)}
                         <span className="text-[8px] mt-1 truncate w-full text-center leading-none">{ITEMS[i].name}</span>
                         <span className={`absolute top-0 right-0 text-[8px] px-1 rounded-bl ${count > 0 ? 'bg-gray-100 text-gray-700' : 'bg-red-100 text-red-600'}`}>{count}</span>
@@ -224,7 +224,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
       );
 
       return (
-          <div className="absolute bottom-20 left-1/2 -translate-x-1/2 bg-white border border-gray-300 shadow-2xl rounded-lg overflow-hidden z-[60] w-[340px] animate-in slide-in-from-bottom-2 flex flex-col">
+          <div id="tool-selector-modal" className="absolute bottom-20 left-1/2 -translate-x-1/2 bg-white border border-gray-300 shadow-2xl rounded-lg overflow-hidden z-[60] w-[340px] animate-in slide-in-from-bottom-2 flex flex-col">
               <div className="flex justify-between items-center px-3 py-2 bg-gray-100 border-b border-gray-200">
                   <span className="text-xs font-bold text-gray-700 flex items-center gap-1">
                       配置栏位 {editingSlot + 1}
@@ -233,17 +233,17 @@ export const Toolbar: React.FC<ToolbarProps> = ({
               </div>
 
               <div className="flex text-[10px] font-bold border-b border-gray-200 bg-gray-50">
-                  <button onClick={() => setSelectorTab('TOOLS')} className={`flex-1 py-2 ${selectorTab === 'TOOLS' ? 'bg-white text-blue-600 border-b-2 border-blue-600' : 'text-gray-500 hover:text-gray-700'}`}>工具</button>
-                  <button onClick={() => setSelectorTab('PLANTS')} className={`flex-1 py-2 ${selectorTab === 'PLANTS' ? 'bg-white text-green-600 border-b-2 border-green-600' : 'text-gray-500 hover:text-gray-700'}`}>种植</button>
-                  <button onClick={() => setSelectorTab('ANIMALS')} className={`flex-1 py-2 ${selectorTab === 'ANIMALS' ? 'bg-white text-orange-600 border-b-2 border-orange-600' : 'text-gray-500 hover:text-gray-700'}`}>养殖</button>
-                  <button onClick={() => setSelectorTab('GOODS')} className={`flex-1 py-2 ${selectorTab === 'GOODS' ? 'bg-white text-amber-600 border-b-2 border-amber-600' : 'text-gray-500 hover:text-gray-700'}`}>物品</button>
+                  <button id="selector-tab-TOOLS" onClick={() => setSelectorTab('TOOLS')} className={`flex-1 py-2 ${selectorTab === 'TOOLS' ? 'bg-white text-blue-600 border-b-2 border-blue-600' : 'text-gray-500 hover:text-gray-700'}`}>工具</button>
+                  <button id="selector-tab-PLANTS" onClick={() => setSelectorTab('PLANTS')} className={`flex-1 py-2 ${selectorTab === 'PLANTS' ? 'bg-white text-green-600 border-b-2 border-green-600' : 'text-gray-500 hover:text-gray-700'}`}>种植</button>
+                  <button id="selector-tab-ANIMALS" onClick={() => setSelectorTab('ANIMALS')} className={`flex-1 py-2 ${selectorTab === 'ANIMALS' ? 'bg-white text-orange-600 border-b-2 border-orange-600' : 'text-gray-500 hover:text-gray-700'}`}>养殖</button>
+                  <button id="selector-tab-GOODS" onClick={() => setSelectorTab('GOODS')} className={`flex-1 py-2 ${selectorTab === 'GOODS' ? 'bg-white text-amber-600 border-b-2 border-amber-600' : 'text-gray-500 hover:text-gray-700'}`}>物品</button>
               </div>
               
               <div className="p-2 h-[180px] overflow-y-auto custom-scrollbar bg-white">
                   {selectorTab === 'TOOLS' && (
                       <div className="grid grid-cols-5 gap-1">
                           {availableTools.map(t => (
-                              <button key={t} onClick={() => setSlotAndSelect(editingSlot, t)} className="flex flex-col items-center justify-center p-2 hover:bg-blue-50 border border-transparent hover:border-blue-200 rounded group transition-colors">
+                              <button id={`selector-btn-${t}`} key={t} onClick={() => setSlotAndSelect(editingSlot, t)} className="flex flex-col items-center justify-center p-2 hover:bg-blue-50 border border-transparent hover:border-blue-200 rounded group transition-colors">
                                   <div className="group-hover:scale-110 transition-transform">{getIconForId(t)}</div>
                                   <span className="text-[9px] mt-1 text-gray-600">{getLabelForId(t)}</span>
                               </button>
@@ -321,7 +321,11 @@ export const Toolbar: React.FC<ToolbarProps> = ({
                 const isOutOfStock = count !== null && count === 0;
 
                 return (
-                    <div key={index} className="relative group">
+                    <div 
+                        key={index} 
+                        className="relative group" 
+                        id={slotId ? `tool-btn-${slotId}` : `hotbar-slot-${index}`}
+                    >
                         {/* Clear Button */}
                         {slotId && (
                             <button 
@@ -376,6 +380,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         </div>
 
         <button 
+            id="btn-next-day"
             onClick={onNextDay}
             className={`flex flex-col items-center justify-center w-14 h-14 rounded-full text-white shadow-[0_4px_0_#1a5c38] transition-all border-2 border-[#1e6b41]
                 ${playerId && networkState?.turnState?.votes.includes(playerId) 
