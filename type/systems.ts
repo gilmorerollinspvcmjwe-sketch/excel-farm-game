@@ -2,6 +2,7 @@
 import { WeatherType, SeasonType, ItemType, FoodTag } from './enums';
 import { ResourceState, ItemDef } from './items';
 import { BuildingDef } from './buildings';
+import { WorkerRPGData } from './rpg';
 
 export interface SeasonalStats {
     season: number;
@@ -94,6 +95,9 @@ export interface WorkerData {
   likedTags: FoodTag[];    // NEW: Tastes they love
   dislikedTags: FoodTag[]; // NEW: Tastes they hate
   
+  // RPG Extension (Step 2)
+  rpg: WorkerRPGData;
+
   // Narrative
   diaryHistory: { day: number; content: string }[]; 
   dialogueQueue?: string[];

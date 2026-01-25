@@ -1,7 +1,61 @@
 
-import { RecipeDef, FoodTagDef, FoodTag } from '../types';
+import { RecipeDef, FoodTagDef, FoodTag, ItemType } from '../types';
 
-export const RECIPES: Record<string, RecipeDef> = {};
+export const RECIPES: Record<string, RecipeDef> = {
+    // --- EQUIPMENT ---
+    'RECIPE_SLIME_SWORD': {
+        id: 'RECIPE_SLIME_SWORD',
+        name: '史莱姆粘液剑',
+        description: '轻便且带有粘性的剑。',
+        inputs: [
+            { item: ItemType.IRON_ORE, count: 10 }, 
+            { item: ItemType.SLIME_GEL, count: 20 },
+            { item: ItemType.BLUEPRINT_SLIME_GEAR, count: 1 }
+        ],
+        outputItemId: 'SLIME_SWORD', // Maps to Equipment Def
+        baseStats: { calories: 0, delicacy: 0, cost: 0 },
+        tags: [],
+        craftTime: 0
+    },
+    'RECIPE_SLIME_SHIELD': {
+        id: 'RECIPE_SLIME_SHIELD',
+        name: '凝胶圆盾',
+        description: '弹性极佳的盾牌。',
+        inputs: [
+            { item: ItemType.WOOD, count: 20 }, 
+            { item: ItemType.SLIME_GEL, count: 15 },
+            { item: ItemType.BLUEPRINT_SLIME_GEAR, count: 1 }
+        ],
+        outputItemId: 'SLIME_SHIELD',
+        baseStats: { calories: 0, delicacy: 0, cost: 0 },
+        tags: [],
+        craftTime: 0
+    },
+    'RECIPE_SLIME_ARMOR': {
+        id: 'RECIPE_SLIME_ARMOR',
+        name: '史莱姆战甲',
+        description: '坚固的硬化粘液护甲。',
+        inputs: [
+            { item: ItemType.LEATHER, count: 5 }, 
+            { item: ItemType.SLIME_GEL, count: 30 },
+            { item: ItemType.BLUEPRINT_SLIME_GEAR, count: 1 }
+        ],
+        outputItemId: 'SLIME_ARMOR',
+        baseStats: { calories: 0, delicacy: 0, cost: 0 },
+        tags: [],
+        craftTime: 0
+    },
+    'RECIPE_POISON_DAGGER': {
+        id: 'RECIPE_POISON_DAGGER',
+        name: '剧毒匕首',
+        description: '淬毒的危险武器。',
+        inputs: [{ item: ItemType.IRON_ORE, count: 5 }, { item: ItemType.POISON_SAC, count: 2 }],
+        outputItemId: 'POISON_DAGGER',
+        baseStats: { calories: 0, delicacy: 0, cost: 0 },
+        tags: [],
+        craftTime: 0
+    }
+};
 
 export const FOOD_TAGS: Record<string, FoodTagDef> = {
     [FoodTag.SPICY]: { id: FoodTag.SPICY, name: "辛辣", category: 'FLAVOR' },

@@ -37,6 +37,13 @@ export const BASE_ITEMS: Record<string, ItemDef> = {
       description: "工业的基础。",
       buyPrice: 50, sellPrice: 12, iconName: 'Hexagon'
   },
+  [ItemType.COPPER_ORE]: {
+      type: ItemType.COPPER_ORE,
+      name: "铜矿石",
+      category: ItemCategory.MATERIAL,
+      description: "导电性良好的金属矿。",
+      buyPrice: 40, sellPrice: 10, iconName: 'Triangle'
+  },
   [ItemType.FIBER]: {
       type: ItemType.FIBER,
       name: "纤维",
@@ -52,7 +59,39 @@ export const BASE_ITEMS: Record<string, ItemDef> = {
       buyPrice: 5, sellPrice: 0 
   },
   
-  // --- New Slaughter/Drop Items ---
+  // --- Monster Drops ---
+  [ItemType.SLIME_GEL]: {
+      type: ItemType.SLIME_GEL,
+      name: "粘液",
+      category: ItemCategory.MATERIAL,
+      description: "史莱姆的掉落物，粘糊糊的工业原料。",
+      buyPrice: 25, sellPrice: 5, iconName: 'Droplet'
+  },
+  [ItemType.POISON_SAC]: {
+      type: ItemType.POISON_SAC,
+      name: "毒腺",
+      category: ItemCategory.MATERIAL,
+      description: "危险的器官，可用于制作毒药。",
+      buyPrice: 80, sellPrice: 20, iconName: 'Skull'
+  },
+  [ItemType.SLIME_KING_BOX]: {
+      type: ItemType.SLIME_KING_BOX,
+      name: "史莱姆王宝箱",
+      category: ItemCategory.CONSUMABLE,
+      description: "击败史莱姆王的战利品，点击开启！",
+      buyPrice: 9999, sellPrice: 500, iconName: 'Package', rarity: 'RARE'
+  },
+  
+  // --- Blueprints ---
+  [ItemType.BLUEPRINT_SLIME_GEAR]: {
+      type: ItemType.BLUEPRINT_SLIME_GEAR,
+      name: "史莱姆装备图纸",
+      category: ItemCategory.BLUEPRINT,
+      description: "记载了如何将粘液硬化成武器装备的技术。",
+      buyPrice: 500, sellPrice: 100, iconName: 'FileText', rarity: 'UNCOMMON'
+  },
+
+  // --- Animal Byproducts ---
   [ItemType.LEATHER]: {
       type: ItemType.LEATHER,
       name: "皮革",

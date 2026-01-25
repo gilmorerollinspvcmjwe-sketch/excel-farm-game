@@ -18,20 +18,23 @@ import { DashboardView } from './components/screens/DashboardView';
 import { ExchangeView } from './components/screens/ExchangeView'; 
 import { FacilityManager } from './components/screens/FacilityManager'; 
 import { StaffView } from './components/screens/StaffView';
+import { ExplorationView } from './components/screens/ExplorationView';
+import { SmithyView } from './components/screens/SmithyView'; // NEW
 import { SeasonalReport } from './components/ui/SeasonalReport'; 
 import { QuestLog } from './components/ui/QuestLog'; 
 import { BossModeOverlay } from './components/ui/BossModeOverlay'; 
 import { ShareModal } from './components/ui/ShareModal'; 
-import { TutorialOverlay } from './components/ui/TutorialOverlay'; // New Import
+import { TutorialOverlay } from './components/ui/TutorialOverlay'; 
 import { loadGameConfig } from './services/configService';
 import { onAuthStateChange } from './services/authService'; 
 import { Loader2 } from 'lucide-react';
+import { openLootBox } from './systems/lootSystem';
 
 export default function App() {
   const {
     state,
     initializeGame,
-    startTutorial, // New from hook
+    startTutorial, 
     hydrateGame,
     setGamePhase,
     setAIProvider, 
@@ -64,6 +67,8 @@ export default function App() {
     handleManualFeed,
     handleHireWorker,
     handlePraiseWorker,
+    handleEquipItem, 
+    handleUnequipItem, 
     handleSetHotbarSlot,
     handleJumpToCell,
     handleBoxSelect,
@@ -101,10 +106,8 @@ export default function App() {
   const [pendingJumpId, setPendingJumpId] = useState<string | null>(null);
   const appContainerRef = useRef<HTMLDivElement>(null);
 
-  // --- GLOBAL KEY LISTENER FOR BOSS MODE ---
   useEffect(() => {
       const handleGlobalKeyDown = (e: KeyboardEvent) => {
-          // Toggle Boss Mode on ESC
           if (e.key === 'Escape') {
               if (showBossMode) {
                   setShowBossMode(false);
@@ -127,14 +130,12 @@ export default function App() {
       return () => window.removeEventListener('keydown', handleGlobalKeyDown);
   }, [showBossMode, state.showReport, showQuestLog, showShareModal, state.tutorial.isActive]);
 
-  // --- RESET VIEW ON MENU ---
   useEffect(() => {
       if (state.gamePhase === GamePhase.MAIN_MENU) {
           setActiveView('MAP');
       }
   }, [state.gamePhase]);
 
-  // --- SCREENSHOT HANDLER ---
   const handleShare = async () => {
       // @ts-ignore
       if (typeof html2canvas === 'undefined') {
@@ -142,7 +143,7 @@ export default function App() {
           return;
       }
       
-      const target = document.body; // Capture full body for context
+      const target = document.body; 
       
       try {
           addLog("正在生成截图...", { type: 'system' });
@@ -150,7 +151,6 @@ export default function App() {
           const canvas = await html2canvas(target, {
               useCORS: true,
               ignoreElements: (element) => {
-                  // Ignore existing modals or overlays to avoid recursion or clutter
                   return element.classList.contains('z-[100]') || element.classList.contains('z-[200]') || element.classList.contains('z-[9999]');
               }
           });
@@ -162,7 +162,6 @@ export default function App() {
       }
   };
 
-  // --- AUTH LISTENER ---
   useEffect(() => {
       const { data: { subscription } } = onAuthStateChange((user) => {
           if (user) {
@@ -195,7 +194,6 @@ export default function App() {
       init();
   }, []);
 
-  // --- AUTO-CENTER CAMERA & PENDING JUMPS ---
   useEffect(() => {
       if (state.gamePhase === GamePhase.PLAYING) {
           if (pendingJumpId && activeView === 'MAP') {
@@ -235,7 +233,33 @@ export default function App() {
       return state.quests.filter(q => !q.isClaimed);
   }, [state.quests]);
 
-  // --- RENDER ---
+  // WRAPPER FOR CELL CLICK TO DETECT OPERATIONS CENTER & SMITHY & DUNGEON
+  const onMapCellClick = (x: number, y: number, isMultiSelect: boolean) => {
+      const cell = state.grid[y][x];
+      
+      // If clicking own building
+      if (cell.ownerId === state.playerId && !state.selectedTool.startsWith('BUILD')) {
+          if (cell.type === CellType.OPERATIONS_CENTER) {
+              setActiveView('EXPLORATION');
+              return;
+          }
+          if (cell.type === CellType.SMITHY) {
+              setActiveView('SMITHY');
+              return;
+          }
+      }
+      
+      // If clicking Dungeon Entrance (regardless of owner, usually unowned)
+      // Must be visible
+      if (cell.type === CellType.DUNGEON_ENTRANCE && cell.visibility === 'VISIBLE' && !state.selectedTool.startsWith('BUILD')) {
+          setActiveView('EXPLORATION');
+          // Optionally set a "focus dungeon" state here if we want to auto-select it
+          // But ExplorationView scans the grid anyway.
+          return;
+      }
+
+      handleCellClick(x, y, isMultiSelect);
+  }
 
   if (!configLoaded) {
       return (
@@ -255,7 +279,7 @@ export default function App() {
         <MainMenu 
             onNewGame={() => setGamePhase(GamePhase.GAME_SETUP)} 
             onLoadGame={hydrateGame}
-            version="v1.3.2 (Optimized)" 
+            version="v1.3.3 (RPG Alpha)" 
             aiProvider={state.aiProvider}
             setAIProvider={setAIProvider}
             onMultiplayer={() => setGamePhase(GamePhase.LOBBY)} 
@@ -296,10 +320,8 @@ export default function App() {
   return (
     <div ref={appContainerRef} className="flex flex-col h-screen w-screen bg-white overflow-hidden text-gray-800 select-none font-sans relative">
       
-      {/* Boss Mode Overlay - Rendered conditionally on top */}
       {showBossMode && <BossModeOverlay />}
 
-      {/* Tutorial Overlay */}
       {state.tutorial.isActive && (
           <TutorialOverlay 
               state={state} 
@@ -308,15 +330,14 @@ export default function App() {
                   setState(prev => ({ 
                       ...prev, 
                       tutorial: { ...prev.tutorial, isActive: false, isComplete: true },
-                      gamePhase: GamePhase.MAIN_MENU // Go back to menu after tutorial
+                      gamePhase: GamePhase.MAIN_MENU 
                   }));
-                  setActiveView('MAP'); // Explicitly reset view upon tutorial completion
+                  setActiveView('MAP'); 
                   addLog("教程已完成！", { type: 'system', severity: 'success' });
               }}
           />
       )}
 
-      {/* Modals */}
       {state.showReport && (
           <SeasonalReport 
               season={state.environment.currentSeason} 
@@ -386,13 +407,22 @@ export default function App() {
         hasBase={state.hasBase}
         onViewChange={(view) => setActiveView(view as any)} 
         activeView={activeView} 
+        // NEW: Handler for opening boxes
+        onOpenBox={(itemId) => {
+            const res = openLootBox(state, itemId);
+            if (res.success) {
+                setState(res.newState);
+                addLog(`${res.message} 获得: ${res.rewards.join(', ')}`, { severity: 'success' });
+            } else {
+                addLog(res.message, { severity: 'warning' });
+            }
+        }}
       />
 
       <StatsBar resources={state.resources} landCount={landCount} />
 
       <div className="flex flex-1 overflow-hidden relative bg-[#f3f2f1]">
         
-        {/* DASHBOARD VIEW */}
         <div className={`w-full h-full ${activeView === 'DASHBOARD' ? 'block' : 'hidden'}`}>
             <DashboardView 
                 resources={state.resources} 
@@ -402,14 +432,13 @@ export default function App() {
             />
         </div>
 
-        {/* MAP VIEW GROUP (Includes Sidebar & Toolbar) - Kept mounted to preserve scroll */}
         <div className={`w-full h-full flex ${activeView === 'MAP' ? '' : 'hidden'}`}>
             <GridMap
               grid={state.grid}
               selectedCell={state.selectedCells.length > 0 ? state.selectedCells[state.selectedCells.length - 1] : null}
               selectedCells={state.selectedCells}
               gamePhase={state.gamePhase}
-              onCellClick={handleCellClick}
+              onCellClick={onMapCellClick} 
               onSpawnSelect={handleSpawnSelect}
               onBoxSelect={handleBoxSelect}
               onJumpToCamp={handleJumpToCamp}
@@ -473,7 +502,6 @@ export default function App() {
             )}
         </div>
 
-        {/* EXCHANGE VIEW */}
         <div className={`w-full h-full ${activeView === 'EXCHANGE' ? 'block' : 'hidden'}`}>
             <ExchangeView 
                 resources={state.resources}
@@ -488,7 +516,6 @@ export default function App() {
             />
         </div>
 
-        {/* MANAGEMENT VIEW */}
         <div className={`w-full h-full ${activeView === 'MANAGEMENT' ? 'block' : 'hidden'}`}>
             <FacilityManager 
                 state={state} 
@@ -501,7 +528,6 @@ export default function App() {
             />
         </div>
 
-        {/* STAFF VIEW */}
         <div className={`w-full h-full ${activeView === 'STAFF' ? 'block' : 'hidden'}`}>
             <StaffView 
                 workers={state.workers} 
@@ -512,15 +538,32 @@ export default function App() {
                 onFireWorker={handleFireWorker}
                 onManualFeed={handleManualFeed}
                 onPraiseWorker={handlePraiseWorker}
+                onEquipItem={handleEquipItem}
+                onUnequipItem={handleUnequipItem}
                 onJumpToCell={(id: string) => {
                     setPendingJumpId(id);
                     setActiveView('MAP');
                 }}
             />
         </div>
+
+        <div className={`w-full h-full ${activeView === 'EXPLORATION' ? 'block' : 'hidden'}`}>
+            <ExplorationView 
+                state={state} 
+                setState={setState} 
+                addLog={addLog}
+            />
+        </div>
+
+        <div className={`w-full h-full ${activeView === 'SMITHY' ? 'block' : 'hidden'}`}>
+            <SmithyView 
+                state={state} 
+                setState={setState} 
+                addLog={addLog}
+            />
+        </div>
         
-        {/* CHATBOX */}
-        {state.gamePhase === GamePhase.PLAYING && (
+        {state.gamePhase === GamePhase.PLAYING && activeView !== 'EXPLORATION' && activeView !== 'SMITHY' && (
             <ChatBox 
               logs={state.logs} 
               onJumpToCell={(id) => {

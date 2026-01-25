@@ -7,7 +7,7 @@ import {
   IconFarm, IconBarn, IconHouse, IconWarehouse, IconCompost, IconMarket, IconWell,
   IconBuild
 } from '../Icons';
-import { Flag, CheckCircle2, Zap, Battery, Users, Heart, Coins, Trees, Package, Landmark } from 'lucide-react';
+import { Flag, CheckCircle2, Zap, Battery, Users, Heart, Coins, Trees, Package, Landmark, Anvil } from 'lucide-react';
 import { DynamicIcon } from '../Icons';
 
 interface RibbonProps {
@@ -25,12 +25,13 @@ interface RibbonProps {
   hasBase?: boolean;
   onViewChange: (view: 'MAP' | 'STAFF' | 'MANAGEMENT') => void;
   activeView: string;
+  onOpenBox?: (itemId: string) => void; // NEW
 }
 
 export const Ribbon: React.FC<RibbonProps> = ({ 
     gamePhase, resources, unlockedTechs, resourceHistory, workers, maxPopulation,
     onPlant, onHarvest, onBuild, onUnlockTech, onDevCheat, hasBase = true,
-    onViewChange, activeView
+    onViewChange, activeView, onOpenBox
 }) => {
   const [activeTab, setActiveTab] = useState<'home' | 'build' | 'tech'>('home');
   const [cheatClickCount, setCheatClickCount] = useState(0);
@@ -66,6 +67,7 @@ export const Ribbon: React.FC<RibbonProps> = ({
         case CellType.WELL: return <IconWell />;
         case CellType.CAMP: return <Flag size={14} className="text-blue-600" />;
         case CellType.MUSEUM: return <Landmark size={14} className="text-amber-600" />;
+        case CellType.SMITHY: return <Anvil size={14} className="text-slate-600" />;
         default: return <IconBuild />;
     }
   };
@@ -80,6 +82,7 @@ export const Ribbon: React.FC<RibbonProps> = ({
           [ItemCategory.ANIMAL]: '动物',
           [ItemCategory.CONSUMABLE]: '消耗品',
           [ItemCategory.ARTIFACT]: '奇珍',
+          [ItemCategory.BLUEPRINT]: '图纸',
       };
       return map[cat] || cat;
   };
@@ -134,11 +137,12 @@ export const Ribbon: React.FC<RibbonProps> = ({
 
             const categoryOrder: string[] = [
                 ItemCategory.ARTIFACT,
+                ItemCategory.CONSUMABLE, // Moved up for accessibility
+                ItemCategory.BLUEPRINT,
                 ItemCategory.CROP,
                 ItemCategory.PRODUCT,
                 ItemCategory.FOOD,
                 ItemCategory.MATERIAL,
-                ItemCategory.CONSUMABLE,
                 ItemCategory.SEED,
                 ItemCategory.ANIMAL
             ];
@@ -153,17 +157,22 @@ export const Ribbon: React.FC<RibbonProps> = ({
 
             return (
                  <div className="flex space-x-6 px-4 h-full items-center overflow-x-auto custom-scrollbar">
-                     {/* REMOVED: Basic Resources Block (Gold/Wood) - Gold is in StatsBar, Wood moved to Inventory below */}
-
                      {sortedCategories.map((cat) => (
                          <div key={cat} className="flex flex-col h-full justify-center border-r border-gray-300 pr-4 last:border-0 flex-shrink-0">
                              <div className="flex space-x-2">
                                  {groupedInventory[cat].map(entry => {
                                      const itemDef = ITEMS[entry.item];
                                      const rarityStyle = getRarityStyle(itemDef.rarity);
+                                     // Clickable for CONSUMABLES (like Boxes)
+                                     const isUsable = cat === ItemCategory.CONSUMABLE && onOpenBox;
                                      
                                      return (
-                                        <div key={entry.item} className={`flex flex-col items-center justify-center p-1 rounded w-[50px] h-[50px] border shadow-sm relative group hover:scale-105 transition-all ${rarityStyle}`} title={`${itemDef.name}\n${itemDef.description || ''}`}>
+                                        <div 
+                                            key={entry.item} 
+                                            onClick={() => isUsable ? onOpenBox && onOpenBox(entry.item) : null}
+                                            className={`flex flex-col items-center justify-center p-1 rounded w-[50px] h-[50px] border shadow-sm relative group hover:scale-105 transition-all ${rarityStyle} ${isUsable ? 'cursor-pointer hover:ring-2 ring-blue-300' : ''}`} 
+                                            title={`${itemDef.name}\n${itemDef.description || ''}`}
+                                        >
                                             {itemDef.iconName ? (
                                                 <div className="absolute top-1 right-1 opacity-20 group-hover:opacity-100 transition-all">
                                                     <DynamicIcon name={itemDef.iconName} size={16} className="text-gray-600"/>
@@ -193,6 +202,7 @@ export const Ribbon: React.FC<RibbonProps> = ({
             const categories = {
                 [BuildingCategory.FOOD]: "生产",
                 [BuildingCategory.RESOURCE]: "资源",
+                [BuildingCategory.INDUSTRY]: "工业",
                 [BuildingCategory.INFRA]: "设施",
                 [BuildingCategory.COMMERCIAL]: "商业",
                 [BuildingCategory.CIVIC]: "文化"

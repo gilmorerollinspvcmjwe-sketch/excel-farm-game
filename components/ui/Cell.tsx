@@ -2,7 +2,7 @@
 import React, { useMemo } from 'react';
 import { CellData, CellType, VisibilityState, TerrainType, BiomeType, DisasterType, MapOverlay, EffectEvent, HazardType, AnimalTag, SoilState } from '../../types';
 import { BUILDINGS, ITEMS } from '../../data/gameData';
-import { Flag, Mountain, Trees, Waves, PackageCheck, Utensils, Zap, Flame, Hammer, User, AlertTriangle, Snowflake, Sun } from 'lucide-react';
+import { Flag, Mountain, Trees, Waves, PackageCheck, Utensils, Zap, Flame, Hammer, User, AlertTriangle, Snowflake, Sun, Castle, Skull } from 'lucide-react';
 import { FloatingBubble } from './FloatingBubble';
 import { RoamingAnimal } from './RoamingAnimal';
 
@@ -24,6 +24,7 @@ const getLabelCN = (key: string): string => {
   if (ITEMS[key]) return ITEMS[key].name;
   if (key === CellType.EMPTY) return '';
   if (key === CellType.CONSTRUCTION) return '施工中';
+  if (key === CellType.DUNGEON_ENTRANCE) return '危险区域';
   return key;
 };
 
@@ -55,6 +56,8 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
 
     if (cell.visibility === VisibilityState.HIDDEN) return `bg-slate-200`; 
     
+    if (cell.type === CellType.DUNGEON_ENTRANCE) return "bg-purple-900"; // Dungeon Dark BG
+
     if (playerId && cell.ownerId !== playerId && cell.type === CellType.EMPTY) {
         return "bg-gray-200"; 
     }
@@ -108,6 +111,7 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
     else if (cell.type === CellType.CAMP) { y += 14; sideColor = '#fcd34d'; } // amber-300
     else if (cell.type === CellType.MUSEUM) { y += 16; sideColor = '#f59e0b'; } // amber-500
     else if (cell.type === CellType.FISHING_HUT) { y += 6; sideColor = '#93c5fd'; } // blue-300
+    else if (cell.type === CellType.DUNGEON_ENTRANCE) { y += 8; sideColor = '#581c87'; } // purple-900
     else if (( [CellType.BARN, CellType.HOUSE, CellType.WAREHOUSE, CellType.SAWMILL, CellType.KITCHEN] as string[] ).includes(cell.type)) { 
         y += 10; sideColor = '#d1d5db'; // gray-300
     }
@@ -174,6 +178,15 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
     if (minimal) return null;
     if (cell.visibility === VisibilityState.HIDDEN) return null;
     if (isMerged && !isMaster) return null;
+
+    if (cell.type === CellType.DUNGEON_ENTRANCE) {
+        return (
+            <div className="flex flex-col items-center justify-center h-full text-purple-200 animate-pulse">
+                <Castle size={28} className="drop-shadow-lg filter"/>
+                <div className="absolute top-1 right-1"><Skull size={10} className="text-red-400"/></div>
+            </div>
+        );
+    }
 
     if (cell.type === CellType.CONSTRUCTION && cell.constructionData) {
         const { currentProgress, totalDuration } = cell.constructionData;
@@ -253,6 +266,10 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
         }
     }
 
+    if (cell.type === CellType.DUNGEON_ENTRANCE) {
+        label = "副本入口";
+    }
+
     if (overlayMode === MapOverlay.ZONES) {
         label = ""; 
     }
@@ -269,7 +286,7 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
     let progressPct = 0;
     let progressColor = "bg-green-500";
 
-    if (!isReady && cell.type !== CellType.CONSTRUCTION && overlayMode !== MapOverlay.ZONES) {
+    if (!isReady && cell.type !== CellType.CONSTRUCTION && cell.type !== CellType.DUNGEON_ENTRANCE && overlayMode !== MapOverlay.ZONES) {
         if (cell.item && cell.growth > 0) {
             showProgress = true;
             progressPct = cell.growth;
@@ -357,7 +374,7 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
             ) : (
                 <>
                     {label && (
-                        <span className={`text-[12px] font-bold text-slate-700 truncate ${isReady ? 'text-green-700' : ''} mb-4 pointer-events-none ${overlayMode === MapOverlay.ZONES ? 'bg-white/80 px-1 rounded shadow-sm text-black' : ''}`}>
+                        <span className={`text-[12px] font-bold text-slate-700 truncate ${isReady ? 'text-green-700' : ''} mb-4 pointer-events-none ${overlayMode === MapOverlay.ZONES ? 'bg-white/80 px-1 rounded shadow-sm text-black' : ''} ${cell.type === CellType.DUNGEON_ENTRANCE ? 'text-purple-100' : ''}`}>
                             {label}
                         </span>
                     )}

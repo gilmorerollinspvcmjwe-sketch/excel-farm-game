@@ -16,6 +16,9 @@ export const CellType = {
   MUSEUM: 'MUSEUM', 
   CLINIC: 'CLINIC', 
   KITCHEN: 'KITCHEN',
+  SMITHY: 'SMITHY',           // NEW
+  OPERATIONS_CENTER: 'OPERATIONS_CENTER',
+  DUNGEON_ENTRANCE: 'DUNGEON_ENTRANCE',
 } as const;
 export type CellType = typeof CellType[keyof typeof CellType] | string;
 
@@ -37,11 +40,21 @@ export const ItemType = {
   WATER: 'WATER',
   COAL: 'COAL',
   IRON_ORE: 'IRON_ORE',
+  COPPER_ORE: 'COPPER_ORE',
   HERB: 'HERB',
   FIBER: 'FIBER',
   MANURE: 'MANURE', 
+  GOLD: 'GOLD', // Added for loot tables
   
-  // --- Animal Byproducts (New) ---
+  // --- Monster Drops ---
+  SLIME_GEL: 'SLIME_GEL',
+  POISON_SAC: 'POISON_SAC',
+  SLIME_KING_BOX: 'SLIME_KING_BOX',
+  
+  // --- Blueprints (New) ---
+  BLUEPRINT_SLIME_GEAR: 'BLUEPRINT_SLIME_GEAR',
+
+  // --- Animal Byproducts ---
   LEATHER: 'LEATHER',
   FEATHER: 'FEATHER',
   BONE: 'BONE',
@@ -52,10 +65,10 @@ export const ItemType = {
   CARROT: 'CARROT',
   
   // --- New Biome Crops ---
-  YUCCA: 'YUCCA',           // Desert Material/Food
-  FIRE_PEPPER: 'FIRE_PEPPER', // Desert Crop
-  SNOW_LOTUS: 'SNOW_LOTUS',   // Snow Medicine
-  FROZEN_FRUIT: 'FROZEN_FRUIT', // Snow Food
+  YUCCA: 'YUCCA',           
+  FIRE_PEPPER: 'FIRE_PEPPER', 
+  SNOW_LOTUS: 'SNOW_LOTUS',   
+  FROZEN_FRUIT: 'FROZEN_FRUIT', 
   
   // --- Premium Crops (Tier 2) ---
   WHEAT_PREM: 'WHEAT_PREM',
@@ -95,12 +108,12 @@ export const ItemType = {
 
   // --- Products ---
   EGG: 'EGG',
-  DUCK_FEATHER: 'DUCK_FEATHER', // Kept for compat, mapped to FEATHER in loot
+  DUCK_FEATHER: 'DUCK_FEATHER',
   WOOL: 'WOOL',
   MILK: 'MILK',
   TRUFFLE: 'TRUFFLE',
 
-  // --- Meats (New) ---
+  // --- Meats ---
   CHICKEN_MEAT: 'CHICKEN_MEAT',
   DUCK_MEAT: 'DUCK_MEAT',
   PORK: 'PORK',
@@ -152,7 +165,8 @@ export const ItemCategory = {
   BAIT: 'BAIT',
   ARTIFACT: 'ARTIFACT',
   MEDICINE: 'MEDICINE',
-  CUISINE: 'CUISINE'
+  CUISINE: 'CUISINE',
+  BLUEPRINT: 'BLUEPRINT' // NEW
 } as const;
 export type ItemCategory = typeof ItemCategory[keyof typeof ItemCategory] | string;
 
@@ -249,7 +263,7 @@ export enum MapOverlay {
     RICHNESS = 'RICHNESS',
     OWNERSHIP = 'OWNERSHIP',
     ZONES = 'ZONES',
-    ELEVATION = 'ELEVATION' // NEW
+    ELEVATION = 'ELEVATION'
 }
 
 export enum ZonePolicy {
@@ -286,15 +300,22 @@ export enum FoodTag {
     FRUIT = 'FRUIT'
 }
 
-// --- NEW ANIMAL TAGS ---
 export enum AnimalTag {
-    MAMMAL = 'MAMMAL', // 哺乳类
-    BIRD = 'BIRD',     // 鸟类
-    HERD = 'HERD',     // 群居
-    SOLITARY = 'SOLITARY', // 独居
-    FORAGER = 'FORAGER', // 觅食者
-    LARGE = 'LARGE',   // 大型
-    SMALL = 'SMALL',   // 小型
-    CUTE = 'CUTE',     // 可爱
-    DIRTY = 'DIRTY'    // 喜脏
+    MAMMAL = 'MAMMAL', 
+    BIRD = 'BIRD',     
+    HERD = 'HERD',     
+    SOLITARY = 'SOLITARY', 
+    FORAGER = 'FORAGER', 
+    LARGE = 'LARGE',   
+    SMALL = 'SMALL',   
+    CUTE = 'CUTE',     
+    DIRTY = 'DIRTY'    
+}
+
+export enum ExpeditionStatus {
+    PREPARING = 'PREPARING', 
+    ONGOING = 'ONGOING',     
+    RETURNING = 'RETURNING', 
+    COMPLETED = 'COMPLETED', 
+    FAILED = 'FAILED'        
 }

@@ -1,5 +1,6 @@
 
 import { ItemType, ItemCategory, FoodTag, AnimalTag } from './enums';
+import { EquipmentInstance } from './rpg';
 
 export interface ResourceState {
   gold: number;
@@ -7,6 +8,7 @@ export interface ResourceState {
   stamina: number;
   maxStamina: number;
   inventory: Partial<Record<ItemType, number>>;
+  equipment: EquipmentInstance[]; // New: Equipment Vault (Unstackable)
   foodAllowList: Partial<Record<ItemType, boolean>>; // Controls what can be eaten
   storageUsed: number;
   storageCapacity: number;

@@ -130,6 +130,17 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     workerCapacity: 1,
     buildTime: 2
   },
+  [CellType.SMITHY]: {
+    type: CellType.SMITHY,
+    name: "铁匠铺",
+    category: BuildingCategory.INDUSTRY,
+    cost: { gold: 500, wood: 200 }, // Implicit stone req in builder
+    description: "打造装备。",
+    effectDescription: "解锁装备锻造功能。",
+    workerCapacity: 1,
+    buildTime: 3,
+    iconName: 'Anvil'
+  },
   [CellType.TAVERN]: {
     type: CellType.TAVERN,
     name: "酒馆",
@@ -175,6 +186,18 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     workerCapacity: 1,
     buildTime: 5,
     iconName: 'Landmark'
+  },
+  [CellType.OPERATIONS_CENTER]: {
+    type: CellType.OPERATIONS_CENTER,
+    name: "作战部",
+    category: BuildingCategory.INFRA,
+    cost: { gold: 800, wood: 400 },
+    description: "处理外部业务危机的指挥中心。",
+    effectDescription: "允许派遣员工外出探险。",
+    requiredTech: "LOGISTICS_1",
+    workerCapacity: 0, 
+    buildTime: 3,
+    iconName: 'Swords'
   }
 };
 

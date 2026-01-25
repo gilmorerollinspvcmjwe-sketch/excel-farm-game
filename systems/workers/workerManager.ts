@@ -3,6 +3,7 @@ import { GameState, WorkerData, ItemType, CellType, ItemCategory, FoodTag } from
 import { ITEMS } from '../../data/items';
 import { BIO_DATA, getRandomTrait } from '../../data/traits';
 import { calculateMaxSatiety, getRandomPersonality, getRandomFood } from './utils';
+import { createInitialRPGData } from '../rpg/rpgSystem';
 
 const getRandomTags = (count: number, exclude: FoodTag[] = []): FoodTag[] => {
     const allTags = Object.values(FoodTag);
@@ -51,6 +52,9 @@ export const generateCandidates = (count: number, day: number): WorkerData[] => 
         const likedTags = getRandomTags(Math.random() > 0.5 ? 2 : 1);
         const dislikedTags = getRandomTags(1, likedTags);
 
+        // RPG Data Initialization
+        const rpgData = createInitialRPGData('NOVICE');
+
         candidates.push({
             id: `WK-${Date.now()}-${i}`,
             name: `${lastName}${firstName}`,
@@ -75,7 +79,8 @@ export const generateCandidates = (count: number, day: number): WorkerData[] => 
             favoriteFood: getRandomFood(),
             likedTags,
             dislikedTags,
-            diaryHistory: [{ day: day, content: "在酒馆等待工作机会。" }]
+            diaryHistory: [{ day: day, content: "在酒馆等待工作机会。" }],
+            rpg: rpgData
         });
     }
     return candidates;
@@ -103,6 +108,9 @@ export const hireWorker = (state: GameState, candidateId: string): { success: bo
         id: `WK-${Date.now().toString().slice(-6)}`, 
         diaryHistory: [{ day: state.day, content: "入职第一天。希望能吃饱饭。" }] 
     };
+
+    // Ensure older workers (if loaded from save without RPG data) get patched (optional, or handle in display)
+    // Here we ensure new hires always have it.
 
     return {
         success: true,

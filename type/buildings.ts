@@ -108,6 +108,7 @@ export interface CellData {
   preferredSeed?: ItemType;
   fishingData?: FishingData; 
   processingData?: ProcessingData; 
+  dungeonId?: string; // NEW: Track which dungeon this entrance leads to
 }
 
 export interface BuildingCost {

@@ -22,7 +22,8 @@ import * as QuestSystem from '../systems/questSystem';
 import { registerItem } from '../data/items';
 import { registerBuilding, registerTech } from '../data/gameData';
 import { getCurrentUser } from '../services/authService';
-import * as WorkerSystem from '../systems/workerSystem'; // Import
+import * as WorkerSystem from '../systems/workerSystem';
+import { createEquipmentInstance } from '../systems/rpg/equipmentSystem';
 
 const defaultMapConfig: MapConfig = {
     width: 20,
@@ -78,6 +79,7 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
       stamina: 100,
       maxStamina: 100,
       inventory: { [ItemType.WHEAT_SEED]: 2 },
+      equipment: [], // Initial empty vault
       foodAllowList: {}, 
       storageUsed: 2,
       storageCapacity: 50, 
@@ -101,6 +103,9 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
     // Quest Init
     quests: [],
     completedQuestIds: [],
+
+    // RPG System
+    activeExpeditions: [],
 
     network: NetworkSystem.initialNetworkState,
     mapConfig: config,
@@ -200,6 +205,11 @@ export function useGameInit() {
         // Initialize Quests
         const questState = QuestSystem.initializeQuests(newState);
         
+        // Add Starter Equipment to Vault
+        const starterGearIds = ['RUSTY_SWORD', 'CLOTH_TUNIC', 'WORK_GLOVES', 'STRAW_HAT'];
+        const starterGear = starterGearIds.map(id => createEquipmentInstance(id)).filter(i => i !== null) as any[];
+        questState.resources.equipment = starterGear;
+
         setState(questState);
 
         setTimeout(() => {
@@ -209,8 +219,6 @@ export function useGameInit() {
             
             for(let ry = 0; ry < grid.length; ry++) {
                 for(let rx = 0; rx < grid[0].length; rx++) {
-                    // For standard game, limited start. 
-                    // For Tutorial, we might override this later in startTutorial logic, but here is base.
                     if (Math.abs(ry - startY) <= 1 && Math.abs(rx - startX) <= 1) {
                          grid[ry][rx].ownerId = currentPlayerId;
                          grid[ry][rx].visibility = VisibilityState.VISIBLE;
@@ -230,7 +238,7 @@ export function useGameInit() {
                     timestamp: 'System',
                     message: activeMods.length > 0 
                         ? `欢迎来到新表格。已加载 ${activeMods.length} 个自定义模组。`
-                        : '欢迎来到新表格。请点击下方“建设”或使用快捷键 7 建立你的农场。',
+                        : '欢迎来到新表格。请点击下方“建设”或使用快捷键 7 建立你的农场。已发放新手装备包。',
                     type: 'system'
                 }]
             }));
@@ -255,10 +263,9 @@ export function useGameInit() {
         const newState = getInitialState(tutorialConfig);
         newState.aiProvider = currentAI;
         newState.playerId = currentPlayerId;
-        newState.gamePhase = GamePhase.PLAYING; // Use Playing phase but with overlay
-        newState.hasBase = true; // Assume base exists for tutorials
+        newState.gamePhase = GamePhase.PLAYING; 
+        newState.hasBase = true; 
         
-        // Init Tutorial State
         newState.tutorial = {
             isActive: true,
             scriptId: scriptId,
@@ -266,68 +273,59 @@ export function useGameInit() {
             isComplete: false
         };
 
-        // Specific Setup based on Script
         if (scriptId === 'FARMING') {
             newState.resources.inventory = { [ItemType.WHEAT_SEED]: 5 };
-            newState.unlockedTechs = ['LOGISTICS_1']; // Unlock Well
-            // Ensure BUILD is in hotbar for the first step
+            newState.unlockedTechs = ['LOGISTICS_1']; 
             newState.hotbar = [ToolType.CURSOR, ToolType.HOE, ToolType.WATER, ItemType.WHEAT_SEED, ToolType.HARVEST, ToolType.GATHER, ToolType.BUILD, null];
         } else if (scriptId === 'RANCHING') {
             newState.resources.inventory = { [ItemType.CHICKEN]: 1, [ItemType.FEED]: 10 };
             newState.resources.gold = 500;
             newState.resources.wood = 500;
-            // UPDATE: Move Build to Slot 7 (Index 6) to match description
             newState.hotbar = [ToolType.CURSOR, null, ItemType.CHICKEN, ToolType.FEED, null, null, ToolType.BUILD, null];
-            newState.unlockedTechs = ['AGRICULTURE_1']; // Unlock Barn
+            newState.unlockedTechs = ['AGRICULTURE_1']; 
         } else if (scriptId === 'HR') {
             newState.resources.gold = 1000;
             newState.resources.wood = 1000;
-            newState.resources.stamina = 5; // Sim exhausted
-            // Provide Wheat (to forbid) and Berries (to feed)
+            newState.resources.stamina = 5; 
             newState.resources.inventory = { [ItemType.WHEAT]: 10, [ItemType.BERRY]: 10 };
-            newState.candidates = WorkerSystem.generateCandidates(3, 1); // Pre-gen candidates
+            newState.candidates = WorkerSystem.generateCandidates(3, 1); 
             newState.hotbar = [ToolType.CURSOR, null, null, null, null, null, null, null];
         }
 
-        // Generate Map immediately
         const { grid } = MapGenerator.generateWorld(tutorialConfig);
-        // Force clear map to plains
         for(let r=0; r<10; r++) {
             for(let c=0; c<10; c++) {
                 grid[r][c].ownerId = currentPlayerId;
                 grid[r][c].visibility = VisibilityState.VISIBLE;
-                
-                // Pre-build Camp for all tutorials
                 if (r === 4 && c === 4) {
                     grid[r][c].type = CellType.CAMP;
                 }
-
-                // Pre-build for HR tutorial
                 if (scriptId === 'HR' && r === 4 && c === 2) {
                     grid[r][c].type = CellType.FARM;
                     grid[r][c].soilState = SoilState.TILLED; 
-                    grid[r][c].item = ItemType.WHEAT; // Pre-planted
+                    grid[r][c].item = ItemType.WHEAT; 
                     grid[r][c].growth = 50;
                 }
-
-                // Farming tutorial starts with empty land to teach building
             }
         }
 
         newState.grid = grid;
-        newState.selectedCells = [{x: 4, y: 4}]; // Center on Camp
+        newState.selectedCells = [{x: 4, y: 4}]; 
 
         setState(newState);
     };
 
-    // Used for Loading Save
     const hydrateGame = (saveData: any) => {
         const base = getInitialState(saveData.mapConfig || defaultMapConfig);
         const preservedNetwork = state.network.isConnected ? state.network : NetworkSystem.initialNetworkState;
 
+        // Ensure equipment vault is initialized if loading old save
+        const equipment = saveData.resources?.equipment || [];
+
         const restoredState: GameState = {
             ...base,
             ...saveData,
+            resources: { ...base.resources, ...saveData.resources, equipment },
             gamePhase: GamePhase.PLAYING,
             network: preservedNetwork,
             playerId: state.playerId, 

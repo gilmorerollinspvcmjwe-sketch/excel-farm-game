@@ -311,7 +311,6 @@ export const generateWorld = (config: MapConfig): GeneratorOutput => {
   }
 
   // --- Start Location Algorithm ---
-  // Find best Plains spot, BIASED towards center
   let bestScore = -Infinity;
   const centerX = Math.floor(width / 2);
   const centerY = Math.floor(height / 2);
@@ -322,14 +321,12 @@ export const generateWorld = (config: MapConfig): GeneratorOutput => {
       for (let c = 1; c < width - 1; c++) {
           const center = grid[r][c];
           if (center.terrain !== TerrainType.PLAINS) continue;
-          if (center.hazardType !== HazardType.NONE) continue; // Don't start on hazard
+          if (center.hazardType !== HazardType.NONE) continue; 
 
           let totalFertility = 0;
           let blockedNeighbors = 0;
 
-          // Calculate distance from center (Max dist approx sqrt((w/2)^2 + (h/2)^2))
           const dist = Math.sqrt(Math.pow(c - centerX, 2) + Math.pow(r - centerY, 2));
-          // Center bias penalty
           const distancePenalty = dist * 20; 
 
           for (let nr = r - 1; nr <= r + 1; nr++) {
@@ -351,7 +348,7 @@ export const generateWorld = (config: MapConfig): GeneratorOutput => {
       }
   }
   
-  // Force clearing safe zone
+  // Force clearing safe zone (3x3)
   const safeRadius = 1;
   for(let dy = -safeRadius; dy <= safeRadius; dy++){
       for(let dx = -safeRadius; dx <= safeRadius; dx++){
@@ -360,8 +357,46 @@ export const generateWorld = (config: MapConfig): GeneratorOutput => {
           if (grid[ny] && grid[ny][nx]) {
               grid[ny][nx].terrain = TerrainType.PLAINS;
               grid[ny][nx].biome = BiomeType.GRASSLAND;
-              grid[ny][nx].hazardType = HazardType.NONE; // Clear hazards
+              grid[ny][nx].hazardType = HazardType.NONE; 
           }
+      }
+  }
+
+  // --- SPAWN DUNGEON ENTRANCE (Slime Plains) ---
+  // Try to find a spot at radius 2 or 3 from bestX, bestY
+  let dungeonSpawned = false;
+  const spawnRadii = [2, 3, 4];
+  
+  for (const r of spawnRadii) {
+      if (dungeonSpawned) break;
+      // Check coordinates at distance r
+      const candidates: {x: number, y: number}[] = [];
+      for (let y = -r; y <= r; y++) {
+          for (let x = -r; x <= r; x++) {
+              if (Math.abs(x) !== r && Math.abs(y) !== r) continue; // Only ring
+              const cx = bestX + x;
+              const cy = bestY + y;
+              if (cx >= 0 && cx < width && cy >= 0 && cy < height) {
+                  // Must be empty, no hazard, preferably land
+                  const cell = grid[cy][cx];
+                  if (cell.type === CellType.EMPTY && cell.hazardType === HazardType.NONE && cell.terrain !== TerrainType.WATER) {
+                      candidates.push({x: cx, y: cy});
+                  }
+              }
+          }
+      }
+      
+      if (candidates.length > 0) {
+          // Pick random
+          const chosen = candidates[Math.floor(rng.next() * candidates.length)];
+          grid[chosen.y][chosen.x].type = CellType.DUNGEON_ENTRANCE;
+          grid[chosen.y][chosen.x].dungeonId = 'DUNGEON_SLIME_PLAINS';
+          grid[chosen.y][chosen.x].visibility = VisibilityState.VISIBLE; // Make it visible initially or let them explore? 
+          // Prompt says "discovered by player exploration". But to make it easier to find in "ring outside 3x3", let's leave it hidden but ensure it's there. 
+          // Actually, if it's hidden, user might not find it easily. 
+          // Let's set it to hidden, but close enough to explore.
+          grid[chosen.y][chosen.x].visibility = VisibilityState.HIDDEN;
+          dungeonSpawned = true;
       }
   }
 

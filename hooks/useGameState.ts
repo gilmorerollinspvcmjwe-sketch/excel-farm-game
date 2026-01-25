@@ -35,6 +35,7 @@ import { useMultiplayer } from './useMultiplayer';
 import { useZoneManager } from './useZoneManager';
 import { usePlayerTools } from './usePlayerTools';
 import { useWorkerManager } from './useWorkerManager';
+import { processDailyExpeditions } from '../systems/rpg/expeditionSystem'; // NEW IMPORT
 
 export function useGameState() {
     const { state, setState, initializeGame, startTutorial, hydrateGame, setGamePhase, setAIProvider } = useGameInit();
@@ -93,7 +94,8 @@ export function useGameState() {
     const { handleBuild, handlePlant, handleHarvest, selectTool, selectSeed, handleSetHotbarSlot } = usePlayerTools(setState, addLog);
     const { 
         handleRecruitWorker, handleHireWorker, handleAssignWorker, handleFireWorker, 
-        handleRenameWorker, handleManualFeed, handlePraiseWorker 
+        handleRenameWorker, handleManualFeed, handlePraiseWorker,
+        handleEquipItem, handleUnequipItem
     } = useWorkerManager(state, setState, addLog, syncNetworkWorker, syncNetworkCell);
 
     // --- CLEANUP EFFECTS (BUBBLE FIX) ---
@@ -316,12 +318,34 @@ export function useGameState() {
             const nextDay = currentDay + 1;
             const hasAuthority = prev.network.isConnected ? prev.network.isHost : true;
             
+            // 1. Process Farming & Base (Legacy System)
             const { newGrid, newResources, structuredLogs, updatedWorkers, effects, statsUpdate } = FarmingSystem.processDayCycle(
                 prev.grid, prev.resources, environmentState, prev.zones, prev.workers, prev.playerId, hasAuthority 
             );
 
+            // 2. Process RPG Expeditions (New System)
+            // We pass the "intermediate" state from FarmingSystem into ExpeditionSystem
+            let nextState: GameState = {
+                ...prev,
+                grid: newGrid,
+                resources: { ...newResources, stamina: newResources.maxStamina }, // Reset Stamina
+                workers: updatedWorkers,
+                environment: environmentState,
+                activeEffects: [...prev.activeEffects, ...effects],
+                // Temp update for logs/stats, will finalize below
+                logs: prev.logs, 
+                currentSeasonStats: prev.currentSeasonStats, 
+            };
+
+            // Run Expedition Tick
+            nextState = processDailyExpeditions(nextState);
+
+            // 3. Finalize Logs & Sync
             if (prev.network.isConnected && prev.network.isHost && prev.network.roomId) {
-                updatedWorkers.forEach(w => NetworkSystem.syncWorker(prev.network.roomId!, w, prev.playerId));
+                // Sync workers that might have been updated by Farming OR Expedition (e.g. HP loss)
+                // Optimization: Only sync changed? For now sync all to be safe or rely on individual updates.
+                // The FarmingSystem returns `updatedWorkers`. ExpeditionSystem modifies `nextState.workers`.
+                nextState.workers.forEach(w => NetworkSystem.syncWorker(prev.network.roomId!, w, prev.playerId));
             }
 
             const newDayLogs: LogEntry[] = [{
@@ -341,6 +365,10 @@ export function useGameState() {
                 cellId: log.cellId
             }));
             
+            // Add Expedition Logs
+            // The `processDailyExpeditions` pushed logs to `nextState.activeExpeditions[].logs`. 
+            
+            // Generate New Candidates logic
             let newCandidates = prev.candidates;
             let newLastRefreshDay = prev.lastTavernRefreshDay;
             const hasTavern = newGrid?.flat().some(c => c.type === CellType.TAVERN);
@@ -368,7 +396,7 @@ export function useGameState() {
             let showReport = prev.showReport;
             let seasonalStartGold = prev.seasonalStartGold;
             let reportData = prev.reportData;
-            let currentStats = { ...prev.currentSeasonStats };
+            let currentStats = { ...nextState.currentSeasonStats }; // Use intermediate
             let statsHistory = [...prev.statsHistory];
 
             if (statsUpdate) {
@@ -417,18 +445,13 @@ export function useGameState() {
                 };
             }
 
-            let nextState: GameState = {
-                ...prev,
-                grid: newGrid,
-                resources: { ...newResources, stamina: newResources.maxStamina },
-                workers: (prev.network.isConnected && !prev.network.isHost) ? prev.workers : updatedWorkers,
+            nextState = {
+                ...nextState,
                 candidates: newCandidates,
                 lastTavernRefreshDay: newLastRefreshDay,
                 day: nextDay,
-                environment: environmentState,
                 logs: [...newDayLogs, ...prev.logs].slice(0, 100),
-                resourceHistory: [...prev.resourceHistory, { tick: currentDay, gold: newResources.gold, wood: newResources.wood, pop: prev.workers.length }].slice(-50),
-                activeEffects: [...prev.activeEffects, ...effects],
+                resourceHistory: [...prev.resourceHistory, { tick: currentDay, gold: newResources.gold, wood: newResources.wood, pop: nextState.workers.length }].slice(-50),
                 hasBase: hasBase,
                 showReport: showReport,
                 seasonalStartGold: seasonalStartGold,
@@ -740,7 +763,7 @@ export function useGameState() {
         selectSeed,
         handleDevCheat, handleExplore, handleDemolish, handleCreateZone, handleUpdateZonePolicy, handleBuyLand, handleToggleFoodPolicy,
         handleRenameWorker, handleFireWorker, handleManualFeed, handleHireWorker, 
-        handlePraiseWorker, handleJumpToCell: (id: any) => {
+        handlePraiseWorker, handleEquipItem, handleUnequipItem, handleJumpToCell: (id: any) => {
              const element = document.getElementById(`cell-${id}`);
              if (element) element.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }, 

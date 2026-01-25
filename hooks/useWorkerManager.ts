@@ -1,9 +1,10 @@
 
 import React, { useCallback } from 'react';
-import { GameState, ItemType, LogEntry, WorkerData, CellData } from '../types';
+import { GameState, ItemType, LogEntry, WorkerData, CellData, WorkerEquipment } from '../types';
 import * as WorkerSystem from '../systems/workerSystem';
 import * as NetworkSystem from '../systems/networkSystem';
 import * as QuestSystem from '../systems/questSystem';
+import { equipItem, unequipItem } from '../systems/rpg/equipmentSystem';
 
 export function useWorkerManager(
     state: GameState,
@@ -112,6 +113,49 @@ export function useWorkerManager(
         }
     }, [state, setState, addLog, syncNetworkWorker]);
 
+    // --- EQUIPMENT HANDLERS ---
+    const handleEquipItem = useCallback((workerId: string, equipmentUid: string, slot: keyof WorkerEquipment) => {
+        setState(prev => {
+            const worker = prev.workers.find(w => w.id === workerId);
+            if (!worker) return prev;
+
+            const res = equipItem(prev.resources, worker, equipmentUid, slot);
+            if (res.success) {
+                addLog(res.message, { severity: 'success' });
+                const newWorkers = prev.workers.map(w => w.id === workerId ? res.newWorker : w);
+                return {
+                    ...prev,
+                    resources: res.newResources,
+                    workers: newWorkers
+                };
+            } else {
+                addLog(res.message, { severity: 'warning' });
+                return prev;
+            }
+        });
+    }, [setState, addLog]);
+
+    const handleUnequipItem = useCallback((workerId: string, slot: keyof WorkerEquipment) => {
+        setState(prev => {
+            const worker = prev.workers.find(w => w.id === workerId);
+            if (!worker) return prev;
+
+            const res = unequipItem(prev.resources, worker, slot);
+            if (res.success) {
+                addLog(res.message, { severity: 'success' });
+                const newWorkers = prev.workers.map(w => w.id === workerId ? res.newWorker : w);
+                return {
+                    ...prev,
+                    resources: res.newResources,
+                    workers: newWorkers
+                };
+            } else {
+                addLog(res.message, { severity: 'warning' });
+                return prev;
+            }
+        });
+    }, [setState, addLog]);
+
     return {
         handleRecruitWorker,
         handleHireWorker,
@@ -119,6 +163,8 @@ export function useWorkerManager(
         handleFireWorker,
         handleRenameWorker,
         handleManualFeed,
-        handlePraiseWorker
+        handlePraiseWorker,
+        handleEquipItem,
+        handleUnequipItem
     };
 }

@@ -5,6 +5,7 @@ import { ResourceState } from './items';
 import { LogEntry, WorkerData, NetworkState, AIModPack, EnvironmentState, EffectEvent, SeasonalStats } from './systems';
 import { QuestInstance } from './quests';
 import { MapConfig } from './map';
+import { Expedition } from './rpg';
 
 export interface ClipboardContent {
     width: number;
@@ -47,6 +48,9 @@ export interface GameState {
   // --- QUEST SYSTEM ---
   quests: QuestInstance[]; 
   completedQuestIds: string[]; 
+
+  // --- RPG SYSTEM (NEW) ---
+  activeExpeditions: Expedition[];
 
   network: NetworkState;
   activeMods: AIModPack[];
