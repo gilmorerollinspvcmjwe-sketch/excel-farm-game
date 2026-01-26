@@ -33,7 +33,8 @@ export const SquadSetup: React.FC<SquadSetupProps> = ({ dungeonId, workers, reso
     // Filter available consumables
     const availableItems = Object.entries(resources.inventory).filter(([key, count]) => {
         const def = ITEMS[key as ItemType];
-        return count && count > 0 && (def.category === ItemCategory.CONSUMABLE || def.category === ItemCategory.FOOD || def.category === ItemCategory.MEDICINE);
+        const amount = count as number;
+        return amount > 0 && (def.category === ItemCategory.CONSUMABLE || def.category === ItemCategory.FOOD || def.category === ItemCategory.MEDICINE);
     });
 
     const handleToggleWorker = (id: string) => {
@@ -332,7 +333,7 @@ export const SquadSetup: React.FC<SquadSetupProps> = ({ dungeonId, workers, reso
                                         <DynamicIcon name={ITEMS[key as ItemType].iconName} size={20} className="text-gray-600"/>
                                         <span className="text-sm font-bold text-gray-700">{ITEMS[key as ItemType].name}</span>
                                     </div>
-                                    <span className="font-mono text-xs font-bold text-gray-500 bg-gray-100 px-2 py-1 rounded">x{count}</span>
+                                    <span className="font-mono text-xs font-bold text-gray-500 bg-gray-100 px-2 py-1 rounded">x{count as number}</span>
                                 </button>
                             ))}
                         </div>

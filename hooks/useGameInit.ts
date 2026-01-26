@@ -78,7 +78,10 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
       wood: 250,
       stamina: 100,
       maxStamina: 100,
-      inventory: { [ItemType.WHEAT_SEED]: 2 },
+      inventory: { 
+          [ItemType.WHEAT_SEED]: 2,
+          [ItemType.SKILL_BOOK_HEAL]: 1 // NEW: Starter Skill Book
+      },
       equipment: [], // Initial empty vault
       foodAllowList: {}, 
       storageUsed: 2,

@@ -16,7 +16,8 @@ export const CellType = {
   MUSEUM: 'MUSEUM', 
   CLINIC: 'CLINIC', 
   KITCHEN: 'KITCHEN',
-  SMITHY: 'SMITHY',           // NEW
+  SMITHY: 'SMITHY',
+  LIBRARY: 'LIBRARY',         // NEW
   OPERATIONS_CENTER: 'OPERATIONS_CENTER',
   DUNGEON_ENTRANCE: 'DUNGEON_ENTRANCE',
 } as const;
@@ -44,15 +45,19 @@ export const ItemType = {
   HERB: 'HERB',
   FIBER: 'FIBER',
   MANURE: 'MANURE', 
-  GOLD: 'GOLD', // Added for loot tables
+  GOLD: 'GOLD', 
   
   // --- Monster Drops ---
   SLIME_GEL: 'SLIME_GEL',
   POISON_SAC: 'POISON_SAC',
   SLIME_KING_BOX: 'SLIME_KING_BOX',
+  SLIME_PLAINS_COMPLETION_BOX: 'SLIME_PLAINS_COMPLETION_BOX', // NEW
   
-  // --- Blueprints (New) ---
+  // --- Blueprints ---
   BLUEPRINT_SLIME_GEAR: 'BLUEPRINT_SLIME_GEAR',
+
+  // --- Skill Books (New) ---
+  SKILL_BOOK_HEAL: 'SKILL_BOOK_HEAL',
 
   // --- Animal Byproducts ---
   LEATHER: 'LEATHER',
@@ -166,7 +171,8 @@ export const ItemCategory = {
   ARTIFACT: 'ARTIFACT',
   MEDICINE: 'MEDICINE',
   CUISINE: 'CUISINE',
-  BLUEPRINT: 'BLUEPRINT' // NEW
+  BLUEPRINT: 'BLUEPRINT',
+  LEARNING: 'LEARNING' // NEW
 } as const;
 export type ItemCategory = typeof ItemCategory[keyof typeof ItemCategory] | string;
 

@@ -78,8 +78,15 @@ export const BASE_ITEMS: Record<string, ItemDef> = {
       type: ItemType.SLIME_KING_BOX,
       name: "史莱姆王宝箱",
       category: ItemCategory.CONSUMABLE,
-      description: "击败史莱姆王的战利品，点击开启！",
+      description: "击败史莱姆王的战利品，包含极其丰厚的资源。",
       buyPrice: 9999, sellPrice: 500, iconName: 'Package', rarity: 'RARE'
+  },
+  [ItemType.SLIME_PLAINS_COMPLETION_BOX]: {
+      type: ItemType.SLIME_PLAINS_COMPLETION_BOX,
+      name: "史莱姆平原通关宝箱",
+      category: ItemCategory.CONSUMABLE,
+      description: "史莱姆平原的常规通关奖励，包含少量粘液和物资。",
+      buyPrice: 9999, sellPrice: 100, iconName: 'Box', rarity: 'COMMON'
   },
   
   // --- Blueprints ---
@@ -89,6 +96,40 @@ export const BASE_ITEMS: Record<string, ItemDef> = {
       category: ItemCategory.BLUEPRINT,
       description: "记载了如何将粘液硬化成武器装备的技术。",
       buyPrice: 500, sellPrice: 100, iconName: 'FileText', rarity: 'UNCOMMON'
+  },
+
+  // --- Skill Books (New) ---
+  [ItemType.SKILL_BOOK_HEAL]: {
+      type: ItemType.SKILL_BOOK_HEAL,
+      name: "急救手册",
+      category: ItemCategory.LEARNING,
+      description: "记载了基础包扎技术的书。学习技能: 急救。",
+      buyPrice: 200, sellPrice: 50, iconName: 'Book', rarity: 'UNCOMMON',
+      learnSkillId: 'HEAL_SMALL'
+  },
+  'SKILL_BOOK_DOUBLE': {
+      type: 'SKILL_BOOK_DOUBLE',
+      name: "二连击奥义",
+      category: ItemCategory.LEARNING,
+      description: "通过快速挥舞武器造成两次伤害。学习技能: 二连击。",
+      buyPrice: 500, sellPrice: 100, iconName: 'Swords', rarity: 'RARE',
+      learnSkillId: 'DOUBLE_STRIKE'
+  },
+  'SKILL_BOOK_HARDEN': {
+      type: 'SKILL_BOOK_HARDEN',
+      name: "硬气功入门",
+      category: ItemCategory.LEARNING,
+      description: "通过运气提升身体强度。学习技能: 硬化。",
+      buyPrice: 400, sellPrice: 80, iconName: 'Shield', rarity: 'UNCOMMON',
+      learnSkillId: 'HARDEN'
+  },
+  'SKILL_BOOK_POISON': {
+      type: 'SKILL_BOOK_POISON',
+      name: "绝命毒师笔记",
+      category: ItemCategory.LEARNING,
+      description: "记载了如何调配和使用毒素。学习技能: 毒液喷射。",
+      buyPrice: 800, sellPrice: 200, iconName: 'FlaskConical', rarity: 'RARE',
+      learnSkillId: 'POISON_SPIT'
   },
 
   // --- Animal Byproducts ---
@@ -144,7 +185,7 @@ export const BASE_ITEMS: Record<string, ItemDef> = {
       type: 'ARTIFACT_CORN_GEM',
       name: "琉璃宝石玉米",
       category: ItemCategory.ARTIFACT,
-      description: "每一粒都像不同颜色的宝石，晶莹剔透。",
+      description: "每一粒都像不同颜色的宝石，晶莹剔剔透。",
       buyPrice: 9999, sellPrice: 6000, iconName: 'Gem', rarity: 'LEGENDARY', tier: 3,
       baseItem: ItemType.CORN
   },

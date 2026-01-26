@@ -67,3 +67,7 @@ export const DUNGEONS: Record<string, DungeonDef> = {
         rewardsPreview: [ItemType.IRON_ORE, ItemType.COAL]
     }
 };
+
+export const overrideDungeons = (newDungeons: Record<string, DungeonDef>) => {
+    Object.assign(DUNGEONS, newDungeons);
+};

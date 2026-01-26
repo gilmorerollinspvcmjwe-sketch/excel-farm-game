@@ -4,6 +4,14 @@ import { ResourceState, ItemDef } from './items';
 import { BuildingDef } from './buildings';
 import { WorkerRPGData } from './rpg';
 
+// 掉落表条目定义
+export interface LootEntry {
+    itemId: string;
+    min: number;
+    max: number;
+    chance: number; // 0-1
+}
+
 export interface SeasonalStats {
     season: number;
     buildingsConstructed: number;

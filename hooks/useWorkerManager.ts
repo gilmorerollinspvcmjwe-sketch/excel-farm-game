@@ -5,6 +5,7 @@ import * as WorkerSystem from '../systems/workerSystem';
 import * as NetworkSystem from '../systems/networkSystem';
 import * as QuestSystem from '../systems/questSystem';
 import { equipItem, unequipItem } from '../systems/rpg/equipmentSystem';
+import { learnSkill } from '../systems/rpg/trainingSystem';
 
 export function useWorkerManager(
     state: GameState,
@@ -156,6 +157,18 @@ export function useWorkerManager(
         });
     }, [setState, addLog]);
 
+    const handleTrainWorker = useCallback((workerId: string, bookItemId: string) => {
+        const result = learnSkill(state, workerId, bookItemId);
+        if (result.success) {
+            setState(result.newState);
+            addLog(result.message, { severity: 'success' });
+            const worker = result.newState.workers.find(w => w.id === workerId);
+            if (worker) syncNetworkWorker(worker);
+        } else {
+            addLog(result.message, { severity: 'warning' });
+        }
+    }, [state, setState, addLog, syncNetworkWorker]);
+
     return {
         handleRecruitWorker,
         handleHireWorker,
@@ -165,6 +178,7 @@ export function useWorkerManager(
         handleManualFeed,
         handlePraiseWorker,
         handleEquipItem,
-        handleUnequipItem
+        handleUnequipItem,
+        handleTrainWorker
     };
 }

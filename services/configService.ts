@@ -1,12 +1,16 @@
 
 import { supabase } from './supabaseClient';
-import { ItemDef, BuildingDef, TechNode, TraitDef, RecipeDef, FoodTagDef, QuestDef, AnimalTagDef } from '../types';
+import { ItemDef, BuildingDef, TechNode, TraitDef, RecipeDef, FoodTagDef, QuestDef, AnimalTagDef, SkillDef, MonsterDef, DungeonDef, LootEntry } from '../types';
 import { overrideItems } from '../data/items';
 import { overrideBuildings, overrideTechs } from '../data/gameData';
 import { overrideTraits } from '../data/traits';
 import { overrideRecipes, overrideTags } from '../data/recipes';
 import { overrideQuests } from '../data/quests';
 import { overrideAnimalTags } from '../data/animalTags';
+import { overrideSkills } from '../data/skills';
+import { overrideMonsters } from '../data/monsters';
+import { overrideDungeons } from '../data/dungeons';
+import { overrideLootTables } from '../systems/lootSystem';
 
 // Data mapping helpers to convert Snake Case (DB) to Camel Case (App)
 const mapItem = (row: any): ItemDef => ({
@@ -97,12 +101,58 @@ const mapAnimalTag = (row: any): AnimalTagDef => ({
     effects: row.effects || {}
 });
 
+const mapSkill = (row: any): SkillDef => ({
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    type: row.type,
+    cost: row.cost,
+    power: row.power,
+    cooldown: row.cooldown,
+    target: row.target,
+    iconName: row.icon_name,
+    ...(row.config || {}) // Extracts statusEffect etc.
+});
+
+const mapMonster = (row: any): MonsterDef => ({
+    id: row.id,
+    name: row.name,
+    type: row.type,
+    level: row.level,
+    description: row.description,
+    xpReward: row.xp_reward,
+    baseStats: row.base_stats || {},
+    combatStats: row.combat_stats || {},
+    skills: row.skills || [],
+    lootTable: row.loot_table || [],
+    imageUrl: row.image_url
+});
+
+const mapDungeon = (row: any): DungeonDef => ({
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    theme: row.theme,
+    recommendedLevel: row.recommended_level,
+    minTeamSize: row.team_config?.min || 1,
+    maxTeamSize: row.team_config?.max || 3,
+    cost: row.cost || { stamina: 0, gold: 0 },
+    stages: [], // Dynamic dungeons use pools
+    enemyPool: row.enemy_pool || [],
+    bossPool: row.boss_pool || [],
+    rewardsPreview: row.rewards_preview || []
+});
+
 export const loadGameConfig = async (): Promise<{ success: boolean; message?: string }> => {
     try {
         console.log("Fetching config from Supabase...");
         
-        // Parallel Fetch
-        const [itemsRes, buildingsRes, techsRes, traitsRes, recipesRes, tagsRes, questsRes, animalTagsRes] = await Promise.all([
+        // Parallel Fetch including new loot table
+        const [
+            itemsRes, buildingsRes, techsRes, traitsRes, recipesRes, 
+            tagsRes, questsRes, animalTagsRes, skillsRes, monstersRes, 
+            dungeonsRes, lootRes
+        ] = await Promise.all([
             supabase.from('game_items').select('*'),
             supabase.from('game_buildings').select('*'),
             supabase.from('game_techs').select('*'),
@@ -110,11 +160,13 @@ export const loadGameConfig = async (): Promise<{ success: boolean; message?: st
             supabase.from('game_recipes').select('*'),
             supabase.from('game_food_tags').select('*'),
             supabase.from('game_quests').select('*'),
-            supabase.from('game_animal_tags').select('*')
+            supabase.from('game_animal_tags').select('*'),
+            supabase.from('game_skills').select('*'),
+            supabase.from('game_monsters').select('*'),
+            supabase.from('game_dungeons').select('*'),
+            supabase.from('game_loot_tables').select('*')
         ]);
 
-        if (itemsRes.error) console.warn("Items fetch error:", itemsRes.error);
-        
         // Process Items
         if (itemsRes.data) {
             const newItems: Record<string, ItemDef> = {};
@@ -169,6 +221,44 @@ export const loadGameConfig = async (): Promise<{ success: boolean; message?: st
             const newAnimalTags: Record<string, AnimalTagDef> = {};
             animalTagsRes.data.forEach(row => { newAnimalTags[row.id] = mapAnimalTag(row); });
             overrideAnimalTags(newAnimalTags);
+        }
+
+        // Process Skills
+        if (skillsRes.data) {
+            const newSkills: Record<string, SkillDef> = {};
+            skillsRes.data.forEach(row => { newSkills[row.id] = mapSkill(row); });
+            overrideSkills(newSkills);
+        }
+
+        // Process Monsters
+        if (monstersRes.data) {
+            const newMonsters: Record<string, MonsterDef> = {};
+            monstersRes.data.forEach(row => { newMonsters[row.id] = mapMonster(row); });
+            overrideMonsters(newMonsters);
+        }
+
+        // Process Dungeons
+        if (dungeonsRes.data) {
+            const newDungeons: Record<string, DungeonDef> = {};
+            dungeonsRes.data.forEach(row => { newDungeons[row.id] = mapDungeon(row); });
+            overrideDungeons(newDungeons);
+        }
+
+        // --- NEW: Process Loot Tables ---
+        if (lootRes.data) {
+            const newLootTables: Record<string, LootEntry[]> = {};
+            lootRes.data.forEach(row => {
+                if (!newLootTables[row.box_item_id]) {
+                    newLootTables[row.box_item_id] = [];
+                }
+                newLootTables[row.box_item_id].push({
+                    itemId: row.loot_item_id,
+                    min: row.min_amount,
+                    max: row.max_amount,
+                    chance: row.chance
+                });
+            });
+            overrideLootTables(newLootTables);
         }
 
         console.log("Config loaded successfully.");

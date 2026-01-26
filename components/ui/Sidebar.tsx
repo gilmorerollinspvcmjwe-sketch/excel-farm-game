@@ -10,6 +10,7 @@ import { SidebarMultiSelect } from './sidebar/SidebarMultiSelect';
 import { SidebarInspector } from './sidebar/SidebarInspector';
 import { SidebarKitchen } from './sidebar/SidebarKitchen';
 import { SidebarZoneEditor } from './sidebar/SidebarZoneEditor';
+import { SidebarLibrary } from './sidebar/SidebarLibrary';
 
 interface SidebarProps {
   selectedCell: { x: number; y: number } | null;
@@ -33,19 +34,20 @@ interface SidebarProps {
   onBuyLand: (x: number, y: number) => void;
   onBatchBuyLand?: (cells: {x: number, y: number}[]) => void; 
   onSetPreferredSeed: (cellId: string, seed: ItemType | undefined) => void;
-  onCraft?: (recipeId: string) => void; // NEW: Crafting Handler
-  onSplit?: (cellId: string) => void; // NEW: Split Handler
-  onRenameAnimal?: (cellId: string, name: string) => void; // NEW: Animal Rename
+  onCraft?: (recipeId: string) => void; 
+  onSplit?: (cellId: string) => void; 
+  onRenameAnimal?: (cellId: string, name: string) => void; 
+  onTrainWorker?: (workerId: string, bookItemId: string) => void;
   playerId: string;
   environment?: EnvironmentState; 
   onlinePlayers?: OnlinePlayer[];
-  selectedTool?: ToolType; // Need to know if ZONE tool is active
+  selectedTool?: ToolType; 
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ 
     selectedCell, selectedCells, grid, resources, workers, candidates = [], playerId, environment,
     onAssignWorker, onHireWorker, onBuyItem, onSellItem, onExplore, onDemolish, zones,
-    onMergeBuildings, onBuyLand, onBatchBuyLand, onSetPreferredSeed, onCraft, onCreateZone, onUpdateZonePolicy, onSplit, onRenameAnimal,
+    onMergeBuildings, onBuyLand, onBatchBuyLand, onSetPreferredSeed, onCraft, onCreateZone, onUpdateZonePolicy, onSplit, onRenameAnimal, onTrainWorker,
     onlinePlayers = [], selectedTool
 }) => {
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -172,7 +174,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           );
       }
 
-      // 7. Kitchen (NEW)
+      // 7. Kitchen
       if (cell.type === CellType.KITCHEN) {
           return (
               <SidebarKitchen 
@@ -183,7 +185,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
           );
       }
 
-      // 8. General Inspector
+      // 8. Library (NEW)
+      if (cell.type === CellType.LIBRARY) {
+          return (
+              <SidebarLibrary 
+                  workers={workers}
+                  resources={resources}
+                  onTrainWorker={onTrainWorker || (() => {})}
+              />
+          );
+      }
+
+      // 9. General Inspector
       return (
           <SidebarInspector 
               cell={cell} 

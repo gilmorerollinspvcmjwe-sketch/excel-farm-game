@@ -1,5 +1,5 @@
 
-import { GameState, Expedition, ExpeditionStatus, DungeonDef, CombatLog, WorkerData, CombatEntity, SkillDef } from '../../types';
+import { GameState, Expedition, ExpeditionStatus, DungeonDef, CombatLog, WorkerData, CombatEntity, SkillDef, ItemType } from '../../types';
 import { DUNGEONS } from '../../data/dungeons';
 import { MONSTERS } from '../../data/monsters';
 import { SKILLS } from '../../data/skills';
@@ -105,23 +105,11 @@ const resolveCombatEncounter = (
             unit.tp = Math.min(100, unit.tp + 10);
 
             // Determine Skills (AI)
-            // 1. Get available skills (Monster def or Worker skills)
-            let possibleSkills: string[] = [];
-            if (unit.isEnemy) {
-                const def = MONSTERS[unit.defId]; // This might fail if ID has suffix, need to look up source
-                // Actually CombatEntity has defId. MONSTERS[unit.defId] works.
-                possibleSkills = def ? def.skills : [];
-            } else {
-                // Workers: currently hardcoded or passed via entity creation?
-                // For now workers don't have skills in data unless we added them.
-                // Let's assume workers have basic HEAL_SMALL if INT > STR
-                if (unit.stats.matk > unit.stats.atk) possibleSkills.push('HEAL_SMALL');
-            }
+            const possibleSkills: string[] = unit.skills || [];
 
             // 2. Choose Action
             let chosenSkillId: string | null = null;
             
-            // Simple AI: 30% chance to use skill if ready
             if (Math.random() < 0.3) {
                 const readySkills = possibleSkills.filter(sid => {
                     const s = SKILLS[sid];
@@ -149,7 +137,7 @@ const resolveCombatEncounter = (
                 let targets: CombatEntity[] = [];
                 
                 if (skill.target === 'SELF') targets = [unit];
-                else if (skill.target === 'SINGLE_ALLY') targets = [aliveAllies.sort((a,b) => a.currentHp - b.currentHp)[0]]; // Heal lowest
+                else if (skill.target === 'SINGLE_ALLY') targets = [aliveAllies.sort((a,b) => a.currentHp - b.currentHp)[0]]; 
                 else if (skill.target === 'ALL_ALLY') targets = aliveAllies;
                 else if (skill.target === 'SINGLE_ENEMY') targets = [aliveOpponents[Math.floor(Math.random() * aliveOpponents.length)]];
                 else if (skill.target === 'ALL_ENEMY') targets = aliveOpponents;
@@ -177,7 +165,6 @@ const resolveCombatEncounter = (
                     // Apply Status Effect
                     if (skill.statusEffect) {
                         if (Math.random() < skill.statusEffect.chance) {
-                            // Check existing
                             if (!t.statusEffects.some(e => e.defId === skill.statusEffect!.id)) {
                                 t.statusEffects.push({
                                     defId: skill.statusEffect.id,
@@ -246,20 +233,13 @@ export const processDailyExpeditions = (state: GameState): GameState => {
             return;
         }
 
-        // Calculate Steps per Day
         const stages = nextExp.dynamicStages || dungeon.stages;
-        const totalDuration = dungeon.cost.stamina > 20 ? 3 : 2; // Simple fallback logic for duration
-        // Actually we store duration in Expedition object if needed, but let's derive or use fixed logic.
-        // Let's assume duration is defined in dungeon or fixed.
-        // For now, let's say "Pacing" = totalStages / 3 days (approx).
         const nodesPerDay = Math.max(1, Math.ceil(stages.length / 3));
-        const currentExpDay = state.day - nextExp.startTime + 1; // Current expedition day (1, 2, 3...)
+        const currentExpDay = state.day - nextExp.startTime + 1;
 
-        // Loop for multiple nodes per day
         for (let i = 0; i < nodesPerDay; i++) {
             
             if (nextExp.currentStageIndex >= stages.length) {
-                // Already done
                 break;
             }
 
@@ -267,7 +247,6 @@ export const processDailyExpeditions = (state: GameState): GameState => {
             const stage = stages[currentStageIdx];
             const logPrefix = `[Day ${currentExpDay} - 节点 ${currentStageIdx + 1}]`;
 
-            // Prepare Combat Team from Snapshot
             const teamWorkers = state.workers.filter(w => nextExp.workerIds.includes(w.id));
             const combatTeam: CombatEntity[] = teamWorkers.map(w => {
                 const savedHp = nextExp.workerHealth[w.id];
@@ -279,7 +258,7 @@ export const processDailyExpeditions = (state: GameState): GameState => {
                 nextExp.status = ExpeditionStatus.FAILED;
                 nextExp.resultSummary = "全军覆没";
                 nextExp.logs.push({ tick: 0, stageIndex: currentStageIdx, day: currentExpDay, message: `${logPrefix} 队伍已无作战能力，被迫终止探险。`, type: 'SYSTEM' });
-                break; // Stop loop
+                break;
             }
 
             let stageCleared = false;
@@ -299,7 +278,6 @@ export const processDailyExpeditions = (state: GameState): GameState => {
 
                 const result = resolveCombatEncounter(combatTeam, enemies, nextExp.logs, currentStageIdx, currentExpDay);
                 
-                // Update Health Snapshot
                 result.teamState.forEach(u => {
                     nextExp.workerHealth[u.id] = u.currentHp;
                     const hpPercent = Math.ceil((u.currentHp / u.stats.maxHp) * 100);
@@ -344,7 +322,7 @@ export const processDailyExpeditions = (state: GameState): GameState => {
                 } else {
                     nextExp.status = ExpeditionStatus.FAILED;
                     nextExp.resultSummary = "战斗失败";
-                    break; // Stop loop
+                    break;
                 }
 
             } else if (stage.type === 'RESOURCE') {
@@ -368,7 +346,6 @@ export const processDailyExpeditions = (state: GameState): GameState => {
             }
 
             if (stageCleared) {
-                // Log completion
                 nextExp.logs.push({ tick: 999, stageIndex: currentStageIdx, day: currentExpDay, message: `${stage.name} 完成`, type: 'SYSTEM' });
                 nextExp.currentStageIndex += 1;
                 
@@ -378,15 +355,28 @@ export const processDailyExpeditions = (state: GameState): GameState => {
                     nextExp.resultSummary = "探险成功！";
                     nextExp.logs.push({ tick: 0, stageIndex: currentStageIdx, day: currentExpDay, message: `=== 副本通关 ===`, type: 'SYSTEM' });
                     
+                    // --- DROP COMPLETION BOXES BASED ON DIFFICULTY ---
+                    let boxCount = 1;
+                    if (nextExp.difficulty === 'HARD') boxCount = 2; // 精英
+                    if (nextExp.difficulty === 'HELL') boxCount = 3; // 困难
+                    
+                    const boxId = ItemType.SLIME_PLAINS_COMPLETION_BOX;
+                    const existing = nextExp.lootBag.find(i => i.itemId === boxId);
+                    if (existing) existing.count += boxCount;
+                    else nextExp.lootBag.push({ itemId: boxId, count: boxCount });
+                    
+                    nextExp.logs.push({ tick: 0, stageIndex: currentStageIdx, day: currentExpDay, message: `获得通关奖励: 史莱姆平原通关宝箱 x${boxCount}`, type: 'LOOT' });
+
+                    // Original Reward Preview
                     dungeon.rewardsPreview.forEach(rid => {
                         const existing = nextExp.lootBag.find(i => i.itemId === rid);
                         if (existing) existing.count += 1;
                         else nextExp.lootBag.push({ itemId: rid, count: 1 });
                     });
-                    break; // Stop loop, finished
+                    break;
                 }
             }
-        } // End Day Loop
+        }
 
         newExpeditions.push(nextExp);
     });

@@ -77,5 +77,8 @@ export interface ItemDef {
   rarity?: 'COMMON' | 'UNCOMMON' | 'RARE' | 'LEGENDARY'; 
   tier?: number; 
   tags?: FoodTag[]; 
-  baseItem?: ItemType; 
+  baseItem?: ItemType;
+  
+  // Skill Books
+  learnSkillId?: string; // NEW: The skill ID this item teaches
 }

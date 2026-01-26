@@ -95,7 +95,7 @@ export function useGameState() {
     const { 
         handleRecruitWorker, handleHireWorker, handleAssignWorker, handleFireWorker, 
         handleRenameWorker, handleManualFeed, handlePraiseWorker,
-        handleEquipItem, handleUnequipItem
+        handleEquipItem, handleUnequipItem, handleTrainWorker
     } = useWorkerManager(state, setState, addLog, syncNetworkWorker, syncNetworkCell);
 
     // --- CLEANUP EFFECTS (BUBBLE FIX) ---
@@ -763,7 +763,7 @@ export function useGameState() {
         selectSeed,
         handleDevCheat, handleExplore, handleDemolish, handleCreateZone, handleUpdateZonePolicy, handleBuyLand, handleToggleFoodPolicy,
         handleRenameWorker, handleFireWorker, handleManualFeed, handleHireWorker, 
-        handlePraiseWorker, handleEquipItem, handleUnequipItem, handleJumpToCell: (id: any) => {
+        handlePraiseWorker, handleEquipItem, handleUnequipItem, handleTrainWorker, handleJumpToCell: (id: any) => {
              const element = document.getElementById(`cell-${id}`);
              if (element) element.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }, 

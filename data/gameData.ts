@@ -141,6 +141,18 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     buildTime: 3,
     iconName: 'Anvil'
   },
+  [CellType.LIBRARY]: {
+    type: CellType.LIBRARY,
+    name: "训练场",
+    category: BuildingCategory.CIVIC,
+    cost: { gold: 500, wood: 200 },
+    description: "员工进修技能的场所。",
+    effectDescription: "消耗技能书学习战斗技能。",
+    requiredTech: "CULTURE_1",
+    workerCapacity: 1,
+    buildTime: 3,
+    iconName: 'BookOpen'
+  },
   [CellType.TAVERN]: {
     type: CellType.TAVERN,
     name: "酒馆",
@@ -227,7 +239,7 @@ export const TECHS: Record<string, TechNode> = {
   'CULTURE_1': {
     id: 'CULTURE_1',
     name: '农耕文化',
-    description: '人们开始追求精神层面的满足，懂得欣赏珍稀作物的价值。',
+    description: '解锁博物馆和训练场，提升文化软实力。',
     cost: { gold: 1000, wood: 200 },
     prerequisites: ['LOGISTICS_1']
   }

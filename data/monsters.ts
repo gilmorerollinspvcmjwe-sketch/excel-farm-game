@@ -192,3 +192,7 @@ export const MONSTERS: Record<string, MonsterDef> = {
         ]
     }
 };
+
+export const overrideMonsters = (newMonsters: Record<string, MonsterDef>) => {
+    Object.assign(MONSTERS, newMonsters);
+};

@@ -70,3 +70,7 @@ export const SKILLS: Record<string, SkillDef> = {
         cooldown: 5
     }
 };
+
+export const overrideSkills = (newSkills: Record<string, SkillDef>) => {
+    Object.assign(SKILLS, newSkills);
+};

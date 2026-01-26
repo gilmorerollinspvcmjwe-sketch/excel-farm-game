@@ -6,7 +6,8 @@ import { EQUIPMENT_DEFS } from '../../data/equipment';
 import { TRAITS } from '../../data/traits';
 import { FOOD_TAGS } from '../../data/recipes';
 import { BUILDINGS } from '../../data/gameData';
-import { User, Heart, BookOpen, Ban, CheckCircle, Utensils, Smile, UserX, Edit3, X, AlertTriangle, Filter, Sword, Shield, Crown, Shirt, Star, Backpack } from 'lucide-react';
+import { SKILLS } from '../../data/skills';
+import { User, Heart, BookOpen, Ban, CheckCircle, Utensils, Smile, UserX, Edit3, X, AlertTriangle, Filter, Sword, Shield, Crown, Shirt, Star, Backpack, Zap } from 'lucide-react';
 import { DynamicIcon } from '../Icons';
 import { Avatar } from '../ui/Avatar'; 
 import { calculateCombatStats, createInitialRPGData } from '../../systems/rpg/rpgSystem';
@@ -439,7 +440,7 @@ export const StaffView: React.FC<any> = ({
                                 </div>
                             </div>
 
-                            {/* Center: Stats & Equipment Selector */}
+                            {/* Center: Stats & Equipment Selector & Skills */}
                             <div className="flex-1 flex flex-col gap-4">
                                 <div className="bg-gray-50 border border-gray-200 rounded p-3 text-[10px]">
                                     <div className="font-bold text-gray-500 mb-2 border-b pb-1">战斗面板</div>
@@ -452,6 +453,40 @@ export const StaffView: React.FC<any> = ({
                                         <div className="bg-white p-2 rounded border flex justify-between items-center"><span className="text-gray-600 font-bold">魔防</span> <span className="font-mono text-indigo-600 font-bold">{currentStats.mdef}</span></div>
                                         <div className="bg-white p-2 rounded border flex justify-between items-center"><span className="text-gray-600 font-bold">速度</span> <span className="font-mono text-yellow-600 font-bold">{currentStats.spd}</span></div>
                                         <div className="bg-white p-2 rounded border flex justify-between items-center"><span className="text-gray-600 font-bold">暴击</span> <span className="font-mono text-orange-600 font-bold">{currentStats.critRate}%</span></div>
+                                    </div>
+                                </div>
+
+                                {/* Skills Section (NEW) */}
+                                <div className="bg-indigo-50 border border-indigo-200 rounded p-3 text-[10px]">
+                                    <div className="font-bold text-indigo-800 mb-2 border-b border-indigo-200 pb-1 flex justify-between">
+                                        <span>已习得技能</span>
+                                        <span>{currentRPG.activeSkills.length}/4</span>
+                                    </div>
+                                    <div className="flex gap-2 flex-wrap">
+                                        {currentRPG.activeSkills.length > 0 ? (
+                                            currentRPG.activeSkills.map(skillId => {
+                                                const skill = SKILLS[skillId];
+                                                return (
+                                                    <div key={skillId} className="group relative">
+                                                        <div className="px-2 py-1 bg-white border border-indigo-200 rounded flex items-center gap-1 cursor-help hover:border-indigo-400 transition-colors">
+                                                            <div className="p-0.5 bg-indigo-100 rounded text-indigo-600"><Zap size={10}/></div>
+                                                            <span className="font-bold text-indigo-900">{skill ? skill.name : skillId}</span>
+                                                        </div>
+                                                        {/* Tooltip */}
+                                                        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-48 bg-gray-900 text-white p-2 rounded text-[10px] opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-50">
+                                                            <div className="font-bold mb-1 border-b border-gray-700 pb-1">{skill ? skill.name : skillId}</div>
+                                                            <div className="text-gray-300 mb-1">{skill?.description}</div>
+                                                            <div className="flex gap-2 font-mono text-blue-300">
+                                                                <span>消耗: {skill?.cost} TP</span>
+                                                                {skill?.cooldown && <span>CD: {skill.cooldown}</span>}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                );
+                                            })
+                                        ) : (
+                                            <div className="text-gray-400 italic">暂无技能，请前往训练场学习。</div>
+                                        )}
                                     </div>
                                 </div>
 

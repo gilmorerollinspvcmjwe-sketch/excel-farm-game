@@ -8,6 +8,9 @@ const getRandomInt = (min: number, max: number) => Math.floor(Math.random() * (m
 
 export const createCombatEntityFromWorker = (worker: WorkerData, currentHp?: number): CombatEntity => {
     const stats = calculateCombatStats(worker.rpg);
+    // Use stored active skills, fallback to empty array
+    const skills = worker.rpg.activeSkills || [];
+    
     return {
         id: worker.id,
         defId: 'WORKER',
@@ -20,6 +23,7 @@ export const createCombatEntityFromWorker = (worker: WorkerData, currentHp?: num
         tp: 50, // Start with 50 TP
         stats: stats,
         ct: 0,
+        skills: skills,
         statusEffects: [],
         cooldowns: {}
     };
@@ -70,6 +74,7 @@ export const createCombatEntityFromMonster = (def: MonsterDef, idSuffix: number,
         tp: 0, // Monsters start with 0 TP but maybe gain fast? Or just cooldowns. Let's give them 50 too.
         stats: combatStats,
         ct: getRandomInt(0, 200), // Random start CT to stagger turns
+        skills: def.skills || [],
         statusEffects: [],
         cooldowns: {}
     };

@@ -152,6 +152,7 @@ export interface CombatEntity {
     tp: number; // Tech Points (0-100)
     stats: CombatStats;
     ct: number; // Charge Time (0-1000) for turn order
+    skills: string[]; // NEW: Available active skills
     statusEffects: AppliedStatus[]; // NEW: Active buffs/debuffs
     cooldowns: Record<string, number>; // NEW: Skill CD tracking
 }

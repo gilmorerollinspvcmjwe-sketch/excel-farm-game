@@ -89,6 +89,7 @@ export default function App() {
     handleCraft,
     handleClaimQuest, 
     handleRenameAnimal,
+    handleTrainWorker,
     setOverlayMode,
     addLog, 
     setState 
@@ -480,6 +481,7 @@ export default function App() {
               onCraft={handleCraft}
               onSplit={handleSplit}
               onRenameAnimal={handleRenameAnimal}
+              onTrainWorker={handleTrainWorker}
               playerId={state.playerId}
               environment={state.environment}
               onlinePlayers={state.network.activePlayers} 
