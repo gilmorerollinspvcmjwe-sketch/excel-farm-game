@@ -17,7 +17,7 @@ export const CellType = {
   CLINIC: 'CLINIC', 
   KITCHEN: 'KITCHEN',
   SMITHY: 'SMITHY',
-  LIBRARY: 'LIBRARY',         // NEW
+  LIBRARY: 'LIBRARY',
   OPERATIONS_CENTER: 'OPERATIONS_CENTER',
   DUNGEON_ENTRANCE: 'DUNGEON_ENTRANCE',
 } as const;
@@ -34,7 +34,6 @@ export const BuildingCategory = {
 export type BuildingCategory = typeof BuildingCategory[keyof typeof BuildingCategory] | string;
 
 export const ItemType = {
-  // --- Basic Resources ---
   WOOD: 'WOOD',
   STONE: 'STONE',
   BERRY: 'BERRY',
@@ -46,110 +45,70 @@ export const ItemType = {
   FIBER: 'FIBER',
   MANURE: 'MANURE', 
   GOLD: 'GOLD', 
-  
-  // --- Monster Drops ---
   SLIME_GEL: 'SLIME_GEL',
   POISON_SAC: 'POISON_SAC',
   SLIME_KING_BOX: 'SLIME_KING_BOX',
-  SLIME_PLAINS_COMPLETION_BOX: 'SLIME_PLAINS_COMPLETION_BOX', // NEW
-  
-  // --- Blueprints ---
+  SLIME_PLAINS_COMPLETION_BOX: 'SLIME_PLAINS_COMPLETION_BOX', 
   BLUEPRINT_SLIME_GEAR: 'BLUEPRINT_SLIME_GEAR',
-
-  // --- Skill Books (New) ---
   SKILL_BOOK_HEAL: 'SKILL_BOOK_HEAL',
-
-  // --- Animal Byproducts ---
   LEATHER: 'LEATHER',
   FEATHER: 'FEATHER',
   BONE: 'BONE',
-
-  // --- Crops ---
   WHEAT: 'WHEAT',
   CORN: 'CORN',
   CARROT: 'CARROT',
-  
-  // --- New Biome Crops ---
   YUCCA: 'YUCCA',           
   FIRE_PEPPER: 'FIRE_PEPPER', 
   SNOW_LOTUS: 'SNOW_LOTUS',   
   FROZEN_FRUIT: 'FROZEN_FRUIT', 
-  
-  // --- Premium Crops (Tier 2) ---
   WHEAT_PREM: 'WHEAT_PREM',
   CORN_PREM: 'CORN_PREM',
   CARROT_PREM: 'CARROT_PREM',
   BERRY_PREM: 'BERRY_PREM',
-
-  // --- Desert Evolution (Tier 2 & 3) ---
   FIBER_PREM: 'FIBER_PREM',
   FIBER_ELITE: 'FIBER_ELITE',
   FIRE_PEPPER_PREM: 'FIRE_PEPPER_PREM',
   FIRE_PEPPER_ELITE: 'FIRE_PEPPER_ELITE',
-
-  // --- Snow Evolution (Tier 2 & 3) ---
   SNOW_LOTUS_PREM: 'SNOW_LOTUS_PREM',
   SNOW_LOTUS_ELITE: 'SNOW_LOTUS_ELITE',
   FROZEN_FRUIT_PREM: 'FROZEN_FRUIT_PREM',
   FROZEN_FRUIT_ELITE: 'FROZEN_FRUIT_ELITE',
-
-  // --- Seeds ---
   WHEAT_SEED: 'WHEAT_SEED',
   CORN_SEED: 'CORN_SEED',
   CARROT_SEED: 'CARROT_SEED',
-  
-  // --- New Seeds ---
   YUCCA_SEED: 'YUCCA_SEED',
   PEPPER_SEED: 'PEPPER_SEED',
   LOTUS_SEED: 'LOTUS_SEED',
   FROZEN_SEED: 'FROZEN_SEED', 
-
-  // --- Animals ---
   CHICKEN: 'CHICKEN',
   DUCK: 'DUCK',
   SHEEP: 'SHEEP',
   PIG: 'PIG',
   COW: 'COW',
-
-  // --- Products ---
   EGG: 'EGG',
   DUCK_FEATHER: 'DUCK_FEATHER',
   WOOL: 'WOOL',
   MILK: 'MILK',
   TRUFFLE: 'TRUFFLE',
-
-  // --- Meats ---
   CHICKEN_MEAT: 'CHICKEN_MEAT',
   DUCK_MEAT: 'DUCK_MEAT',
   PORK: 'PORK',
   BEEF: 'BEEF',
   MUTTON: 'MUTTON',
-
-  // --- Premium Products (Tier 2) ---
   EGG_PREM: 'EGG_PREM',
   MILK_PREM: 'MILK_PREM',
   WOOL_PREM: 'WOOL_PREM',
   TRUFFLE_PREM: 'TRUFFLE_PREM',
-  
-  // --- Consumables ---
   FEED: 'FEED',
   FERTILIZER: 'FERTILIZER',
-
-  // --- Medicines ---
   HERB_PREM: 'HERB_PREM',
   POTION: 'POTION',
-
-  // --- Fishing ---
   GRASS_CARP: 'GRASS_CARP',
   BASS: 'BASS',
   CRAB: 'CRAB',
-  
-  // --- Baits ---
   DOUGH_BAIT: 'DOUGH_BAIT',
   WORM_BAIT: 'WORM_BAIT',
   STINKY_BAIT: 'STINKY_BAIT',
-
-  // --- Cuisines ---
   CUISINE_VEG_SOUP: 'CUISINE_VEG_SOUP',
   CUISINE_STEAK: 'CUISINE_STEAK',
   CUISINE_SALAD: 'CUISINE_SALAD',
@@ -172,7 +131,7 @@ export const ItemCategory = {
   MEDICINE: 'MEDICINE',
   CUISINE: 'CUISINE',
   BLUEPRINT: 'BLUEPRINT',
-  LEARNING: 'LEARNING' // NEW
+  LEARNING: 'LEARNING'
 } as const;
 export type ItemCategory = typeof ItemCategory[keyof typeof ItemCategory] | string;
 
@@ -189,7 +148,9 @@ export enum ToolType {
   DESTROY = 'DESTROY',
   BUILD = 'BUILD',
   ZONE = 'ZONE', 
-  MERGE = 'MERGE' 
+  MERGE = 'MERGE',
+  RELOCATE = 'RELOCATE', // 新增：搬迁建筑
+  UPGRADE = 'UPGRADE'    // 新增：升级建筑
 }
 
 export enum SoilState {

@@ -4,36 +4,30 @@ import { GameState, ItemType } from '../../types';
 import { RECIPES } from '../../data/recipes';
 import { ITEMS } from '../../data/items';
 import { EQUIPMENT_DEFS } from '../../data/equipment';
-import { craftEquipment } from '../../systems/rpg/craftingSystem';
-import { Anvil, Hammer, Sword, Shield, Lock, ArrowRight, Check } from 'lucide-react';
+import { Anvil, Hammer, Sword, Shield, Lock, ArrowRight, Check, Clock } from 'lucide-react';
 import { DynamicIcon } from '../Icons';
 
 interface SmithyViewProps {
     state: GameState;
     setState: React.Dispatch<React.SetStateAction<GameState>>;
     addLog: (message: string, options?: any) => void;
+    onCraft: (recipeId: string) => void; // Use generic craft handler
 }
 
-export const SmithyView: React.FC<SmithyViewProps> = ({ state, setState, addLog }) => {
+export const SmithyView: React.FC<SmithyViewProps> = ({ state, setState, addLog, onCraft }) => {
     const [selectedRecipeId, setSelectedRecipeId] = useState<string | null>(null);
 
-    // Filter recipes that output equipment
-    const equipRecipes = useMemo(() => {
-        return Object.values(RECIPES).filter(r => EQUIPMENT_DEFS[r.outputItemId]);
-    }, []);
+    // FIX: Filter by 'SMITHY' category instead of just checking output item existence in EQUIPMENT_DEFS.
+    // Also remove useMemo with empty dependency to ensure we catch updates from configService.
+    const equipRecipes = Object.values(RECIPES).filter(r => r.category === 'SMITHY');
 
     const selectedRecipe = selectedRecipeId ? RECIPES[selectedRecipeId] : null;
     const outputDef = selectedRecipe ? EQUIPMENT_DEFS[selectedRecipe.outputItemId] : null;
 
-    const handleCraft = () => {
+    const handleStartCraft = () => {
         if (!selectedRecipeId) return;
-        const res = craftEquipment(state, selectedRecipeId);
-        if (res.success) {
-            setState(res.newState);
-            addLog(res.message, { severity: 'success' });
-        } else {
-            addLog(res.message, { severity: 'warning' });
-        }
+        // Delegate to main game loop handler which does resource check & starts operation
+        onCraft(selectedRecipeId);
     };
 
     // Check if smithy exists
@@ -72,30 +66,36 @@ export const SmithyView: React.FC<SmithyViewProps> = ({ state, setState, addLog 
                     <h2 className="font-bold text-slate-800 flex items-center gap-2"><Anvil size={18}/> 锻造列表</h2>
                 </div>
                 <div className="flex-1 overflow-y-auto p-2 space-y-2 custom-scrollbar">
-                    {equipRecipes.map(recipe => {
-                        const equipDef = EQUIPMENT_DEFS[recipe.outputItemId];
-                        const isSelected = selectedRecipeId === recipe.id;
-                        
-                        return (
-                            <button
-                                key={recipe.id}
-                                onClick={() => setSelectedRecipeId(recipe.id)}
-                                className={`w-full flex items-center gap-3 p-3 rounded border text-left transition-all
-                                    ${isSelected 
-                                        ? 'bg-slate-100 border-slate-400 ring-1 ring-slate-300 shadow-sm' 
-                                        : 'bg-white border-gray-200 hover:border-slate-300 hover:bg-slate-50'}
-                                `}
-                            >
-                                <div className={`w-10 h-10 flex items-center justify-center rounded bg-white border ${isSelected ? 'border-slate-300' : 'border-gray-100'}`}>
-                                    <DynamicIcon name={equipDef.iconName} size={20} className="text-slate-700"/>
-                                </div>
-                                <div>
-                                    <div className="font-bold text-sm text-gray-800">{equipDef.name}</div>
-                                    <div className="text-[10px] text-gray-500">{recipe.inputs.length} 种材料</div>
-                                </div>
-                            </button>
-                        );
-                    })}
+                    {equipRecipes.length > 0 ? (
+                        equipRecipes.map(recipe => {
+                            const equipDef = EQUIPMENT_DEFS[recipe.outputItemId];
+                            const isSelected = selectedRecipeId === recipe.id;
+                            // Fallback icon if equipment def is missing (e.g. data sync issue)
+                            const iconName = equipDef?.iconName || 'HelpCircle';
+                            
+                            return (
+                                <button
+                                    key={recipe.id}
+                                    onClick={() => setSelectedRecipeId(recipe.id)}
+                                    className={`w-full flex items-center gap-3 p-3 rounded border text-left transition-all
+                                        ${isSelected 
+                                            ? 'bg-slate-100 border-slate-400 ring-1 ring-slate-300 shadow-sm' 
+                                            : 'bg-white border-gray-200 hover:border-slate-300 hover:bg-slate-50'}
+                                    `}
+                                >
+                                    <div className={`w-10 h-10 flex items-center justify-center rounded bg-white border ${isSelected ? 'border-slate-300' : 'border-gray-100'}`}>
+                                        <DynamicIcon name={iconName} size={20} className="text-slate-700"/>
+                                    </div>
+                                    <div>
+                                        <div className="font-bold text-sm text-gray-800">{equipDef?.name || recipe.outputItemId}</div>
+                                        <div className="text-[10px] text-gray-500">{recipe.inputs.length} 种材料</div>
+                                    </div>
+                                </button>
+                            );
+                        })
+                    ) : (
+                        <div className="text-center text-gray-400 py-10 text-xs">暂无锻造图纸。</div>
+                    )}
                 </div>
             </div>
 
@@ -148,8 +148,8 @@ export const SmithyView: React.FC<SmithyViewProps> = ({ state, setState, addLog 
                                     return (
                                         <div key={idx} className={`flex items-center justify-between p-3 rounded border ${hasEnough ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
                                             <div className="flex items-center gap-2">
-                                                <DynamicIcon name={itemDef.iconName} size={16} className={hasEnough ? "text-green-700" : "text-red-700"}/>
-                                                <span className={`text-sm font-bold ${hasEnough ? "text-green-800" : "text-red-800"}`}>{itemDef.name}</span>
+                                                <DynamicIcon name={itemDef?.iconName || 'Box'} size={16} className={hasEnough ? "text-green-700" : "text-red-700"}/>
+                                                <span className={`text-sm font-bold ${hasEnough ? "text-green-800" : "text-red-800"}`}>{itemDef?.name || input.item}</span>
                                             </div>
                                             <div className="text-xs font-mono">
                                                 <span className={hasEnough ? "text-green-600" : "text-red-600 font-bold"}>{stock}</span>
@@ -162,14 +162,17 @@ export const SmithyView: React.FC<SmithyViewProps> = ({ state, setState, addLog 
                         </div>
 
                         {/* Action */}
-                        <div className="pt-4 border-t border-gray-100 flex justify-end">
+                        <div className="pt-4 border-t border-gray-100 flex justify-between items-center">
+                            <div className="text-xs text-gray-500 flex items-center gap-1">
+                                <Clock size={14}/> 预计工时: <span className="font-bold text-slate-700">{selectedRecipe.craftTime || 60}</span> 点
+                            </div>
                             <button 
-                                onClick={handleCraft}
+                                onClick={handleStartCraft}
                                 disabled={selectedRecipe.inputs.some(i => (state.resources.inventory[i.item] || 0) < i.count)}
                                 className="px-8 py-3 bg-slate-800 text-white rounded-lg font-bold shadow-lg hover:bg-slate-700 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 transition-all"
                             >
                                 <Hammer size={18}/>
-                                开始锻造
+                                下达锻造指令
                             </button>
                         </div>
 

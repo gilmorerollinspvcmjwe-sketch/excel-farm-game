@@ -5,13 +5,13 @@ import { BUILDINGS, ITEMS } from '../data/gameData';
 import * as WorkerSystem from '../systems/workerSystem';
 import { handleToolAction } from '../systems/actions/toolHandler';
 
-// Extend interface locally or assume it's updated in types
 export interface EnrichedFacilityEntry extends FacilityEntry {
     category: BuildingCategory;
     zoneName?: string;
     zoneColor?: string;
-    workerCapacity: number; // New field
-    mergeInfo?: { width: number, height: number, size: number }; // New field
+    workerCapacity: number; 
+    mergeInfo?: { width: number, height: number, size: number };
+    workerIds: string[]; // New field to support multi-worker
 }
 
 export function useFacilityManager(
@@ -44,6 +44,13 @@ export function useFacilityManager(
                 let config = '';
                 let efficiency = 100; // Base
 
+                // Calculate Capacity & Workers
+                const mergeSize = cell.mergeData && cell.mergeData.isMaster 
+                    ? (cell.mergeData.width * cell.mergeData.height) 
+                    : 1;
+                const workerCapacity = (def.workerCapacity || 0) * mergeSize;
+                const workerIds = cell.workerIds || (cell.workerId ? [cell.workerId] : []);
+
                 // Hazards override everything
                 if (cell.hazardType && cell.hazardType !== HazardType.NONE) {
                     status = 'HAZARD';
@@ -63,11 +70,11 @@ export function useFacilityManager(
                     config = '产出待收集';
                 }
                 // Idle (Needs worker but has none)
-                else if (def.workerCapacity > 0 && !cell.workerId) {
+                else if (workerCapacity > 0 && workerIds.length === 0) {
                     status = 'IDLE';
                 }
                 // Active (For 0 capacity buildings, explicit ACTIVE)
-                else if (def.workerCapacity === 0) {
+                else if (workerCapacity === 0) {
                     status = 'ACTIVE';
                 }
 
@@ -83,6 +90,9 @@ export function useFacilityManager(
                     progress = cell.fishingData.isFishing ? 50 : 0; // Rough estimate
                 } else if (cell.type === CellType.KITCHEN && cell.processingData) {
                     config = "烹饪中";
+                    progress = Math.floor((cell.processingData.currentProgress / cell.processingData.maxProgress) * 100);
+                } else if (cell.type === CellType.SMITHY && cell.processingData) {
+                    config = "锻造中";
                     progress = Math.floor((cell.processingData.currentProgress / cell.processingData.maxProgress) * 100);
                 } else if (cell.preferredSeed) {
                     config = `偏好: ${ITEMS[cell.preferredSeed]?.name || cell.preferredSeed}`;
@@ -117,9 +127,8 @@ export function useFacilityManager(
                 // Merge Bonus
                 let mergeInfo = undefined;
                 if (cell.mergeData && cell.mergeData.isMaster) {
-                    const size = cell.mergeData.width * cell.mergeData.height;
-                    efficiency += (size * 5);
-                    mergeInfo = { width: cell.mergeData.width, height: cell.mergeData.height, size };
+                    efficiency += (mergeSize * 5);
+                    mergeInfo = { width: cell.mergeData.width, height: cell.mergeData.height, size: mergeSize };
                 }
 
                 list.push({
@@ -131,8 +140,9 @@ export function useFacilityManager(
                     zoneId: cell.zoneId,
                     zoneName,
                     zoneColor,
-                    workerId: cell.workerId,
-                    workerCapacity: def.workerCapacity, // Pass capacity
+                    workerId: cell.workerId, // Legacy for compat
+                    workerIds, // Multi-worker support
+                    workerCapacity, 
                     status,
                     efficiency,
                     progress,
@@ -146,7 +156,20 @@ export function useFacilityManager(
         return list;
     }, [state.grid, state.workers, state.playerId, state.environment, state.zones]);
 
-    // --- 2. BATCH OPERATIONS ---
+    // --- 2. ACTIONS ---
+
+    const removeWorker = useCallback((workerId: string) => {
+        setState(prev => {
+            const res = WorkerSystem.removeWorkerFromCell(prev, workerId);
+            if (res.success) {
+                addLog(res.message, { severity: 'normal' });
+                return res.newState;
+            }
+            return prev;
+        });
+    }, [setState, addLog]);
+
+    // --- 3. BATCH OPERATIONS ---
 
     const batchAssignWorkers = useCallback((facilityIds: string[]) => {
         if (facilityIds.length === 0) return;
@@ -155,30 +178,32 @@ export function useFacilityManager(
             let currentState = { ...prev };
             let successCount = 0;
 
-            // Iterate through requested IDs
             facilityIds.forEach(id => {
-                // Find facility in current state snapshot
-                let cellExists = false;
+                // 1. Find facility
                 let cellData = null;
-                
-                // Need to find the cell (ID lookup not efficient in 2D array but necessary)
                 for(let r=0; r<currentState.grid.length; r++) {
                     for(let c=0; c<currentState.grid[0].length; c++) {
                         if (currentState.grid[r][c].id === id) {
                             cellData = currentState.grid[r][c];
-                            cellExists = true;
                             break;
                         }
                     }
-                    if (cellExists) break;
+                    if (cellData) break;
                 }
 
-                if (!cellExists || !cellData) return;
-                
-                // Only try to assign if currently empty
-                if (!cellData.workerId) {
-                    // Reuse existing single-assign logic which finds first idle worker
-                    const res = WorkerSystem.toggleWorkerAssignment(currentState, id);
+                if (!cellData) return;
+
+                // 2. Check Capacity logic
+                const def = BUILDINGS[cellData.type];
+                if (!def) return;
+                const mergeSize = cellData.mergeData ? (cellData.mergeData.width * cellData.mergeData.height) : 1;
+                const capacity = def.workerCapacity * mergeSize;
+                const currentCount = (cellData.workerIds || []).length;
+
+                // 3. Try Assign if room available
+                if (currentCount < capacity) {
+                    // Use assignWorkerToCell to find ANY idle worker
+                    const res = WorkerSystem.assignWorkerToCell(currentState, id);
                     if (res.success) {
                         currentState = res.newState;
                         successCount++;
@@ -203,32 +228,33 @@ export function useFacilityManager(
             let successCount = 0;
 
             facilityIds.forEach(id => {
-                // Check if cell has worker
-                let hasWorker = false;
+                // Find facility
                 let cellData = null;
                 for(let r=0; r<currentState.grid.length; r++) {
                     for(let c=0; c<currentState.grid[0].length; c++) {
                         if (currentState.grid[r][c].id === id) {
                             cellData = currentState.grid[r][c];
-                            if (cellData.workerId) hasWorker = true;
                             break;
                         }
                     }
-                    if (hasWorker) break;
+                    if (cellData) break;
                 }
 
-                if (hasWorker) {
-                    // Use toggle to unassign
-                    const res = WorkerSystem.toggleWorkerAssignment(currentState, id);
-                    if (res.success) {
-                        currentState = res.newState;
-                        successCount++;
-                    }
+                if (cellData && cellData.workerIds && cellData.workerIds.length > 0) {
+                    // Make a copy of IDs to iterate because removeWorker modifies the list
+                    const workersToRemove = [...cellData.workerIds];
+                    workersToRemove.forEach(wid => {
+                        const res = WorkerSystem.removeWorkerFromCell(currentState, wid);
+                        if (res.success) {
+                            currentState = res.newState;
+                            successCount++;
+                        }
+                    });
                 }
             });
 
             if (successCount > 0) {
-                addLog(`批量撤回了 ${successCount} 个岗位的员工。`, { severity: 'success' });
+                addLog(`批量撤回了 ${successCount} 名员工。`, { severity: 'success' });
                 return currentState;
             }
             return prev;
@@ -272,20 +298,25 @@ export function useFacilityManager(
             }));
 
             // 2. Iterate and Destroy
-            // Note: Since we are modifying currentGrid, we must check if target is still valid (not already destroyed via merge cleanup)
             targets.forEach(({x, y}) => {
                 const cell = currentGrid[y][x];
                 
-                // If it was already turned to empty (by merge cleanup), skip
                 if (cell.type === CellType.EMPTY && cell.resourceAmount === 0 && !cell.mergeData) {
                     return;
                 }
 
-                // Check permissions (should be handled by list filter but safe to double check)
                 if (cell.ownerId !== prev.playerId) return;
 
-                // Handle worker removal BEFORE destroy logic to update worker state list
-                if (cell.workerId) {
+                // Handle worker removal (Multi-worker support)
+                if (cell.workerIds && cell.workerIds.length > 0) {
+                    cell.workerIds.forEach(wid => {
+                        const wIdx = updatedWorkers.findIndex(w => w.id === wid);
+                        if (wIdx !== -1) {
+                            updatedWorkers[wIdx] = { ...updatedWorkers[wIdx], assignedCellId: null };
+                            workersChanged = true;
+                        }
+                    });
+                } else if (cell.workerId) { // Fallback
                     const wIdx = updatedWorkers.findIndex(w => w.id === cell.workerId);
                     if (wIdx !== -1) {
                         updatedWorkers[wIdx] = { ...updatedWorkers[wIdx], assignedCellId: null };
@@ -304,21 +335,19 @@ export function useFacilityManager(
                     currentGrid[y][x] = res.newCell;
                     currentRes = res.newResources;
                     
-                    // Handle Merged Members clearing (Extra cells return from destroy logic)
                     if (res.extraCells) {
                         res.extraCells.forEach(ex => {
                             if (currentGrid[ex.y] && currentGrid[ex.y][ex.x]) {
-                                // Also free workers from members if any (unlikely but safe)
+                                // Clear workers from neighbors (merged)
                                 const memberCell = currentGrid[ex.y][ex.x];
-                                if (memberCell.workerId) {
-                                    const wIdx = updatedWorkers.findIndex(w => w.id === memberCell.workerId);
+                                const memberWorkerIds = memberCell.workerIds || (memberCell.workerId ? [memberCell.workerId] : []);
+                                memberWorkerIds.forEach(wid => {
+                                    const wIdx = updatedWorkers.findIndex(w => w.id === wid);
                                     if (wIdx !== -1) {
                                         updatedWorkers[wIdx] = { ...updatedWorkers[wIdx], assignedCellId: null };
                                         workersChanged = true;
                                     }
-                                }
-                                
-                                // Merge properties properly (keep ID/Owner/Vis, reset others)
+                                });
                                 currentGrid[ex.y][ex.x] = { ...currentGrid[ex.y][ex.x], ...ex };
                             }
                         });
@@ -345,6 +374,7 @@ export function useFacilityManager(
         batchAssignWorkers,
         batchDismissWorkers,
         batchSetConfig,
-        batchDemolish
+        batchDemolish,
+        removeWorker // Export
     };
 }

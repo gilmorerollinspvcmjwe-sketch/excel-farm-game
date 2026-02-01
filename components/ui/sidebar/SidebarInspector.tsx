@@ -4,8 +4,9 @@ import { CellData, CellType, ItemType, ResourceState, WorkerData, EnvironmentSta
 import { BUILDINGS, ITEMS, TERRAINS } from '../../../data/gameData';
 import { ANIMAL_TAGS } from '../../../data/animalTags';
 import { BAIT_STATS } from '../../../systems/fishingSystem';
-import { Maximize, Map, Trash2, Users, UserPlus, MinusCircle, Sprout, Pickaxe, Settings, Anchor, Fish, AlertTriangle, TrendingUp, Flame, CheckCircle, BarChart2, ZapOff, Landmark, Gem, Split, Home, Layers, Edit3, Check, X, Skull, Utensils } from 'lucide-react';
+import { Maximize, Map, Trash2, Users, UserPlus, MinusCircle, Sprout, Pickaxe, Settings, Anchor, Fish, AlertTriangle, TrendingUp, Flame, CheckCircle, BarChart2, ZapOff, Landmark, Gem, Split, Home, Layers, Edit3, Check, X, Skull, Utensils, Bed, DoorOpen, Plus, Clock, Move, ArrowUpCircle, Zap, Hammer, UserMinus } from 'lucide-react';
 import { DynamicIcon } from '../../Icons';
+import { Avatar } from '../Avatar';
 
 interface SidebarInspectorProps {
     cell: CellData;
@@ -13,47 +14,94 @@ interface SidebarInspectorProps {
     workers: WorkerData[];
     resources: ResourceState;
     environment?: EnvironmentState;
-    zones?: ZoneData[]; // NEW
+    zones?: ZoneData[];
     onAssignWorker: (cellId: string) => void;
     onDemolish: () => void;
     onSetPreferredSeed: (cellId: string, seed: ItemType | undefined) => void;
     onSplit?: (cellId: string) => void; 
-    onUpdateZonePolicy?: (zoneId: string, policy: ZonePolicy) => void; // NEW
+    onUpdateZonePolicy?: (zoneId: string, policy: ZonePolicy) => void; 
     onRenameAnimal?: (cellId: string, name: string) => void;
+    onAssignResident?: (cellId: string, workerId: string) => void;
+    onEvictResident?: (workerId: string) => void;
+    onRelocateStart?: (cellId: string) => void;
+    onUpgrade?: (cellId: string) => void;
+    onAssist?: () => void;
+    // New prop for removing specific worker
+    onRemoveWorker?: (workerId: string) => void; 
     playerId?: string;
 }
 
 export const SidebarInspector: React.FC<SidebarInspectorProps> = ({ 
-    cell, grid, workers, resources, environment, zones, onAssignWorker, onDemolish, onSetPreferredSeed, onSplit, onUpdateZonePolicy, onRenameAnimal, playerId
+    cell, grid, workers, resources, environment, zones, onAssignWorker, onDemolish, onSetPreferredSeed, onSplit, onUpdateZonePolicy, onRenameAnimal, onAssignResident, onEvictResident, onRelocateStart, onUpgrade, onAssist, onRemoveWorker, playerId
 }) => {
     const bDef = BUILDINGS[cell.type];
     const terrainName = TERRAINS[cell.terrain] ? TERRAINS[cell.terrain].name : cell.terrain;
     const itemDef = cell.item ? ITEMS[cell.item] : null;
-    const label = bDef ? bDef.name : (itemDef ? itemDef.name : (cell.type === CellType.EMPTY ? '空地' : cell.type));
-    const workerAssigned = workers.find(w => w.assignedCellId === cell.id);
+    let label = bDef ? bDef.name : (itemDef ? itemDef.name : (cell.type === CellType.EMPTY ? '空地' : cell.type));
+    
+    // Override label for special construction modes
+    if (cell.type === CellType.CONSTRUCTION && cell.constructionData) {
+        const mode = cell.constructionData.mode;
+        const targetName = BUILDINGS[cell.constructionData.targetBuildingType]?.name;
+        if (mode === 'UPGRADE') label = `${targetName} (升级中)`;
+        else if (mode === 'DEMOLISH') label = `${targetName} (拆除中)`;
+        else if (mode === 'RELOCATE') label = `${targetName} (搬迁中)`;
+        else label = `建造: ${targetName}`;
+    }
+
+    // Get all assigned workers
+    const assignedWorkerIds = cell.workerIds || (cell.workerId ? [cell.workerId] : []);
+    const assignedWorkers = assignedWorkerIds.map(id => workers.find(w => w.id === id)).filter(Boolean) as WorkerData[];
     const isOwner = playerId && cell.ownerId === playerId;
 
     // Renaming State
     const [isEditing, setIsEditing] = useState(false);
     const [editName, setEditName] = useState("");
+    
+    // Housing UI State
+    const [selectedHomelessId, setSelectedHomelessId] = useState("");
 
     // Resolve Zone
     const currentZone = cell.zoneId && zones ? zones.find(z => z.id === cell.zoneId) : null;
 
-    const startRename = () => {
-        if (cell.animalState) {
-            setEditName(cell.animalState.name || itemDef?.name || "");
-            setIsEditing(true);
-        }
+    // Upgrade cost calculation
+    const currentLevel = cell.level || 1;
+    const nextLevel = currentLevel + 1;
+    const isMaxLevel = currentLevel >= 3;
+    const upgradeCostGold = bDef ? bDef.cost.gold * nextLevel : 0;
+    const upgradeCostWood = bDef ? bDef.cost.wood * nextLevel : 0;
+    const canAffordUpgrade = resources.gold >= upgradeCostGold && resources.wood >= upgradeCostWood;
+
+    // Merge Capacity logic
+    const mergeSize = cell.mergeData ? (cell.mergeData.width * cell.mergeData.height) : 1;
+    const workerCapacity = (bDef?.workerCapacity || 0) * mergeSize;
+    const canAddWorker = assignedWorkers.length < workerCapacity;
+
+    // Processing Logic
+    const isProcessing = cell.processingData?.isWorking;
+    const progress = cell.processingData 
+        ? Math.floor((cell.processingData.currentProgress / cell.processingData.maxProgress) * 100) 
+        : 0;
+
+    // --- RESTORED HELPER: Seed Filter ---
+    const getAvailableSeeds = (terrain: TerrainType) => {
+        return Object.values(ITEMS).filter(item => {
+            if (item.category !== ItemCategory.SEED || item.isAnimal) return false;
+            // Terrain restrictions matching actions/farmingActions.ts
+            if (terrain === TerrainType.PLAINS) {
+                return ([ItemType.WHEAT_SEED, ItemType.CORN_SEED, ItemType.CARROT_SEED] as string[]).includes(item.type);
+            }
+            if (terrain === TerrainType.DESERT) {
+                return ([ItemType.YUCCA_SEED, ItemType.PEPPER_SEED] as string[]).includes(item.type);
+            }
+            if (terrain === TerrainType.SNOW) {
+                return ([ItemType.LOTUS_SEED, ItemType.FROZEN_SEED] as string[]).includes(item.type);
+            }
+            return false;
+        });
     };
 
-    const confirmRename = () => {
-        if (editName.trim() && onRenameAnimal) {
-            onRenameAnimal(cell.id, editName.trim());
-        }
-        setIsEditing(false);
-    };
-
+    // --- RESTORED HELPER: Growth Modifiers ---
     const calculateGrowthModifiers = (c: CellData) => {
         if (!environment || !c.item) return null;
         
@@ -64,14 +112,17 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
         const mods: { label: string, val: string, color: string }[] = [];
         let totalMult = 1.0;
   
+        // 1. Fertility
         mods.push({ label: '基础肥力', val: `${(c.fertility * 100).toFixed(0)}%`, color: 'text-gray-700' });
         totalMult *= c.fertility;
   
+        // 2. Fertilizer
         if ((c.fertilizerTurns || 0) > 0) {
             mods.push({ label: '化肥加成', val: '+80%', color: 'text-purple-600' });
             totalMult += 0.8;
         }
   
+        // 3. Weather
         let wMod = 0;
         if (weather === WeatherType.RAIN) wMod = 0.2;
         if (weather === WeatherType.SUNNY) wMod = 0.1;
@@ -88,6 +139,7 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
             totalMult += wMod;
         }
   
+        // 4. Season
         let sMod = 0;
         if (season === SeasonType.SPRING) sMod = 0.1;
         if (season === SeasonType.SUMMER && iDef.type === ItemType.CORN) sMod = 0.2;
@@ -131,26 +183,62 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
         }
     };
 
-    const getAvailableSeeds = (terrain: TerrainType) => {
-        return Object.values(ITEMS).filter(item => {
-            if (item.category !== ItemCategory.SEED || item.isAnimal) return false;
-            if (terrain === TerrainType.PLAINS) {
-                return ([ItemType.WHEAT_SEED, ItemType.CORN_SEED, ItemType.CARROT_SEED] as string[]).includes(item.type);
-            }
-            if (terrain === TerrainType.DESERT) {
-                return ([ItemType.YUCCA_SEED, ItemType.PEPPER_SEED] as string[]).includes(item.type);
-            }
-            if (terrain === TerrainType.SNOW) {
-                return ([ItemType.LOTUS_SEED, ItemType.FROZEN_SEED] as string[]).includes(item.type);
-            }
-            return false;
-        });
-    };
-
     const legendaryItems = Object.keys(resources.inventory).filter(k => {
         const i = ITEMS[k];
         return i && (i.rarity === 'LEGENDARY' || i.tier === 3);
     });
+
+    // Housing Data
+    const residents = (cell.residentIds || []).map(id => workers.find(w => w.id === id)).filter(Boolean);
+    const homelessWorkers = workers.filter(w => !w.homeCellId);
+    const maxResidents = (bDef?.residentCapacity || 0) * mergeSize;
+
+    // --- RESTORED COMPONENT: Automation Config ---
+    const renderProductionConfig = (category: ItemCategory, labelText: string) => {
+        // Filter options based on category AND terrain
+        let options: any[] = [];
+        
+        if (category === ItemCategory.SEED) {
+            options = getAvailableSeeds(cell.terrain);
+        } else if (category === ItemCategory.ANIMAL) {
+            options = Object.values(ITEMS).filter(i => i.category === ItemCategory.ANIMAL || i.isAnimal);
+        } else if (category === ItemCategory.BAIT) {
+            options = Object.values(ITEMS).filter(i => i.category === ItemCategory.BAIT);
+        }
+
+        return (
+            <div className="mt-3 pt-2 border-t border-gray-200">
+                <div className="flex justify-between items-center mb-1">
+                    <span className="text-[10px] text-gray-500 font-bold flex items-center gap-1"><Settings size={10}/> {labelText}</span>
+                    {cell.preferredSeed && (
+                        <button 
+                            onClick={() => onSetPreferredSeed(cell.id, undefined)}
+                            className="text-[9px] text-red-400 hover:underline"
+                        >
+                            清除偏好
+                        </button>
+                    )}
+                </div>
+                <select
+                    className="w-full text-[10px] p-1 border border-gray-200 rounded bg-white text-gray-700 outline-none focus:border-blue-400"
+                    value={cell.preferredSeed || ""}
+                    onChange={(e) => onSetPreferredSeed(cell.id, e.target.value as ItemType || undefined)}
+                >
+                    <option value="">(自动 / 随机)</option>
+                    {options.map(opt => (
+                        <option key={opt.type} value={opt.type}>
+                            {opt.name} (${opt.buyPrice})
+                        </option>
+                    ))}
+                </select>
+                <div className="text-[9px] text-gray-400 mt-0.5">工人将优先使用此物品。</div>
+            </div>
+        );
+    };
+
+    // --- Button State Logic ---
+    // Show Slaughter ONLY if: Animal exists AND Not Processing AND Not Ready (Result waiting)
+    const isSlaughterAvailable = cell.type === CellType.BARN && cell.item && !isProcessing && !cell.productReady;
 
     return (
         <div className="text-xs space-y-4 p-4 h-full flex flex-col">
@@ -161,6 +249,7 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
                     <div className="flex items-center justify-between mb-2">
                         <span className="font-bold text-lg text-gray-800 flex items-center gap-2">
                             {label}
+                            {cell.level && <span className="text-[10px] bg-yellow-100 text-yellow-700 px-1.5 rounded border border-yellow-200">Lv.{cell.level}</span>}
                             {itemDef?.rarity && itemDef.rarity !== 'COMMON' && (
                                 <span className={`text-[9px] px-1.5 py-0.5 rounded font-mono font-bold border
                                     ${itemDef.rarity === 'UNCOMMON' ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : 
@@ -213,6 +302,25 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
                     </div>
                 )}
 
+                {/* CONSTRUCTION PROGRESS */}
+                {cell.type === CellType.CONSTRUCTION && cell.constructionData && (
+                    <div className="bg-yellow-50 border border-yellow-200 p-3 rounded-lg shadow-sm animate-in fade-in">
+                        <div className="flex justify-between items-center mb-2 text-yellow-800 font-bold">
+                            <div className="flex items-center gap-2"><Hammer size={14}/> 施工进度</div>
+                            <div className="font-mono">{Math.floor((cell.constructionData.currentProgress/cell.constructionData.totalDuration)*100)}%</div>
+                        </div>
+                        <div className="w-full h-2 bg-yellow-100 rounded-full overflow-hidden mb-2">
+                            <div className="h-full bg-yellow-500 transition-all duration-300" style={{width: `${Math.floor((cell.constructionData.currentProgress/cell.constructionData.totalDuration)*100)}%`}}></div>
+                        </div>
+                        <div className="text-[10px] text-yellow-700">
+                            模式: {cell.constructionData.mode === 'DEMOLISH' ? '拆除' : (cell.constructionData.mode === 'UPGRADE' ? '升级改造' : '建造')}
+                        </div>
+                        <div className="text-[10px] text-yellow-600 mt-1 italic">
+                            {cell.workerId ? "已有工人在场。" : "⚠️ 等待分配工人..."}
+                        </div>
+                    </div>
+                )}
+
                 {/* HAZARD WARNING */}
                 {cell.hazardType && cell.hazardType !== HazardType.NONE && (
                     <div className="bg-purple-50 border border-purple-200 p-3 rounded-lg text-purple-900 shadow-sm animate-in fade-in slide-in-from-right-4">
@@ -225,6 +333,238 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
                         </div>
                         <div className="flex items-center gap-2 text-[10px] font-bold text-purple-700 bg-white/60 p-2 rounded border border-purple-100">
                             <ZapOff size={14} className="text-purple-600"/> 解决方案: 请使用 [铲除] 工具清理。
+                        </div>
+                    </div>
+                )}
+
+                {/* --- RESIDENTS PANEL (For House/Camp) --- */}
+                {(cell.type === CellType.HOUSE || cell.type === CellType.CAMP) && (
+                    <div className="bg-blue-50 border border-blue-200 p-3 rounded-lg shadow-sm">
+                        <div className="flex justify-between items-center mb-3 pb-1 border-b border-blue-200">
+                            <span className="font-bold text-blue-900 flex items-center gap-2"><Bed size={14}/> 居民管理</span>
+                            <span className="text-[10px] bg-white px-1.5 py-0.5 rounded text-blue-600 font-mono">
+                                {residents.length} / {maxResidents}
+                            </span>
+                        </div>
+
+                        {/* Current Residents */}
+                        {residents.length > 0 ? (
+                            <div className="space-y-2 mb-3">
+                                {residents.map((r: any) => (
+                                    <div key={r.id} className="flex justify-between items-center bg-white p-2 rounded border border-blue-100 shadow-sm">
+                                        <div className="flex items-center gap-2">
+                                            <Avatar worker={r} size={24} className="bg-blue-50"/>
+                                            <div className="flex flex-col">
+                                                <span className="font-bold text-blue-800 text-[10px]">{r.name}</span>
+                                                <span className="text-[9px] text-gray-400">Lv.{r.rpg?.level || 1}</span>
+                                            </div>
+                                        </div>
+                                        {isOwner && onEvictResident && (
+                                            <button 
+                                                onClick={() => onEvictResident(r.id)} 
+                                                className="text-red-400 hover:bg-red-50 p-1 rounded transition-colors" 
+                                                title="驱逐"
+                                            >
+                                                <DoorOpen size={14}/>
+                                            </button>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="text-center text-blue-300 italic py-2 text-[10px]">空置中</div>
+                        )}
+
+                        {/* Add Resident */}
+                        {isOwner && onAssignResident && residents.length < maxResidents && (
+                            <div className="flex gap-1">
+                                <select 
+                                    className="flex-1 text-[10px] border border-blue-200 rounded p-1"
+                                    value={selectedHomelessId}
+                                    onChange={(e) => setSelectedHomelessId(e.target.value)}
+                                >
+                                    <option value="">-- 选择无房员工 --</option>
+                                    {homelessWorkers.map(w => (
+                                        <option key={w.id} value={w.id}>{w.name} (Lv.{w.rpg?.level || 1})</option>
+                                    ))}
+                                </select>
+                                <button 
+                                    disabled={!selectedHomelessId}
+                                    onClick={() => {
+                                        if (selectedHomelessId) {
+                                            onAssignResident(cell.id, selectedHomelessId);
+                                            setSelectedHomelessId("");
+                                        }
+                                    }}
+                                    className="bg-blue-600 text-white px-2 rounded hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                                >
+                                    <Plus size={14}/>
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                )}
+
+                {/* --- FISHING HUT INFO (Restored) --- */}
+                {cell.type === CellType.FISHING_HUT && (
+                    <div className="bg-blue-50 border border-blue-200 p-3 rounded-lg shadow-sm">
+                        <div className="font-bold flex items-center gap-2 mb-2 text-blue-800">
+                            <Anchor size={14}/> 捕鱼状态
+                        </div>
+                        {cell.fishingData?.isFishing ? (
+                            <div className="space-y-2">
+                                <div className="flex justify-between text-[11px]">
+                                    <span className="text-blue-600">使用诱饵:</span>
+                                    <span className="font-bold">{cell.fishingData.activeBait ? ITEMS[cell.fishingData.activeBait]?.name : '未知'}</span>
+                                </div>
+                                <div className="space-y-1">
+                                    <div className="flex justify-between text-[10px] text-blue-500">
+                                        <span className="flex items-center gap-1"><Clock size={10}/> 等待上钩...</span>
+                                        {/* Display Catch Timer */}
+                                        <span>{(cell.fishingData.catchTimer || 0).toFixed(1)}h</span> 
+                                    </div>
+                                    <div className="w-full h-1.5 bg-blue-200 rounded-full overflow-hidden">
+                                        {/* Indeterminate loader since we don't have max time stored in cell, or use simplified view */}
+                                        <div className="h-full bg-blue-500 animate-pulse" style={{width: '100%'}}></div>
+                                    </div>
+                                </div>
+                                {cell.productReady && <div className="text-xs text-green-600 font-bold animate-bounce text-center bg-white rounded p-1 shadow-sm">🐟 鱼上钩了！快收杆！</div>}
+                            </div>
+                        ) : cell.fishingData?.caughtItem ? (
+                             <div className="flex flex-col gap-1 items-center py-2 bg-white rounded border border-blue-100">
+                                <div className="text-xs font-bold text-green-600">获得渔获!</div>
+                                <div className="flex items-center gap-2">
+                                    <DynamicIcon name={ITEMS[cell.fishingData.caughtItem].iconName} size={24}/>
+                                    <span className="font-bold text-sm">{ITEMS[cell.fishingData.caughtItem].name}</span>
+                                </div>
+                             </div>
+                        ) : (
+                            <div className="text-[11px] text-blue-400 italic text-center py-2">
+                                空闲中。请投放诱饵 (BAIT)。
+                            </div>
+                        )}
+                        
+                        <div className="text-[10px] text-gray-400 mt-2 border-t border-blue-100 pt-1">
+                            拥挤度: {getFishingCrowding(cell.x, cell.y)} (周围捕鱼屋越多，效率越低)
+                        </div>
+
+                        {/* Automation Config */}
+                        {isOwner && renderProductionConfig(ItemCategory.BAIT, "自动投放诱饵")}
+                    </div>
+                )}
+
+                {/* --- FARM & BARN INFO (Restored) --- */}
+                {(cell.type === CellType.FARM || cell.type === CellType.BARN) && (
+                    <div className={`p-3 rounded-lg shadow-sm border ${cell.type === CellType.FARM ? 'bg-green-50 border-green-200' : 'bg-orange-50 border-orange-200'}`}>
+                        {cell.item ? (
+                            <>
+                                <div className="flex justify-between items-center mb-2">
+                                    <span className={`font-bold flex items-center gap-2 ${cell.type === CellType.FARM ? 'text-green-800' : 'text-orange-800'}`}>
+                                        <Sprout size={14}/> {ITEMS[cell.item].name}
+                                    </span>
+                                    <span className="text-[10px] font-mono bg-white px-1 rounded shadow-sm">{cell.growth.toFixed(1)}%</span>
+                                </div>
+                                
+                                <div className="w-full h-2 bg-white rounded-full overflow-hidden mb-3 border border-gray-100">
+                                    <div className={`h-full transition-all duration-500 ${cell.type === CellType.FARM ? 'bg-green-500' : 'bg-orange-500'}`} style={{width: `${cell.growth}%`}}></div>
+                                </div>
+
+                                {/* Modifiers Detail */}
+                                {calculateGrowthModifiers(cell) && (
+                                    <div className="grid grid-cols-2 gap-1 text-[10px] bg-white/60 p-2 rounded mb-2">
+                                        {calculateGrowthModifiers(cell)?.mods.map((m, i) => (
+                                            <React.Fragment key={i}>
+                                                <span className="text-gray-500">{m.label}</span>
+                                                <span className={`text-right font-mono font-bold ${m.color}`}>{m.val}</span>
+                                            </React.Fragment>
+                                        ))}
+                                        <div className="col-span-2 border-t border-gray-200 mt-1 pt-1 flex justify-between font-bold">
+                                            <span>综合速率:</span>
+                                            <span className={calculateGrowthModifiers(cell)!.total > 1 ? "text-green-600" : "text-red-500"}>
+                                                {calculateGrowthModifiers(cell)!.total.toFixed(2)}x
+                                            </span>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Barn Specifics */}
+                                {cell.type === CellType.BARN && (
+                                    <div className="mt-2 pt-2 border-t border-orange-200 space-y-2">
+                                        {/* PROCESSING (SLAUGHTER) OVERLAY */}
+                                        {isProcessing ? (
+                                            <div className="bg-red-50 border-2 border-red-200 rounded p-2 mb-2 animate-pulse">
+                                                <div className="text-xs font-bold text-red-700 flex items-center gap-2 mb-1">
+                                                    <Skull size={14}/> 宰杀处理中
+                                                </div>
+                                                <div className="w-full h-2 bg-red-100 rounded-full overflow-hidden">
+                                                    <div className="h-full bg-red-500 transition-all duration-300" style={{width: `${progress}%`}}></div>
+                                                </div>
+                                                <div className="text-right text-[10px] text-red-600 font-mono mt-1">{progress}%</div>
+                                                
+                                                <button 
+                                                    onClick={onAssist}
+                                                    disabled={resources.stamina < 5}
+                                                    className="w-full mt-2 py-1 bg-red-600 text-white rounded text-[10px] font-bold hover:bg-red-700 disabled:opacity-50 disabled:bg-gray-400 flex items-center justify-center gap-1 shadow-sm active:scale-95 transition-all"
+                                                >
+                                                    <Zap size={10} className="fill-yellow-300 text-yellow-300"/> 加速 (-5⚡)
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <>
+                                                <div className="flex justify-between items-center text-[11px]">
+                                                    <span className="flex items-center gap-1 text-gray-600"><Utensils size={12}/> 食槽</span>
+                                                    <span className={`font-bold ${!cell.fedToday ? 'text-red-500' : 'text-green-600'}`}>
+                                                        {cell.troughAmount || 0} / {cell.troughCapacity || 20}
+                                                    </span>
+                                                </div>
+                                                <div className="flex justify-between items-center text-[11px]">
+                                                    <span className="text-gray-600">心情</span>
+                                                    <div className="flex gap-0.5">
+                                                        {Array.from({length: 5}).map((_, i) => (
+                                                            <div key={i} className={`w-3 h-1.5 rounded-sm ${i < ((cell.happiness||0)/20) ? 'bg-pink-400' : 'bg-gray-200'}`}></div>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                                <div className="flex justify-between items-center text-[11px]">
+                                                    <span className="text-gray-600">清洁度</span>
+                                                    <span className={(cell.manureCount||0) > 3 ? "text-red-500 font-bold" : "text-green-600"}>
+                                                        {(cell.manureCount||0) > 3 ? "脏乱" : "良好"} ({(cell.manureCount||0)})
+                                                    </span>
+                                                </div>
+                                                {cell.animalState && (
+                                                    <div className="text-[10px] text-gray-400 text-right mt-1 flex justify-between">
+                                                        <span>{cell.animalState.name}</span>
+                                                        <span>寿命: {cell.animalState.age}/{cell.animalState.maxAge}天</span>
+                                                    </div>
+                                                )}
+                                            </>
+                                        )}
+                                    </div>
+                                )}
+                            </>
+                        ) : (
+                            <div className="text-center py-4 text-gray-400 text-xs italic">
+                                {cell.type === CellType.FARM ? '闲置土地，请播种。' : '空置畜棚，请放入动物。'}
+                            </div>
+                        )}
+
+                        {/* Automation Config */}
+                        {isOwner && renderProductionConfig(cell.type === CellType.FARM ? ItemCategory.SEED : ItemCategory.ANIMAL, cell.type === CellType.FARM ? "自动补种作物" : "自动补充幼崽")}
+                    </div>
+                )}
+
+                {/* Resource Node (Restored) */}
+                {cell.type === CellType.EMPTY && cell.resourceAmount > 0 && (
+                    <div className="bg-stone-100 border border-stone-300 p-3 rounded-lg shadow-sm">
+                        <div className="font-bold text-stone-700 flex items-center gap-2 mb-2">
+                            <Pickaxe size={14}/> 自然资源
+                        </div>
+                        <div className="flex justify-between text-xs text-stone-600">
+                            <span>蕴藏量:</span>
+                            <span className="font-mono font-bold">{cell.resourceAmount}</span>
+                        </div>
+                        <div className="text-[10px] text-stone-400 mt-2">
+                            派遣工人或手动使用 [采集] 工具获取资源。
                         </div>
                     </div>
                 )}
@@ -313,349 +653,106 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
                     </div>
                 )}
 
-                {/* Worker Panel */}
+                {/* Worker Panel (Enhanced for Multi-Worker) */}
                 {cell.type !== CellType.TAVERN && cell.type !== CellType.MARKET && (
                     <div className="bg-gray-50 p-3 rounded-lg border border-gray-200 shadow-sm">
                         <div className="flex justify-between items-center mb-3">
                             <span className="font-bold text-gray-700 flex items-center gap-1"><Users size={14}/> 人员分配</span>
+                            <span className="text-[10px] text-gray-500">{assignedWorkers.length} / {workerCapacity}</span>
                         </div>
-                        {workerAssigned ? (
-                            <div className="flex justify-between items-center bg-white p-2 rounded border border-gray-200 shadow-sm">
-                                <div className="flex flex-col">
-                                    <span className="font-bold text-blue-700 flex items-center gap-1"><UserPlus size={12}/> {workerAssigned.name}</span>
-                                    <span className="text-[9px] text-gray-400">正在工作</span>
-                                </div>
-                                {isOwner && (
-                                    <button onClick={() => onAssignWorker(cell.id)} className="text-red-500 hover:bg-red-50 p-1 rounded transition-colors" title="解雇/移除"><MinusCircle size={16}/></button>
-                                )}
-                            </div>
-                        ) : (
-                            <button 
-                                id="sidebar-assign-btn"
-                                onClick={() => onAssignWorker(cell.id)}
-                                disabled={!isOwner || workers.filter(w => !w.assignedCellId).length === 0 || (cell.hazardType && cell.hazardType !== HazardType.NONE)}
-                                className={`w-full py-2 rounded text-[11px] border flex justify-center items-center gap-2 font-bold transition-all
-                                    ${isOwner && workers.filter(w => !w.assignedCellId).length > 0 && (!cell.hazardType || cell.hazardType === HazardType.NONE) ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-md' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}
-                                `}
-                            >
-                                <UserPlus size={14}/> {isOwner ? `分配空闲员工 (${workers.filter(w => !w.assignedCellId).length})` : '仅限主人操作'}
-                            </button>
-                        )}
-                    </div>
-                )}
-
-                {/* FISHING HUT INFO */}
-                {cell.type === CellType.FISHING_HUT && (
-                    <>
-                        <div className="bg-blue-50 border border-blue-200 p-3 rounded-lg space-y-2 text-blue-900">
-                            <div className="font-bold flex items-center gap-1"><Anchor size={14}/> 捕鱼状态</div>
-                            {cell.fishingData?.isFishing ? (
-                                <>
-                                    <div className="flex justify-between text-[11px]">
-                                        <span>使用诱饵:</span>
-                                        <span className="font-bold">{cell.fishingData.activeBait ? ITEMS[cell.fishingData.activeBait]?.name : '未知'}</span>
-                                    </div>
-                                    <div className="flex justify-between text-[11px]">
-                                        <span>预计耗时:</span>
-                                        <span className="font-mono">{Math.ceil(cell.fishingData.catchTimer)} 天</span>
-                                    </div>
-                                    <div className="mt-2 w-full bg-blue-200 h-1.5 rounded-full overflow-hidden">
-                                        <div className="bg-blue-600 h-full animate-pulse w-full"></div>
-                                    </div>
-                                </>
-                            ) : (
-                                cell.fishingData?.caughtItem ? (
-                                    <div className="flex items-center gap-2 font-bold text-green-600 animate-pulse">
-                                        <Fish size={16}/> 收获就绪: {ITEMS[cell.fishingData.caughtItem]?.name}
-                                    </div>
-                                ) : (
-                                    <div className="text-[10px] text-blue-400 italic">空闲 - 请投放诱饵</div>
-                                )
-                            )}
-                        </div>
-
-                        {/* Hidden Efficiency Data */}
-                        <div className="bg-white p-3 rounded-lg border border-gray-200 shadow-sm mt-2">
-                            <div className="font-bold text-gray-700 flex items-center gap-2 mb-2">
-                                <TrendingUp size={14} /> 效率分析 (隐性数据)
-                            </div>
-                            {(() => {
-                                const neighbors = getFishingCrowding(cell.x, cell.y);
-                                return neighbors > 0 ? (
-                                    <div className="text-[10px] text-red-500 flex gap-1 items-start bg-red-50 p-2 rounded">
-                                        <AlertTriangle size={12} className="flex-shrink-0 mt-0.5"/>
-                                        <div>
-                                            <span className="font-bold">警告: 水域拥挤</span>
-                                            <div>检测到 {neighbors} 个相邻捕鱼屋。效率降低50% (随机停滞)。</div>
-                                        </div>
-                                    </div>
-                                ) : (
-                                    <div className="text-[10px] text-green-600 flex gap-1 items-center">
-                                        <CheckCircle size={12}/> 水域开阔，效率正常。
-                                    </div>
-                                );
-                            })()}
-
-                            <div className="mt-2 pt-2 border-t border-gray-100">
-                                <div className="text-[10px] text-gray-500 mb-1 font-bold">诱饵手册:</div>
-                                <div className="grid grid-cols-3 gap-1 text-[9px] text-center">
-                                    {Object.entries(BAIT_STATS).map(([bid, stat]) => (
-                                        <div key={bid} className="bg-gray-50 p-1 rounded border border-gray-100">
-                                            <div className="font-bold text-gray-700">{ITEMS[bid]?.name}</div>
-                                            <div className="text-gray-400">{stat.duration}天</div>
-                                            <div className="text-blue-500 truncate">
-                                                {/* Show best catch */}
-                                                {ITEMS[Object.entries(stat.catchRates).sort((a,b)=>b[1]-a[1])[0][0]]?.name}
+                        
+                        <div className="space-y-2 mb-3">
+                            {assignedWorkers.length > 0 ? (
+                                assignedWorkers.map(w => (
+                                    <div key={w.id} className="flex justify-between items-center bg-white p-2 rounded border border-gray-200 shadow-sm">
+                                        <div className="flex items-center gap-2">
+                                            <Avatar worker={w} size={24} className="bg-gray-100"/>
+                                            <div className="flex flex-col">
+                                                <span className="font-bold text-blue-700 text-[10px]">{w.name}</span>
+                                                <span className="text-[9px] text-gray-400">Lv.{w.rpg?.level || 1}</span>
                                             </div>
                                         </div>
-                                    ))}
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Preferences for Fishing Hut (NEW) */}
-                        {workerAssigned && isOwner && (
-                            <div className="bg-white p-3 rounded-lg border border-gray-200 shadow-sm mt-2">
-                                <div className="font-bold text-gray-700 flex items-center gap-2 mb-2">
-                                    <Settings size={14} /> 诱饵策略
-                                </div>
-                                <div className="grid grid-cols-2 gap-2">
-                                    {[ItemType.DOUGH_BAIT, ItemType.WORM_BAIT, ItemType.STINKY_BAIT].map(bait => (
-                                        <button
-                                            key={bait}
-                                            onClick={() => onSetPreferredSeed(cell.id, bait as ItemType)}
-                                            className={`p-1.5 text-xs border rounded transition-colors flex items-center justify-center gap-1
-                                                ${cell.preferredSeed === bait 
-                                                    ? 'bg-blue-600 text-white border-blue-600 shadow-inner font-bold' 
-                                                    : 'bg-white text-gray-600 hover:bg-gray-50 border-gray-200'}
-                                            `}
-                                        >
-                                            <DynamicIcon name={ITEMS[bait].iconName} size={12}/>
-                                            {ITEMS[bait].name}
-                                        </button>
-                                    ))}
-                                    <button
-                                        onClick={() => onSetPreferredSeed(cell.id, undefined)}
-                                        className={`p-1.5 text-xs border rounded transition-colors flex items-center justify-center gap-1
-                                            ${!cell.preferredSeed 
-                                                ? 'bg-green-600 text-white border-green-600 shadow-inner font-bold' 
-                                                : 'bg-white text-gray-600 hover:bg-gray-50 border-gray-200'}
-                                        `}
-                                    >
-                                        <ZapOff size={12}/>
-                                        自动选择
-                                    </button>
-                                </div>
-                            </div>
-                        )}
-                    </>
-                )}
-
-                {/* Farm Stats */}
-                {cell.type === CellType.FARM && (
-                    <>
-                        <div className="bg-emerald-50 border border-emerald-200 p-3 rounded-lg space-y-2 text-emerald-900">
-                            <div className="font-bold flex items-center gap-1"><Sprout size={14}/> 耕作状态</div>
-                            
-                            {/* Simplified View */}
-                            <div className="flex justify-between text-[11px]">
-                                <span>水分:</span>
-                                <span className={cell.isWatered ? "text-blue-600 font-bold" : "text-gray-500"}>{cell.isWatered ? "湿润" : "干燥"}</span>
-                            </div>
-
-                            {/* Detailed Growth Breakdown */}
-                            {cell.item && environment && (
-                                <div className="bg-white/50 p-2 rounded mt-2 text-[10px]">
-                                    <div className="font-bold text-gray-600 mb-1 border-b border-gray-200 pb-1">生长分析</div>
-                                    {(() => {
-                                        const details = calculateGrowthModifiers(cell);
-                                        if (!details) return null;
-                                        return (
-                                            <>
-                                                {details.mods.map((mod, idx) => (
-                                                    <div key={idx} className="flex justify-between">
-                                                        <span className="text-gray-500">{mod.label}</span>
-                                                        <span className={`font-mono font-bold ${mod.color}`}>{mod.val}</span>
-                                                    </div>
-                                                ))}
-                                                <div className="flex justify-between border-t border-gray-200 mt-1 pt-1">
-                                                    <span className="font-bold text-gray-700">总速率</span>
-                                                    <span className="font-mono font-bold text-emerald-700">{(details.total * 100).toFixed(0)}%</span>
-                                                </div>
-                                                {/* Estimate */}
-                                                <div className="text-[9px] text-gray-400 mt-1 text-right">
-                                                    预计还需 {Math.ceil((100 - cell.growth) / ((100 / (ITEMS[cell.item]?.daysToGrow || 1)) * details.total))} 天
-                                                </div>
-                                            </>
-                                        );
-                                    })()}
-                                </div>
+                                        {isOwner && onRemoveWorker && (
+                                            <button 
+                                                onClick={() => onRemoveWorker(w.id)} 
+                                                className="text-red-400 hover:bg-red-50 p-1 rounded transition-colors" 
+                                                title="撤回"
+                                            >
+                                                <UserMinus size={14}/>
+                                            </button>
+                                        )}
+                                    </div>
+                                ))
+                            ) : (
+                                <div className="text-center text-gray-400 italic text-[10px] py-2">暂无人员</div>
                             )}
                         </div>
 
-                        {cell.item && environment && (
-                            <div className="mt-2 pt-2 border-t border-emerald-200">
-                                <div className="font-bold text-emerald-800 mb-1">{ITEMS[cell.item].name}</div>
-                                <div className="w-full bg-emerald-200 h-2 rounded-full overflow-hidden">
-                                    <div className="bg-emerald-600 h-full transition-all" style={{width: `${cell.growth}%`}}></div>
-                                </div>
-                                <div className="text-right text-[10px] mt-0.5">{Math.floor(cell.growth)}% 生长</div>
-                            </div>
-                        )}
-                    </>
-                )}
-                
-                {/* Barn Stats - NEW SECTION WITH TROUGH */}
-                {cell.type === CellType.BARN && cell.item && (
-                    <div className="bg-orange-50 border border-orange-200 p-3 rounded-lg space-y-2 text-orange-900">
-                        <div className="font-bold flex items-center gap-1 border-b border-orange-200 pb-1 mb-2">
-                            <Home size={14}/> 养殖状态
-                        </div>
-                        
-                        <div className="flex justify-between items-center text-[11px]">
-                            <div className="flex items-center gap-2">
-                                {isEditing ? (
-                                    <div className="flex items-center gap-1">
-                                        <input 
-                                            value={editName}
-                                            onChange={(e) => setEditName(e.target.value)}
-                                            onKeyDown={(e) => e.key === 'Enter' && confirmRename()}
-                                            className="w-20 px-1 py-0.5 border border-orange-300 rounded text-xs"
-                                            autoFocus
-                                        />
-                                        <button onClick={confirmRename} className="p-0.5 bg-green-100 text-green-600 rounded"><Check size={12}/></button>
-                                        <button onClick={() => setIsEditing(false)} className="p-0.5 bg-gray-100 text-gray-500 rounded"><X size={12}/></button>
-                                    </div>
-                                ) : (
-                                    <span className="font-bold text-sm flex items-center gap-1">
-                                        {cell.animalState?.name || ITEMS[cell.item].name}
-                                        {onRenameAnimal && <button onClick={startRename} className="text-orange-400 hover:text-orange-600"><Edit3 size={10}/></button>}
-                                    </span>
-                                )}
-                            </div>
-                            <span className="text-orange-600 font-mono text-[10px]">{cell.animalState?.age}岁</span>
-                        </div>
-
-                        {itemDef?.animalTags && (
-                            <div className="flex flex-wrap gap-1 mt-1">
-                                {itemDef.animalTags.map(tag => {
-                                    const info = ANIMAL_TAGS[tag];
-                                    if (!info) return null;
-                                    return (
-                                        <div key={tag} className={`text-[9px] px-1.5 py-0.5 rounded border cursor-help ${info.color}`} title={`${info.name}: ${info.description}`}>
-                                            {info.name}
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        )}
-
-                        <div className="mt-2">
-                            <div className="flex justify-between text-[10px] mb-1">
-                                <span>成长</span>
-                                <span>{Math.floor(cell.growth)}%</span>
-                            </div>
-                            <div className="w-full h-1.5 bg-orange-200 rounded-full overflow-hidden">
-                                <div className="bg-orange-500 h-full" style={{width: `${cell.growth}%`}}></div>
-                            </div>
-                        </div>
-
-                        <div>
-                            <div className="flex justify-between text-[10px] mb-1">
-                                <span>心情</span>
-                                <span>{cell.happiness || 0}/100</span>
-                            </div>
-                            <div className="w-full h-1.5 bg-red-200 rounded-full overflow-hidden">
-                                <div className="bg-red-500 h-full" style={{width: `${cell.happiness || 0}%`}}></div>
-                            </div>
-                        </div>
-
-                        {/* Status Tags */}
-                        <div className="flex gap-2 mt-2">
-                            <span className={`px-2 py-0.5 rounded text-[10px] border ${cell.fedToday ? 'bg-green-100 text-green-700 border-green-200' : 'bg-red-100 text-red-700 border-red-200'}`}>
-                                {cell.fedToday ? '已进食' : '饥饿'}
-                            </span>
-                            {cell.manureCount && cell.manureCount > 0 ? (
-                                <span className="px-2 py-0.5 rounded text-[10px] bg-stone-100 text-stone-600 border border-stone-200">
-                                    粪便 x{cell.manureCount}
-                                </span>
-                            ) : null}
-                        </div>
-
-                        {/* FEED TROUGH - NEW UI SECTION */}
-                        <div className="mt-3 pt-2 border-t border-orange-200/50">
-                            <div className="flex justify-between items-center text-[10px] mb-1">
-                                <span className="text-orange-700 font-bold flex items-center gap-1"><Utensils size={10}/> 食槽储量</span>
-                                <span className="font-mono">{cell.troughAmount || 0} / {cell.troughCapacity || 20}</span>
-                            </div>
-                            <div className="w-full h-2 bg-orange-200/50 rounded-full overflow-hidden border border-orange-200">
-                                <div 
-                                    className={`h-full transition-all duration-500 ${ (cell.troughAmount || 0) <= 2 ? 'bg-red-500 animate-pulse' : 'bg-amber-600' }`} 
-                                    style={{ width: `${Math.min(100, ((cell.troughAmount || 0) / (cell.troughCapacity || 20)) * 100)}%` }}
-                                ></div>
-                            </div>
-                            <div className="text-[8px] text-orange-400 mt-1">储量充足时动物每日会自动进食。</div>
-                        </div>
-                        
-                        {cell.productReady && (
-                             <div className="mt-2 text-[10px] font-bold text-green-600 animate-pulse bg-white p-1 rounded border border-green-200 text-center">
-                                 产出已就绪! (使用收获工具)
-                             </div>
-                        )}
-                    </div>
-                )}
-                
-                {/* Preferences for Farm (UPDATED DROPDOWN) */}
-                {workerAssigned && cell.type === CellType.FARM && isOwner && (
-                    <div className="bg-white p-3 rounded-lg border border-gray-200 shadow-sm mt-2">
-                        <div className="font-bold text-gray-700 flex items-center gap-2 mb-2">
-                            <Settings size={14} /> 生产计划
-                        </div>
-                        <div className="space-y-2">
-                            <select
-                                value={cell.preferredSeed || ""}
-                                onChange={(e) => onSetPreferredSeed(cell.id, e.target.value ? e.target.value as ItemType : undefined)}
-                                className="w-full text-xs p-2 border border-gray-300 rounded bg-gray-50 focus:border-green-500 outline-none"
-                            >
-                                <option value="">自动选择 (Auto)</option>
-                                {getAvailableSeeds(cell.terrain).map(item => (
-                                    <option key={item.type} value={item.type}>
-                                        {item.name} (消耗: {item.name})
-                                    </option>
-                                ))}
-                            </select>
-                            <div className="text-[10px] text-gray-400 italic">
-                                * 仅显示适合当前地形 ({terrainName}) 的作物。
-                            </div>
-                        </div>
-                    </div>
-                )}
-
-                {/* Resource Node */}
-                {cell.type === CellType.EMPTY && cell.resourceAmount > 0 && (
-                    <div className="bg-amber-50 border border-amber-200 p-3 rounded-lg space-y-2">
-                        <div className="flex justify-between items-center">
-                            <span className="text-amber-800 font-bold flex items-center gap-2"><Pickaxe size={14}/> 资源储量</span>
-                            <span className="font-mono font-bold text-amber-900 text-lg">{cell.resourceAmount}</span>
-                        </div>
-                        <div className="text-[10px] text-amber-700">派遣员工或使用采集工具进行开采。</div>
+                        <button 
+                            id="sidebar-assign-btn"
+                            onClick={() => onAssignWorker(cell.id)}
+                            disabled={!isOwner || !canAddWorker || workers.filter(w => !w.assignedCellId).length === 0 || (cell.hazardType && cell.hazardType !== HazardType.NONE)}
+                            className={`w-full py-2 rounded text-[11px] border flex justify-center items-center gap-2 font-bold transition-all
+                                ${isOwner && canAddWorker && workers.filter(w => !w.assignedCellId).length > 0 && (!cell.hazardType || cell.hazardType === HazardType.NONE) 
+                                    ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-md' 
+                                    : 'bg-gray-200 text-gray-400 cursor-not-allowed'}
+                            `}
+                        >
+                            <UserPlus size={14}/> {canAddWorker ? (isOwner ? `添加空闲员工` : '仅限主人操作') : '人手已满'}
+                        </button>
                     </div>
                 )}
             </div>
 
             {/* Actions Footer */}
-            <div className="border-t border-gray-200 pt-3 mt-auto">
+            <div className="border-t border-gray-200 pt-3 mt-auto space-y-2">
+                {/* Upgrade & Relocate */}
+                {cell.type !== CellType.EMPTY && cell.type !== CellType.CAMP && cell.type !== CellType.CONSTRUCTION && isOwner && (
+                    <div className="grid grid-cols-2 gap-2">
+                        {/* Upgrade Button */}
+                        <button
+                            onClick={() => onUpgrade && onUpgrade(cell.id)}
+                            disabled={isMaxLevel || !canAffordUpgrade}
+                            className={`py-2 border rounded flex items-center justify-center gap-1 font-bold text-[10px] transition-colors
+                                ${isMaxLevel 
+                                    ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'
+                                    : (canAffordUpgrade ? 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100' : 'bg-gray-50 text-gray-400 border-gray-200 cursor-not-allowed')
+                                }
+                            `}
+                            title={isMaxLevel ? "已满级" : `升级消耗: $${upgradeCostGold}, 🪵${upgradeCostWood}`}
+                        >
+                            <ArrowUpCircle size={12}/> {isMaxLevel ? "已满级" : "升级设施"}
+                        </button>
+
+                        {/* Relocate Button */}
+                        <button
+                            onClick={() => onRelocateStart && onRelocateStart(cell.id)}
+                            disabled={!!cell.mergeData} // Disable for merged
+                            className={`py-2 border rounded flex items-center justify-center gap-1 font-bold text-[10px] transition-colors
+                                ${cell.mergeData 
+                                    ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'
+                                    : 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'
+                                }
+                            `}
+                            title={cell.mergeData ? "无法搬迁合并建筑" : "搬迁到空地 (消耗10体力)"}
+                        >
+                            <Move size={12}/> 搬迁
+                        </button>
+                    </div>
+                )}
+
                 <div className="flex gap-2">
                     {cell.type !== CellType.EMPTY && cell.type !== CellType.CAMP && isOwner && (
                         <button 
-                            onClick={onDemolish} 
+                            onClick={cell.type === CellType.BARN && cell.item && !isProcessing && !cell.productReady ? onDemolish : onDemolish} // Same handler, UI differs
+                            disabled={cell.type === CellType.CONSTRUCTION && cell.constructionData?.mode !== 'BUILD' && cell.constructionData?.mode !== 'UPGRADE' && cell.constructionData?.mode !== 'RELOCATE'}
                             className={`flex-1 py-3 border rounded flex items-center justify-center gap-1 font-bold transition-colors
-                                ${cell.type === CellType.BARN && cell.item 
+                                ${cell.type === CellType.BARN && cell.item && !isProcessing && !cell.productReady
                                     ? 'bg-red-600 text-white border-red-700 hover:bg-red-700 shadow-md' 
                                     : 'bg-red-50 text-red-600 border-red-200 hover:bg-red-100'}
                             `}
                         >
-                            {cell.type === CellType.BARN && cell.item ? (
+                            {cell.type === CellType.BARN && cell.item && !isProcessing && !cell.productReady ? (
                                 <><Skull size={14}/> 宰杀处理</>
                             ) : (
                                 <><Trash2 size={14}/> 拆除建筑</>

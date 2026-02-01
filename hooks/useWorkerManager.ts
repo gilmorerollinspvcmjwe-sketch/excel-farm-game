@@ -1,6 +1,6 @@
 
 import React, { useCallback } from 'react';
-import { GameState, ItemType, LogEntry, WorkerData, CellData, WorkerEquipment } from '../types';
+import { GameState, ItemType, LogEntry, WorkerData, CellData, WorkerEquipment, BaseStats } from '../types';
 import * as WorkerSystem from '../systems/workerSystem';
 import * as NetworkSystem from '../systems/networkSystem';
 import * as QuestSystem from '../systems/questSystem';
@@ -57,9 +57,72 @@ export function useWorkerManager(
             const cellX = allCells.find(c => c.id === cellId);
             if (cellX) syncNetworkCell(cellX);
             
-            // Sync the worker state as well (assignedCellId changed)
-            const worker = result.newState.workers.find(w => w.assignedCellId === cellId || (state.workers.find(oldW => oldW.assignedCellId === cellId)?.id === w.id));
+            // Sync all workers involved
+            const newWorkers = result.newState.workers.filter(w => w.assignedCellId === cellId);
+            newWorkers.forEach(w => syncNetworkWorker(w));
+        } else {
+            addLog(result.message, { severity: 'warning' });
+        }
+    }, [state, setState, addLog, syncNetworkCell, syncNetworkWorker]);
+
+    // NEW: Remove specific worker
+    const handleRemoveWorker = useCallback((workerId: string) => {
+        const result = WorkerSystem.removeWorkerFromCell(state, workerId);
+        if (result.success) {
+            setState(result.newState);
+            addLog(result.message, { severity: 'normal' });
+            
+            const worker = result.newState.workers.find(w => w.id === workerId);
             if (worker) syncNetworkWorker(worker);
+            // Cell sync is implicitly handled if cell state changed, but let's be safe
+            // We need to know which cell changed.
+            // The worker was removed, so we check OLD state
+            const oldWorker = state.workers.find(w => w.id === workerId);
+            if (oldWorker && oldWorker.assignedCellId) {
+                const allCells = result.newState.grid?.flat() || [];
+                const cellX = allCells.find(c => c.id === oldWorker.assignedCellId);
+                if (cellX) syncNetworkCell(cellX);
+            }
+        } else {
+            addLog(result.message, { severity: 'warning' });
+        }
+    }, [state, setState, addLog, syncNetworkCell, syncNetworkWorker]);
+
+    const handleAssignResident = useCallback((cellId: string, workerId: string) => {
+        const result = WorkerSystem.assignResident(state, cellId, workerId);
+        if (result.success) {
+            setState(result.newState);
+            addLog(result.message, { severity: 'success' });
+            
+            const allCells = result.newState.grid?.flat() || [];
+            const cellX = allCells.find(c => c.id === cellId);
+            if (cellX) syncNetworkCell(cellX);
+            
+            const worker = result.newState.workers.find(w => w.id === workerId);
+            if (worker) syncNetworkWorker(worker);
+        } else {
+            addLog(result.message, { severity: 'warning' });
+        }
+    }, [state, setState, addLog, syncNetworkCell, syncNetworkWorker]);
+
+    const handleEvictResident = useCallback((workerId: string) => {
+        const worker = state.workers.find(w => w.id === workerId);
+        const oldHomeId = worker?.homeCellId;
+        
+        const result = WorkerSystem.evictResident(state, workerId);
+        if (result.success) {
+            setState(result.newState);
+            addLog(result.message, { severity: 'normal' });
+            
+            // Sync cell if we know where they lived
+            if (oldHomeId) {
+                const allCells = result.newState.grid?.flat() || [];
+                const cellX = allCells.find(c => c.id === oldHomeId);
+                if (cellX) syncNetworkCell(cellX);
+            }
+            
+            const updatedWorker = result.newState.workers.find(w => w.id === workerId);
+            if (updatedWorker) syncNetworkWorker(updatedWorker);
         } else {
             addLog(result.message, { severity: 'warning' });
         }
@@ -169,16 +232,60 @@ export function useWorkerManager(
         }
     }, [state, setState, addLog, syncNetworkWorker]);
 
+    const handleAllocateAttribute = useCallback((workerId: string, attr: keyof BaseStats) => {
+        setState(prev => {
+            const workerIdx = prev.workers.findIndex(w => w.id === workerId);
+            if (workerIdx === -1) return prev;
+            
+            const worker = prev.workers[workerIdx];
+            if (!worker.rpg || (worker.rpg.pendingPoints || 0) <= 0) return prev;
+
+            const nextAttrVal = worker.rpg.baseStats[attr] + 1;
+            const newBaseStats = { ...worker.rpg.baseStats, [attr]: nextAttrVal };
+            const newRPG = { 
+                ...worker.rpg, 
+                baseStats: newBaseStats, 
+                pendingPoints: worker.rpg.pendingPoints - 1 
+            };
+
+            let newMaxStamina = worker.maxStamina;
+            let newStamina = worker.stamina;
+            
+            if (attr === 'vit' && nextAttrVal % 2 === 0) {
+                newMaxStamina += 1;
+                newStamina += 1;
+            }
+
+            const newWorker = { 
+                ...worker, 
+                rpg: newRPG,
+                maxStamina: newMaxStamina,
+                stamina: newStamina
+            };
+            
+            const newWorkers = [...prev.workers];
+            newWorkers[workerIdx] = newWorker;
+
+            if (syncNetworkWorker) syncNetworkWorker(newWorker);
+            
+            return { ...prev, workers: newWorkers };
+        });
+    }, [setState, syncNetworkWorker]);
+
     return {
         handleRecruitWorker,
         handleHireWorker,
         handleAssignWorker,
+        handleRemoveWorker, // Export
+        handleAssignResident,
+        handleEvictResident,
         handleFireWorker,
         handleRenameWorker,
         handleManualFeed,
         handlePraiseWorker,
         handleEquipItem,
         handleUnequipItem,
-        handleTrainWorker
+        handleTrainWorker,
+        handleAllocateAttribute
     };
 }

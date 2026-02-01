@@ -1,9 +1,9 @@
 
 import { supabase } from './supabaseClient';
-import { ItemDef, BuildingDef, TechNode, TraitDef, RecipeDef, FoodTagDef, QuestDef, AnimalTagDef, SkillDef, MonsterDef, DungeonDef, LootEntry } from '../types';
+import { ItemDef, BuildingDef, TechNode, TraitDef, RecipeDef, FoodTagDef, QuestDef, AnimalTagDef, SkillDef, MonsterDef, DungeonDef, LootEntry, PersonalityDef } from '../types';
 import { overrideItems } from '../data/items';
 import { overrideBuildings, overrideTechs } from '../data/gameData';
-import { overrideTraits } from '../data/traits';
+import { overrideTraits, overridePersonalities } from '../data/traits';
 import { overrideRecipes, overrideTags } from '../data/recipes';
 import { overrideQuests } from '../data/quests';
 import { overrideAnimalTags } from '../data/animalTags';
@@ -36,6 +36,7 @@ const mapBuilding = (row: any): BuildingDef => ({
     description: row.description,
     effectDescription: row.effect_description,
     cost: { gold: row.cost_gold, wood: row.cost_wood },
+    maintenanceCost: row.maintenance_cost || 0,
     workerCapacity: row.worker_capacity,
     storageBonus: row.storage_bonus,
     buildTime: row.build_time,
@@ -43,6 +44,9 @@ const mapBuilding = (row: any): BuildingDef => ({
     iconName: row.icon_name,
     allowedTerrains: row.terrain_config?.allowed,
     forbiddenTerrains: row.terrain_config?.forbidden,
+    // Fix: Map housing properties from DB
+    residentCapacity: row.resident_capacity,
+    popCapBonus: row.pop_cap_bonus
 });
 
 const mapTech = (row: any): TechNode => ({
@@ -61,6 +65,13 @@ const mapTrait = (row: any): TraitDef => ({
     effects: row.effects || {}
 });
 
+const mapPersonality = (row: any): PersonalityDef => ({
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    behaviorFlags: row.behavior_flags || {}
+});
+
 const mapRecipe = (row: any): RecipeDef => ({
     id: row.id,
     name: row.name,
@@ -70,7 +81,8 @@ const mapRecipe = (row: any): RecipeDef => ({
     baseStats: row.base_stats, 
     tags: row.tags || [],
     unlockCondition: row.unlock_condition,
-    craftTime: row.craft_time
+    craftTime: row.craft_time,
+    category: row.category || 'KITCHEN' // Map new category field from DB
 });
 
 const mapTag = (row: any): FoodTagDef => ({
@@ -145,13 +157,14 @@ const mapDungeon = (row: any): DungeonDef => ({
 
 export const loadGameConfig = async (): Promise<{ success: boolean; message?: string }> => {
     try {
-        console.log("Fetching config from Supabase...");
+        console.group("📊 Supabase Config Sync");
+        console.time("DB Fetch");
         
         // Parallel Fetch including new loot table
         const [
             itemsRes, buildingsRes, techsRes, traitsRes, recipesRes, 
             tagsRes, questsRes, animalTagsRes, skillsRes, monstersRes, 
-            dungeonsRes, lootRes
+            dungeonsRes, lootRes, personalitiesRes
         ] = await Promise.all([
             supabase.from('game_items').select('*'),
             supabase.from('game_buildings').select('*'),
@@ -164,90 +177,127 @@ export const loadGameConfig = async (): Promise<{ success: boolean; message?: st
             supabase.from('game_skills').select('*'),
             supabase.from('game_monsters').select('*'),
             supabase.from('game_dungeons').select('*'),
-            supabase.from('game_loot_tables').select('*')
+            supabase.from('game_loot_tables').select('*'),
+            supabase.from('game_personalities').select('*')
         ]);
 
+        console.timeEnd("DB Fetch");
+
+        // --- Helper to log and return data ---
+        const processData = (res: any, name: string) => {
+            if (res.error) {
+                console.error(`❌ Error loading ${name}:`, res.error.message);
+                return [];
+            }
+            if (!res.data || res.data.length === 0) {
+                console.warn(`⚠️ Warning: ${name} table is empty or access denied (RLS).`);
+                return [];
+            }
+            console.log(`✅ Loaded ${res.data.length} ${name}`);
+            return res.data;
+        };
+
         // Process Items
-        if (itemsRes.data) {
+        const items = processData(itemsRes, "Items");
+        if (items.length > 0) {
             const newItems: Record<string, ItemDef> = {};
-            itemsRes.data.forEach(row => { newItems[row.id] = mapItem(row); });
+            items.forEach((row: any) => { newItems[row.id] = mapItem(row); });
             overrideItems(newItems);
         }
 
         // Process Buildings
-        if (buildingsRes.data) {
+        const buildings = processData(buildingsRes, "Buildings");
+        if (buildings.length > 0) {
             const newBuildings: Record<string, BuildingDef> = {};
-            buildingsRes.data.forEach(row => { newBuildings[row.id] = mapBuilding(row); });
+            buildings.forEach((row: any) => { newBuildings[row.id] = mapBuilding(row); });
             overrideBuildings(newBuildings);
         }
 
         // Process Techs
-        if (techsRes.data) {
+        const techs = processData(techsRes, "Techs");
+        if (techs.length > 0) {
             const newTechs: Record<string, TechNode> = {};
-            techsRes.data.forEach(row => { newTechs[row.id] = mapTech(row); });
+            techs.forEach((row: any) => { newTechs[row.id] = mapTech(row); });
             overrideTechs(newTechs);
         }
 
         // Process Traits
-        if (traitsRes.data) {
+        const traits = processData(traitsRes, "Traits");
+        if (traits.length > 0) {
             const newTraits: Record<string, TraitDef> = {};
-            traitsRes.data.forEach(row => { newTraits[row.id] = mapTrait(row); });
+            traits.forEach((row: any) => { newTraits[row.id] = mapTrait(row); });
             overrideTraits(newTraits);
         }
 
+        // Process Personalities
+        const personalities = processData(personalitiesRes, "Personalities");
+        if (personalities.length > 0) {
+            const newPersonalities: Record<string, PersonalityDef> = {};
+            personalities.forEach((row: any) => { newPersonalities[row.id] = mapPersonality(row); });
+            overridePersonalities(newPersonalities);
+        }
+
         // Process Recipes
-        if (recipesRes.data) {
+        const recipes = processData(recipesRes, "Recipes");
+        if (recipes.length > 0) {
             const newRecipes: Record<string, RecipeDef> = {};
-            recipesRes.data.forEach(row => { newRecipes[row.id] = mapRecipe(row); });
+            recipes.forEach((row: any) => { newRecipes[row.id] = mapRecipe(row); });
             overrideRecipes(newRecipes);
         }
 
         // Process Food Tags
-        if (tagsRes.data) {
+        const tags = processData(tagsRes, "Food Tags");
+        if (tags.length > 0) {
             const newTags: Record<string, FoodTagDef> = {};
-            tagsRes.data.forEach(row => { newTags[row.id] = mapTag(row); });
+            tags.forEach((row: any) => { newTags[row.id] = mapTag(row); });
             overrideTags(newTags);
         }
 
         // Process Quests
-        if (questsRes.data) {
+        const quests = processData(questsRes, "Quests");
+        if (quests.length > 0) {
             const newQuests: Record<string, QuestDef> = {};
-            questsRes.data.forEach(row => { newQuests[row.id] = mapQuest(row); });
+            quests.forEach((row: any) => { newQuests[row.id] = mapQuest(row); });
             overrideQuests(newQuests);
         }
 
         // Process Animal Tags
-        if (animalTagsRes.data) {
+        const animalTags = processData(animalTagsRes, "Animal Tags");
+        if (animalTags.length > 0) {
             const newAnimalTags: Record<string, AnimalTagDef> = {};
-            animalTagsRes.data.forEach(row => { newAnimalTags[row.id] = mapAnimalTag(row); });
+            animalTags.forEach((row: any) => { newAnimalTags[row.id] = mapAnimalTag(row); });
             overrideAnimalTags(newAnimalTags);
         }
 
         // Process Skills
-        if (skillsRes.data) {
+        const skills = processData(skillsRes, "Skills");
+        if (skills.length > 0) {
             const newSkills: Record<string, SkillDef> = {};
-            skillsRes.data.forEach(row => { newSkills[row.id] = mapSkill(row); });
+            skills.forEach((row: any) => { newSkills[row.id] = mapSkill(row); });
             overrideSkills(newSkills);
         }
 
         // Process Monsters
-        if (monstersRes.data) {
+        const monsters = processData(monstersRes, "Monsters");
+        if (monsters.length > 0) {
             const newMonsters: Record<string, MonsterDef> = {};
-            monstersRes.data.forEach(row => { newMonsters[row.id] = mapMonster(row); });
+            monsters.forEach((row: any) => { newMonsters[row.id] = mapMonster(row); });
             overrideMonsters(newMonsters);
         }
 
         // Process Dungeons
-        if (dungeonsRes.data) {
+        const dungeons = processData(dungeonsRes, "Dungeons");
+        if (dungeons.length > 0) {
             const newDungeons: Record<string, DungeonDef> = {};
-            dungeonsRes.data.forEach(row => { newDungeons[row.id] = mapDungeon(row); });
+            dungeons.forEach((row: any) => { newDungeons[row.id] = mapDungeon(row); });
             overrideDungeons(newDungeons);
         }
 
-        // --- NEW: Process Loot Tables ---
-        if (lootRes.data) {
+        // Process Loot Tables
+        const loot = processData(lootRes, "Loot Tables");
+        if (loot.length > 0) {
             const newLootTables: Record<string, LootEntry[]> = {};
-            lootRes.data.forEach(row => {
+            loot.forEach((row: any) => {
                 if (!newLootTables[row.box_item_id]) {
                     newLootTables[row.box_item_id] = [];
                 }
@@ -261,11 +311,14 @@ export const loadGameConfig = async (): Promise<{ success: boolean; message?: st
             overrideLootTables(newLootTables);
         }
 
-        console.log("Config loaded successfully.");
+        console.log("✅ All configs synchronized successfully.");
+        console.groupEnd();
+        
         return { success: true };
 
     } catch (error: any) {
         console.error("Failed to load config from Supabase:", error);
+        console.groupEnd();
         return { success: false, message: error.message || "Unknown error" };
     }
 };

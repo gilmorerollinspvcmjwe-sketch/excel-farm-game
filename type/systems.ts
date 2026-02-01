@@ -4,12 +4,11 @@ import { ResourceState, ItemDef } from './items';
 import { BuildingDef } from './buildings';
 import { WorkerRPGData } from './rpg';
 
-// 掉落表条目定义
 export interface LootEntry {
     itemId: string;
     min: number;
     max: number;
-    chance: number; // 0-1
+    chance: number; 
 }
 
 export interface SeasonalStats {
@@ -19,21 +18,16 @@ export interface SeasonalStats {
     landExpanded: number;
     workersHired: number;
     workersFired: number;
-    
-    // Detailed Yields
-    agricultureYield: number; // Crops
-    husbandryYield: number;   // Animal Products
-    fishingYield: number;     // Fish
-    miningYield: number;      // Stones, Ores, Foraging
-    
-    // Quality Tracking
-    tier1Crops: number; // Common
-    tier2Crops: number; // Uncommon/Rare
-    tier3Crops: number; // Legendary
-    
+    agricultureYield: number; 
+    husbandryYield: number;   
+    fishingYield: number;     
+    miningYield: number;      
+    tier1Crops: number; 
+    tier2Crops: number; 
+    tier3Crops: number; 
     tradeRevenue: number;
     tradeExpense: number;
-    itemProduction: Record<string, number>; // Track specific item counts
+    itemProduction: Record<string, number>; 
 }
 
 export interface MarketOrder {
@@ -46,67 +40,108 @@ export interface MarketOrder {
     price_per_unit: number;
     status: 'OPEN' | 'COMPLETED' | 'CANCELLED';
     created_at: string;
-    funds_claimed?: boolean; // New field for claiming funds
+    funds_claimed?: boolean; 
 }
 
 export interface RoomListing {
     room_code: string;
-    room_name: string; // New: Room Name
+    room_name: string; 
     host_id: string;
     created_at: string;
-    player_count?: number; // Optional, if we can fetch it
+    player_count?: number; 
+}
+
+export interface TraitEffect {
+    maxSatietyMod?: number; 
+    consumptionMod?: number; 
+    workSpeedMod?: number; 
+    happinessMod?: number;
+    
+    // --- Economy ---
+    salaryMod?: number;       // 薪资倍率 (e.g. 1.2 = +20%)
+    maintenanceMod?: number;  // 维护费倍率 (e.g. 0.8 = -20%)
+    
+    // --- Behavior ---
+    breakChance?: number;     // 工作时破坏设施的概率 (0-1)
+    socialAura?: number;      // 社交光环 (影响同房间其他人心情)
+    
+    // --- RPG/Combat ---
+    combatStatsMod?: {
+        atk?: number; // %
+        def?: number; // %
+        hp?: number;  // %
+        crit?: number; // Flat
+        dodge?: number; // Flat
+    };
+    
+    // --- Production ---
+    doubleDropChance?: number; // 双倍产出概率
+    failureChance?: number;    // 产出失败概率
 }
 
 export interface TraitDef {
     id: string;
     name: string;
     description: string;
-    effects: {
-        maxSatietyMod?: number; // Additive
-        consumptionMod?: number; // Multiplier
-        workSpeedMod?: number; // Multiplier (Future use)
-        happinessMod?: number; // Additive base
-    };
+    effects: TraitEffect;
     color: string;
 }
+
+export interface PersonalityDef {
+    id: string;
+    name: string;
+    description: string;
+    // 行为逻辑标记，用于 AI 决策树
+    behaviorFlags?: {
+        staminaThreshold?: number; // 休息阈值 (默认 20%)
+        workaholic?: boolean;      // 是否拒绝休息
+        slacker?: boolean;         // 是否偷懒
+        socialNeed?: 'HIGH' | 'LOW' | 'NONE'; // 社交需求
+        environmentPref?: 'TECH' | 'NATURE' | 'QUIET' | 'CLEAN'; // 环境偏好
+    };
+}
+
+export type WorkerRarity = 'R' | 'SR' | 'SSR' | 'UR';
 
 export interface WorkerData {
   id: string;
   name: string;
-  assignedCellId: string | null;
+  assignedCellId: string | null; // 工作单元格
+  homeCellId: string | null;     // 新增：居住单元格（床位）ID
   personality: string; 
+  rarity: WorkerRarity; // 新增：品质
   
-  // Bio Stats
   gender: '男' | '女';
   age: number;
-  height: number; // cm
-  weight: number; // kg
+  height: number; 
+  weight: number; 
   hairColor: string;
-  traits: string[]; // Trait IDs
+  traits: string[]; 
   recruitCost: number; 
-  avatarRef: number; // New: Reference ID for avatar image (1-50)
+  avatarRef: number; 
+  
+  // Stamina System (Stamina 2.0)
+  stamina: number;      // 新增：当前体力
+  maxStamina: number;   // 新增：体力上限
   
   // Satiety System
-  satiety: number;      // Current fullness (0-20 + mods)
-  maxSatiety: number;   // Max capacity (Calculated based on traits)
-  starvationDays: number; // Consecutive days at 0 satiety
+  satiety: number;      
+  maxSatiety: number;   
+  starvationDays: number; 
   
-  // Health & Mood System (New)
-  health: number; // 0-100
-  maxHealth: number; // 100 default
-  mood: number; // 0-100
+  // Health & Mood System
+  health: number; 
+  maxHealth: number; 
+  mood: number; 
   consecutiveWorkDays: number;
-  status: 'ACTIVE' | 'SICK' | 'HOSPITALIZED'; 
+  status: 'ACTIVE' | 'SICK' | 'HOSPITALIZED' | 'UNPAID'; // 新增 UNPAID 状态
 
-  // Preferences
   favoriteFood: ItemType; 
-  likedTags: FoodTag[];    // NEW: Tastes they love
-  dislikedTags: FoodTag[]; // NEW: Tastes they hate
+  likedTags: FoodTag[];    
+  dislikedTags: FoodTag[]; 
   
-  // RPG Extension (Step 2)
   rpg: WorkerRPGData;
 
-  // Narrative
   diaryHistory: { day: number; content: string }[]; 
   dialogueQueue?: string[];
 }
@@ -116,10 +151,10 @@ export interface LogEntry {
   timestamp: string;
   message: string;
   type: 'system' | 'ai' | 'event';
-  severity?: 'normal' | 'warning' | 'critical' | 'success'; // 严重程度：决定看板显示和颜色
-  cellId?: string; // 关联的地块，用于点击跳转
-  workerId?: string; // 关联的员工
-  isSticky?: boolean; // 是否置顶
+  severity?: 'normal' | 'warning' | 'critical' | 'success'; 
+  cellId?: string; 
+  workerId?: string; 
+  isSticky?: boolean; 
 }
 
 export interface TechNode {
@@ -136,25 +171,25 @@ export interface OnlinePlayer {
     avatarRef: number;
     isOnline: boolean;
     lastActive: string;
-    currentSheetId?: string; // For "Ghost Cursor" later
+    currentSheetId?: string; 
     cursorX?: number;
     cursorY?: number;
-    isAfk?: boolean; // New: AFK Flag
+    isAfk?: boolean; 
 }
 
 export interface TurnState {
-    votes: string[]; // Player IDs who are ready
-    forceTimerStart: string | null; // ISO Timestamp when 75% reached
-    strikes: Record<string, number>; // Consecutive forced turns count
+    votes: string[]; 
+    forceTimerStart: string | null; 
+    strikes: Record<string, number>; 
     turnNumber: number;
 }
 
 export interface NetworkState {
   isConnected: boolean;
   roomId: string | null;
-  roomName?: string | null; // New: Current room name
-  hostId: string | null; // Source of Truth for who is running simulation
-  isHost: boolean; // Derived helper (hostId === myId)
+  roomName?: string | null; 
+  hostId: string | null; 
+  isHost: boolean; 
   activePlayers: OnlinePlayer[];
   lastSyncTime: string | null;
   turnState?: TurnState; 
@@ -173,20 +208,18 @@ export interface EnvironmentState {
     nextWeather: WeatherType;
     disasterActive: boolean;
     currentSeason: SeasonType;
-    seasonDay: number; // 1-10
+    seasonDay: number; 
 }
 
 export interface EffectEvent {
     id: string;
     cellId: string;
     type: 'RESOURCE' | 'CHAT' | 'EMOJI';
-    content: string; // "+2 Wheat" or "I'm tired..."
+    content: string; 
     style?: 'positive' | 'negative' | 'neutral';
-    icon?: string; // Optional icon name
+    icon?: string; 
     createdAt: number;
 }
-
-// --- NEW COOKING SYSTEM INTERFACES ---
 
 export interface FoodTagDef {
     id: FoodTag;
@@ -206,6 +239,7 @@ export interface RecipeDef {
         delicacy: number;
         cost: number;
     };
+    category?: 'KITCHEN' | 'SMITHY' | 'WORKSHOP'; // NEW FIELD
     tags: FoodTag[];
     unlockCondition?: string;
     craftTime?: number;

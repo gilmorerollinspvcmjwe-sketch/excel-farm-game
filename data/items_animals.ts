@@ -12,13 +12,12 @@ export const ANIMAL_ITEMS: Record<string, ItemDef> = {
     maxStages: 3, daysToGrow: 5, isAnimal: true, feedConsumption: 1, 
     iconName: 'Bird', imageUrl: `${BASE_URL}/Chicken.png`,
     
-    animalTags: [AnimalTag.BIRD, AnimalTag.SMALL, AnimalTag.FORAGER], // 鸟类, 小型, 觅食者
+    animalTags: [AnimalTag.BIRD, AnimalTag.SMALL, AnimalTag.FORAGER], 
     lifespan: { min: 25, max: 35 },
+    slaughterWorkload: 20, // Small ~ 1 day
     lootTable: [
-        // Slaughter Drops
         { itemId: ItemType.CHICKEN_MEAT, min: 1, max: 1, chance: 1.0, mode: 'SLAUGHTER' },
         { itemId: ItemType.FEATHER, min: 2, max: 4, chance: 1.0, mode: 'SLAUGHTER' },
-        // Daily Drops
         { itemId: ItemType.EGG, min: 1, max: 1, chance: 0.8, mode: 'DAILY' },
     ]
   },
@@ -30,13 +29,12 @@ export const ANIMAL_ITEMS: Record<string, ItemDef> = {
     maxStages: 3, daysToGrow: 6, isAnimal: true, feedConsumption: 1, 
     iconName: 'Bird', imageUrl: `${BASE_URL}/duck.png`,
 
-    animalTags: [AnimalTag.BIRD, AnimalTag.SMALL, AnimalTag.CUTE, AnimalTag.FORAGER], // 鸟类, 小型, 可爱, 觅食者
+    animalTags: [AnimalTag.BIRD, AnimalTag.SMALL, AnimalTag.CUTE, AnimalTag.FORAGER], 
     lifespan: { min: 30, max: 40 },
+    slaughterWorkload: 20, // Small ~ 1 day
     lootTable: [
-        // Slaughter Drops
         { itemId: ItemType.DUCK_MEAT, min: 1, max: 1, chance: 1.0, mode: 'SLAUGHTER' },
-        { itemId: ItemType.FEATHER, min: 3, max: 5, chance: 1.0, mode: 'SLAUGHTER' }, // Feathers/Down
-        // Daily Drops
+        { itemId: ItemType.FEATHER, min: 3, max: 5, chance: 1.0, mode: 'SLAUGHTER' }, 
         { itemId: ItemType.EGG, min: 1, max: 1, chance: 0.5, mode: 'DAILY' },
         { itemId: ItemType.FEATHER, min: 1, max: 1, chance: 0.3, mode: 'DAILY' }
     ]
@@ -49,12 +47,11 @@ export const ANIMAL_ITEMS: Record<string, ItemDef> = {
     maxStages: 4, daysToGrow: 8, isAnimal: true, feedConsumption: 3, 
     iconName: 'Smile', imageUrl: `${BASE_URL}/sheep.png`,
 
-    animalTags: [AnimalTag.MAMMAL, AnimalTag.HERD, AnimalTag.CUTE], // 哺乳, 群居, 可爱
+    animalTags: [AnimalTag.MAMMAL, AnimalTag.HERD, AnimalTag.CUTE],
     lifespan: { min: 50, max: 70 },
+    slaughterWorkload: 60, // Medium ~ 3 days
     lootTable: [
-        // Slaughter Drops
-        { itemId: ItemType.MUTTON, min: 2, max: 3, chance: 1.0, mode: 'SLAUGHTER' }, // Red Meat
-        // Daily Drops
+        { itemId: ItemType.MUTTON, min: 2, max: 3, chance: 1.0, mode: 'SLAUGHTER' },
         { itemId: ItemType.WOOL, min: 1, max: 2, chance: 1.0, mode: 'DAILY' }
     ]
   },
@@ -66,14 +63,13 @@ export const ANIMAL_ITEMS: Record<string, ItemDef> = {
     maxStages: 4, daysToGrow: 12, isAnimal: true, feedConsumption: 5, 
     iconName: 'Smile', imageUrl: `${BASE_URL}/pig.png`,
 
-    animalTags: [AnimalTag.MAMMAL, AnimalTag.SOLITARY, AnimalTag.DIRTY, AnimalTag.FORAGER], // 哺乳, 独居, 喜脏, 觅食者
+    animalTags: [AnimalTag.MAMMAL, AnimalTag.SOLITARY, AnimalTag.DIRTY, AnimalTag.FORAGER],
     lifespan: { min: 40, max: 60 },
+    slaughterWorkload: 60, // Medium ~ 3 days
     lootTable: [
-        // Slaughter Drops (Red Meat)
         { itemId: ItemType.PORK, min: 3, max: 5, chance: 1.0, mode: 'SLAUGHTER' },
         { itemId: ItemType.LEATHER, min: 1, max: 1, chance: 0.5, mode: 'SLAUGHTER' },
         { itemId: ItemType.BONE, min: 1, max: 3, chance: 0.5, mode: 'SLAUGHTER' },
-        // Daily Drops
         { itemId: ItemType.TRUFFLE, min: 1, max: 1, chance: 0.15, mode: 'DAILY' },
         { itemId: ItemType.MANURE, min: 2, max: 3, chance: 1.0, mode: 'DAILY' }
     ]
@@ -86,14 +82,13 @@ export const ANIMAL_ITEMS: Record<string, ItemDef> = {
     maxStages: 4, daysToGrow: 10, isAnimal: true, feedConsumption: 4, 
     iconName: 'Smile', imageUrl: `${BASE_URL}/cow.png`,
 
-    animalTags: [AnimalTag.MAMMAL, AnimalTag.HERD, AnimalTag.LARGE], // 哺乳, 群居, 大型
+    animalTags: [AnimalTag.MAMMAL, AnimalTag.HERD, AnimalTag.LARGE],
     lifespan: { min: 80, max: 120 },
+    slaughterWorkload: 100, // Large ~ 5 days
     lootTable: [
-        // Slaughter Drops (Red Meat + Leather + Bone)
         { itemId: ItemType.BEEF, min: 5, max: 8, chance: 1.0, mode: 'SLAUGHTER' },
         { itemId: ItemType.LEATHER, min: 2, max: 3, chance: 1.0, mode: 'SLAUGHTER' },
         { itemId: ItemType.BONE, min: 2, max: 4, chance: 0.8, mode: 'SLAUGHTER' },
-        // Daily Drops
         { itemId: ItemType.MILK, min: 2, max: 4, chance: 1.0, mode: 'DAILY' }
     ]
   },

@@ -75,6 +75,7 @@ export function useZoneManager(
             }
 
             const firstCell = prev.grid[cells[0].y][cells[0].x];
+            // Resolve actual target type. If first cell is member of merge, get type from master (though usually type is consistent)
             const targetType = firstCell.type;
             
             if (targetType === CellType.EMPTY || targetType === CellType.CAMP) {
@@ -82,35 +83,140 @@ export function useZoneManager(
                 return prev;
             }
 
+            // VALIDATION: Check integrity of existing merges
             for (const c of cells) {
                 const cell = prev.grid[c.y][c.x];
-                if (cell.type !== targetType || cell.ownerId !== prev.playerId || cell.mergeData) {
-                    addLog("合并条件不满足(类型不同/非本人/已合并)。", { severity: 'warning' });
-                    return prev;
+                // Basic checks
+                if (cell.type !== targetType || cell.ownerId !== prev.playerId) {
+                     addLog("合并条件不满足(类型不同/非本人)。", { severity: 'warning' });
+                     return prev;
+                }
+                
+                // Integrity Check
+                if (cell.mergeData) {
+                    // Find master
+                    let masterCell = cell;
+                    if (!cell.mergeData.isMaster && cell.mergeData.masterId) {
+                         const flat = prev.grid.flat();
+                         masterCell = flat.find(m => m.id === cell.mergeData!.masterId)!;
+                    }
+                    
+                    if (masterCell && masterCell.mergeData) {
+                        const members = masterCell.mergeData.memberCells || [];
+                        // Check if ALL members are in `cells` (the selection)
+                        const allInSelection = members.every(mid => cells.some(sel => prev.grid[sel.y][sel.x].id === mid));
+                        const masterInSelection = cells.some(sel => prev.grid[sel.y][sel.x].id === masterCell.id);
+                        
+                        if (!allInSelection || !masterInSelection) {
+                            addLog("无法合并：选区必须包含完整的已有建筑。", { severity: 'warning' });
+                            return prev;
+                        }
+                    }
                 }
             }
+
+            // AGGREGATION
+            let aggregatedWorkers: string[] = [];
+            
+            // Determine state source (New Master)
+            // Default to top-left cell of new selection
+            let stateSourceCell = prev.grid[minY][minX]; 
+            
+            // If top-left is a "member" (empty) or just empty, find a better source (an existing Master in selection)
+            // Ideally pick the one with an Item or highest level to preserve progress
+            const candidates = cells.map(c => prev.grid[c.y][c.x]).filter(c => !c.mergeData || c.mergeData.isMaster);
+            // Sort candidates by importance: Has Item > Level
+            candidates.sort((a, b) => {
+                const aVal = (a.item ? 10 : 0) + (a.level || 0);
+                const bVal = (b.item ? 10 : 0) + (b.level || 0);
+                return bVal - aVal;
+            });
+            
+            if (candidates.length > 0) {
+                stateSourceCell = candidates[0];
+            }
+
+            // Collect workers from ALL cells involved
+            cells.forEach(c => {
+                const cell = prev.grid[c.y][c.x];
+                if (cell.workerIds) aggregatedWorkers.push(...cell.workerIds);
+                else if (cell.workerId) aggregatedWorkers.push(cell.workerId);
+            });
+            aggregatedWorkers = [...new Set(aggregatedWorkers)]; // Dedupe
 
             const newGrid = prev.grid.map(row => row.map(c => ({...c})));
             const masterCellId = newGrid[minY][minX].id;
             const memberIds = cells.map(c => newGrid[c.y][c.x].id);
 
-            newGrid[minY][minX].mergeData = {
-                isMaster: true,
-                masterId: null,
-                width,
-                height,
-                memberCells: memberIds
+            // Construct new Master Data
+            const baseMasterData = {
+                // Inherit from source
+                level: stateSourceCell.level,
+                item: stateSourceCell.item,
+                growth: stateSourceCell.growth,
+                currentStage: stateSourceCell.currentStage,
+                soilState: stateSourceCell.soilState,
+                isWatered: stateSourceCell.isWatered,
+                fertilizerTurns: stateSourceCell.fertilizerTurns,
+                readyToHarvest: stateSourceCell.readyToHarvest,
+                productReady: stateSourceCell.productReady,
+                productCount: stateSourceCell.productCount,
+                troughAmount: stateSourceCell.troughAmount,
+                manureCount: stateSourceCell.manureCount,
+                animalState: stateSourceCell.animalState,
+                fishingData: stateSourceCell.fishingData,
+                processingData: stateSourceCell.processingData,
+                preferredSeed: stateSourceCell.preferredSeed,
+                
+                // Inherit Workers
+                workerId: aggregatedWorkers.length > 0 ? aggregatedWorkers[0] : null,
+                workerIds: aggregatedWorkers,
+                
+                // Merge Struct
+                mergeData: {
+                    isMaster: true,
+                    masterId: null,
+                    width,
+                    height,
+                    memberCells: memberIds
+                }
             };
 
+            // Apply to Grid
             cells.forEach(c => {
-                if (c.x === minX && c.y === minY) return; 
-                newGrid[c.y][c.x].mergeData = {
-                    isMaster: false,
-                    masterId: masterCellId,
-                    width: 0,
-                    height: 0,
-                    memberCells: []
-                };
+                const isMaster = c.x === minX && c.y === minY;
+                const cell = newGrid[c.y][c.x];
+
+                if (isMaster) {
+                    newGrid[c.y][c.x] = {
+                        ...cell,
+                        ...baseMasterData,
+                        type: targetType // Ensure type is consistent
+                    };
+                } else {
+                    // Member cells are cleared of logic but keep type
+                    newGrid[c.y][c.x] = {
+                        ...cell,
+                        type: targetType,
+                        mergeData: {
+                            isMaster: false,
+                            masterId: masterCellId,
+                            width: 0,
+                            height: 0,
+                            memberCells: []
+                        },
+                        // Reset dynamic props
+                        item: undefined,
+                        workerId: null,
+                        workerIds: [],
+                        residentIds: [],
+                        level: 1, // Visual only
+                        growth: 0,
+                        fishingData: undefined,
+                        processingData: undefined,
+                        animalState: undefined
+                    };
+                }
             });
 
             if (prev.network.isConnected) {
@@ -145,17 +251,38 @@ export function useZoneManager(
             const startX = targetCell.x;
             const startY = targetCell.y;
 
+            // Preserve master state to distribute? 
+            // For split, we usually reset everything to avoid duplication exploits or complexity.
+            // But we should keep the master cell alive as a single building.
+            // Workers: Keep on master? Or scatter? Let's keep on master (now single).
+            
             // Propagate split to all members
             for (let dy = 0; dy < height; dy++) {
                 for (let dx = 0; dx < width; dx++) {
                     const cell = newGrid[startY + dy][startX + dx];
-                    newGrid[startY + dy][startX + dx] = {
-                        ...cell,
-                        mergeData: undefined,
-                        // Retain type but reset dynamic props for fairness
-                        item: undefined,
-                        workerId: null
-                    };
+                    
+                    if (dx === 0 && dy === 0) {
+                        // Master becomes Single
+                        newGrid[startY + dy][startX + dx] = {
+                            ...cell,
+                            mergeData: undefined,
+                            // Keep stats
+                        };
+                    } else {
+                        // Members become empty single buildings
+                        newGrid[startY + dy][startX + dx] = {
+                            ...cell,
+                            mergeData: undefined,
+                            item: undefined,
+                            workerId: null,
+                            workerIds: [],
+                            fishingData: undefined,
+                            processingData: undefined,
+                            animalState: undefined,
+                            level: 1
+                        };
+                    }
+
                     // Network Sync
                     if (prev.network.isConnected) {
                         syncNetworkCell(newGrid[startY + dy][startX + dx]);

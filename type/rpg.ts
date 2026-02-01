@@ -70,6 +70,7 @@ export interface WorkerEquipment {
 export interface WorkerRPGData {
     level: number;
     exp: number;
+    pendingPoints: number; // NEW: Unassigned attribute points
     jobId: string; // e.g. "NOVICE"
     baseStats: BaseStats; // Naked stats
     equipment: WorkerEquipment;

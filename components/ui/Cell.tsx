@@ -4,7 +4,7 @@ import { CellData, CellType, VisibilityState, TerrainType, BiomeType, DisasterTy
 import { BUILDINGS, ITEMS } from '../../data/gameData';
 import { Flag, Mountain, Trees, Waves, PackageCheck, Utensils, Zap, Flame, Hammer, User, AlertTriangle, Snowflake, Sun, Castle, Skull } from 'lucide-react';
 import { FloatingBubble } from './FloatingBubble';
-import { RoamingAnimal } from './RoamingAnimal';
+import { RoamingAnimal, AnimalStatus } from './RoamingAnimal';
 
 interface CellProps {
   cell: CellData;
@@ -189,12 +189,17 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
     }
 
     if (cell.type === CellType.CONSTRUCTION && cell.constructionData) {
-        const { currentProgress, totalDuration } = cell.constructionData;
+        const { currentProgress, totalDuration, mode } = cell.constructionData;
         const pct = Math.min(100, Math.floor((currentProgress / totalDuration) * 100));
+        let label = "施工";
+        if (mode === 'UPGRADE') label = "升级中";
+        else if (mode === 'DEMOLISH') label = "拆除中";
+        else if (mode === 'RELOCATE') label = "搬迁中";
+
         return (
             <div className="flex flex-col items-center justify-center w-full h-full p-1 relative z-10 bg-white/80 m-1 rounded shadow-sm">
                 <div className="text-[10px] font-bold text-amber-700 flex items-center gap-1">
-                    <Hammer size={10} className={cell.workerId ? "animate-hammer" : ""} /> 施工
+                    <Hammer size={10} className={cell.workerId ? "animate-hammer" : ""} /> {label}
                 </div>
                 <div className="w-full h-1.5 bg-gray-200 rounded-full mt-1 overflow-hidden">
                     <div className="h-full bg-amber-500" style={{width: `${pct}%`}}></div>
@@ -278,8 +283,18 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
     const isAnimal = cell.item && ITEMS[cell.item].isAnimal;
     const isHungry = isAnimal && !cell.fedToday;
     
+    // --- Animal Status Logic ---
+    let animalStatus: AnimalStatus = 'ROAMING';
+    if (cell.type === CellType.BARN && cell.processingData?.recipeId === 'SLAUGHTER') {
+        if (cell.productReady) {
+            animalStatus = 'DEAD';
+        } else if (cell.processingData.isWorking) {
+            animalStatus = 'SLAUGHTERING';
+        }
+    }
+
     let mainIconClass = "";
-    if (isReady) mainIconClass = "animate-breathe";
+    if (isReady && animalStatus !== 'DEAD') mainIconClass = "animate-breathe";
     else if (cell.type === CellType.FARM && cell.item && !isAnimal) mainIconClass = "animate-sway";
 
     let showProgress = false;
@@ -295,7 +310,12 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
         else if (cell.processingData && cell.processingData.isWorking) {
             showProgress = true;
             progressPct = (cell.processingData.currentProgress / cell.processingData.maxProgress) * 100;
-            progressColor = "bg-blue-500";
+            
+            // Set Color based on type
+            if (cell.processingData.recipeId === 'SLAUGHTER') progressColor = "bg-red-500";
+            else if (cell.type === CellType.SMITHY) progressColor = "bg-slate-500";
+            else if (cell.type === CellType.KITCHEN) progressColor = "bg-yellow-500";
+            else progressColor = "bg-blue-500";
         }
     }
 
@@ -311,7 +331,8 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
                 position: 'absolute', top: 0, left: 0,
                 background: 'inherit', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
                 borderRadius: '0.2rem', border: '2px solid rgba(0,0,0,0.1)',
-                backgroundColor: (zoneColor && overlayMode === MapOverlay.ZONES) ? `${zoneColor}20` : '#fff' 
+                backgroundColor: (zoneColor && overlayMode === MapOverlay.ZONES) ? `${zoneColor}20` : '#fff',
+                pointerEvents: 'none' // Allow clicking through the big master cell to select individual grid cells underneath
             } : {}),
             // Apply Elevation 2.5D Styles
             ...getElevationStyle(),
@@ -345,6 +366,7 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
                                             containerH={mergeH}
                                             seed={(cell.x * 13 + cell.y * 7) + (i * 999)}
                                             happiness={cell.happiness}
+                                            status={animalStatus} // PASS STATUS
                                         />
                                     );
                                 }

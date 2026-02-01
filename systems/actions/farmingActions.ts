@@ -81,10 +81,10 @@ export const handleSeed = (cell: CellData, resources: ResourceState, staminaCost
 
     // 1. FISHING HUT BAIT
     if (cell.type === CellType.FISHING_HUT && itemDef.category === 'BAIT') {
-            const cost = 1; 
+            const cost = 1 * mergeSize; // Scale bait cost
             const consumeRes = consumeFromInventory(resources, selectedSeed, cost);
             if (!consumeRes.success) {
-                return { success: false, newCell, newResources: resources, actionLog: `诱饵不足: ${itemDef.name}` };
+                return { success: false, newCell, newResources: resources, actionLog: `诱饵不足: ${itemDef.name} (需要 ${cost})` };
             }
 
             const fishRes = FishingSystem.applyBait(newCell, selectedSeed);

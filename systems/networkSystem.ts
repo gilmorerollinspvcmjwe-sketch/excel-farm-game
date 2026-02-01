@@ -1,11 +1,10 @@
-
 import { supabase } from '../services/supabaseClient';
 import { NetworkState, OnlinePlayer, MapConfig, CellData, EnvironmentState, TurnState, MarketOrder, RoomListing, WorkerData, EffectEvent } from '../types';
 
 let roomChannel: any = null;
-let isChannelReady = false; // Prevents "Realtime send() is automatically falling back to REST API" warning
+let isChannelReady = false; 
 let gameSubscription: any = null;
-let marketSubscription: any = null; // New subscription for Market
+let marketSubscription: any = null;
 
 export const initialNetworkState: NetworkState = {
     isConnected: false,
@@ -18,7 +17,6 @@ export const initialNetworkState: NetworkState = {
     turnState: { votes: [], forceTimerStart: null, strikes: {}, turnNumber: 1 }
 };
 
-// Generates a simple 6-char room code
 const generateRoomCode = () => {
     return Math.random().toString(36).substring(2, 8).toUpperCase();
 };
@@ -142,16 +140,14 @@ export const fetchUserOrders = async (roomId: string, userId: string): Promise<M
     return data;
 };
 
-// Returns total claimed amount
 export const claimSellerFunds = async (roomId: string, userId: string): Promise<number> => {
-    // 1. Find claimable orders
     const { data, error } = await supabase
         .from('market_orders')
         .select('*')
         .eq('room_code', roomId)
         .eq('seller_id', userId)
         .eq('status', 'COMPLETED')
-        .eq('funds_claimed', false); // Assume this column exists now
+        .eq('funds_claimed', false); 
 
     if (error || !data || data.length === 0) return 0;
 
@@ -163,7 +159,6 @@ export const claimSellerFunds = async (roomId: string, userId: string): Promise<
         idsToUpdate.push(o.id);
     });
 
-    // 2. Mark as claimed
     if (idsToUpdate.length > 0) {
         await supabase
             .from('market_orders')
@@ -218,7 +213,7 @@ export const unsubscribeMarket = () => {
     }
 }
 
-// --- WORKER SYNC (New) ---
+// --- WORKER SYNC ---
 
 export const syncWorker = async (roomId: string, worker: WorkerData, ownerId: string) => {
     const { error } = await supabase.from('room_workers').upsert({
@@ -241,7 +236,7 @@ export const fetchWorkers = async (roomId: string): Promise<WorkerData[]> => {
     return data.map((row: any) => row.data as WorkerData);
 };
 
-// --- REALTIME BROADCAST (Effects) ---
+// --- REALTIME BROADCAST ---
 
 export const broadcastEffect = async (roomId: string, effect: EffectEvent) => {
     if (roomChannel && isChannelReady) {
@@ -252,8 +247,6 @@ export const broadcastEffect = async (roomId: string, effect: EffectEvent) => {
         });
     }
 };
-
-// --- PRESENCE & LOBBY ---
 
 export const joinRoom = async (
     roomId: string, 
@@ -281,7 +274,7 @@ export const joinRoom = async (
     if (playerError) return { success: false, error: playerError.message };
 
     if (roomChannel) supabase.removeChannel(roomChannel);
-    isChannelReady = false; // Reset status
+    isChannelReady = false; 
 
     roomChannel = supabase.channel(`room:${roomId}`, {
         config: {
@@ -310,20 +303,17 @@ export const joinRoom = async (
             }
         })
         .on('broadcast', { event: 'GAME_EVENT' }, (payload: any) => {
-            // General Game Events (optional expansion)
             if (onGameEvent) onGameEvent({ opCode: 'GAME_EVENT', data: payload.payload });
         })
         .on('broadcast', { event: 'CURSOR' }, (payload: any) => {
-            // Cursor Update
             if (onGameEvent) onGameEvent({ opCode: 'CURSOR', data: payload.payload });
         })
         .on('broadcast', { event: 'EFFECT' }, (payload: any) => {
-            // Visual Effect
             if (onGameEvent) onGameEvent({ opCode: 'EFFECT', data: payload.payload });
         })
         .subscribe(async (status: string) => {
             if (status === 'SUBSCRIBED') {
-                isChannelReady = true; // Connection established
+                isChannelReady = true; 
                 await roomChannel?.track({
                     nickname: player.nickname,
                     avatarRef: player.avatarRef,
@@ -422,18 +412,15 @@ export const subscribeToGame = (
     if (gameSubscription) supabase.removeChannel(gameSubscription);
 
     gameSubscription = supabase.channel(`game_sync:${roomId}`)
-        // Room Metadata Changes
         .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rooms', filter: `room_code=eq.${roomId}` }, (payload) => {
             if (payload.new.global_config) onConfigUpdate(payload.new.global_config);
             if (payload.new.turn_state && onTurnStateUpdate) onTurnStateUpdate(payload.new.turn_state);
             if (payload.new.environment_state && onEnvironmentUpdate) onEnvironmentUpdate(payload.new.environment_state);
             if (payload.new.host_id && onHostUpdate) onHostUpdate(payload.new.host_id);
         })
-        // World Cell Changes
         .on('postgres_changes', { event: '*', schema: 'public', table: 'world_cells', filter: `room_code=eq.${roomId}` }, (payload) => {
             if (payload.eventType !== 'DELETE') onCellUpdate(payload.new);
         })
-        // Worker Changes 
         .on('postgres_changes', { event: '*', schema: 'public', table: 'room_workers', filter: `room_code=eq.${roomId}` }, (payload) => {
             if (payload.eventType === 'DELETE') {
                 if (onWorkerDelete) onWorkerDelete(payload.old.id);
@@ -445,6 +432,7 @@ export const subscribeToGame = (
 };
 
 const serializeCell = (cell: CellData) => {
+    // IMPORTANT: This whitelist must contain ALL dynamic fields that need to be saved to DB.
     return {
         item: cell.item,
         growth: parseFloat(cell.growth.toFixed(2)),
@@ -458,11 +446,23 @@ const serializeCell = (cell: CellData) => {
         fishingData: cell.fishingData,
         zoneId: cell.zoneId,
         collaborators: cell.collaborators || [], 
-        // Add specific volatile fields that affect simulation
         fertilizerTurns: cell.fertilizerTurns,
         happiness: cell.happiness,
         fedToday: cell.fedToday,
-        manureCount: cell.manureCount
+        manureCount: cell.manureCount,
+        // New Features Persistence
+        residentIds: cell.residentIds || [],  // Fixes House Assignment
+        workerIds: cell.workerIds || [],      // Fixes Multiplayer Collab
+        level: cell.level || 1,               // Fixes Building Upgrade
+        animalState: cell.animalState,        // Fixes Animal Age/Name
+        processingData: cell.processingData,  // Fixes Kitchen/Smithy
+        dungeonId: cell.dungeonId,            // Fixes Dungeon Discovery
+        preferredSeed: cell.preferredSeed,    // Fixes Automation Config
+        mergeData: cell.mergeData,            // Fixes Merged Buildings
+        resourceAmount: cell.resourceAmount,  // Fixes Mining
+        resourceValue: cell.resourceValue,    
+        hazardType: cell.hazardType,
+        hazardDurability: cell.hazardDurability
     };
 };
 

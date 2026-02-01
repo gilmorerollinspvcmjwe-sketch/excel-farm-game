@@ -1,6 +1,8 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 
+export type AnimalStatus = 'ROAMING' | 'SLAUGHTERING' | 'DEAD';
+
 interface RoamingAnimalProps {
     src: string;
     label: string;
@@ -8,9 +10,10 @@ interface RoamingAnimalProps {
     containerH: number; // In grid units
     seed: number;
     happiness?: number;
+    status?: AnimalStatus; // NEW PROP
 }
 
-export const RoamingAnimal: React.FC<RoamingAnimalProps> = ({ src, label, containerW, containerH, seed, happiness = 100 }) => {
+export const RoamingAnimal: React.FC<RoamingAnimalProps> = ({ src, label, containerW, containerH, seed, happiness = 100, status = 'ROAMING' }) => {
     // Determine bounds (percent)
     // Padding to prevent walking on walls or too high up
     const PADDING_X = 10; 
@@ -39,6 +42,13 @@ export const RoamingAnimal: React.FC<RoamingAnimalProps> = ({ src, label, contai
     useEffect(() => {
         isMounted.current = true;
         
+        // STOP MOVEMENT IF NOT ROAMING
+        if (status !== 'ROAMING') {
+            setIsMoving(false);
+            if (timeoutRef.current) clearTimeout(timeoutRef.current);
+            return;
+        }
+
         const scheduleNextMove = (delay: number) => {
             if (timeoutRef.current) clearTimeout(timeoutRef.current);
             timeoutRef.current = setTimeout(move, delay);
@@ -46,6 +56,7 @@ export const RoamingAnimal: React.FC<RoamingAnimalProps> = ({ src, label, contai
 
         const move = () => {
             if (!isMounted.current) return;
+            if (status !== 'ROAMING') return; // Double check inside closure
 
             // 1. Decide: Move or Stay?
             // If currently moving, we must stop first.
@@ -67,8 +78,6 @@ export const RoamingAnimal: React.FC<RoamingAnimalProps> = ({ src, label, contai
             const dist = Math.sqrt(dx*dx + dy*dy);
             
             // Speed: ~10% per second?
-            // Merged cells are wider, so visual speed needs normalization?
-            // Simplification: Constant speed factor
             const speed = 5; // % per sec
             const durationSec = Math.max(1, dist / speed);
             
@@ -81,50 +90,61 @@ export const RoamingAnimal: React.FC<RoamingAnimalProps> = ({ src, label, contai
             scheduleNextMove(durationSec * 1000);
         };
 
-        // Initial Kickoff
-        scheduleNextMove(Math.random() * 3000);
+        // Initial Kickoff (only if currently idle)
+        if (!isMoving) {
+            scheduleNextMove(Math.random() * 3000);
+        }
 
         return () => {
             isMounted.current = false;
             if (timeoutRef.current) clearTimeout(timeoutRef.current);
         };
-    }, [isMoving, pos, containerW, containerH]); // Dependencies for move logic
+    }, [isMoving, pos, containerW, containerH, status]); // Dependencies include status
 
     // Dynamic Z-Index based on Y (simple depth sort)
     // Higher Y (lower on screen) = Higher Z
     const zIndex = 10 + Math.floor(pos.y);
 
     // Image Scale logic (Perspective)
-    // Lower on screen = Closer = Larger
-    // Increased scale range for visibility
     const scale = 1.0 + (pos.y / 100) * 0.5; // 1.0 to 1.5
 
-    // Dynamic Sizing Logic for Zoom Scaling:
-    // Base Cell is 96px x 64px.
-    // Target Animal Size is ~64px x 64px.
-    // Width % = 64 / 96 = ~67%. Let's use 65% for margin.
-    // Height % = 64 / 64 = 100%. Let's use 97.5% to match aspect ratio (65% of 96 is 62.4, 97.5% of 64 is 62.4).
-    // We must divide by containerW/H to keep size constant on merged cells.
     const widthPct = 65 / containerW;
     const heightPct = 97.5 / containerH;
 
+    // Visual Transforms based on Status
+    let outerTransform = 'translate(-50%, -60%)';
+    let filterStyle = 'drop-shadow-sm';
+    let animationClass = '';
+
+    if (status === 'DEAD') {
+        // Rotate 90deg (lying down). 
+        // NOTE: Since transform-origin is bottom center, 90deg moves the top to the right.
+        outerTransform += ' rotate(90deg)';
+        filterStyle += ' grayscale(100%) opacity(0.8)';
+    } else if (status === 'SLAUGHTERING') {
+        filterStyle += ' sepia(0.5)';
+        animationClass = 'animate-pulse'; // Shake/Pulse in fear
+    } else {
+        // Normal Roaming
+        if (isMoving) animationClass = 'animate-walk';
+        else if (happiness > 50) animationClass = 'animate-sway';
+    }
+
     return (
         <div 
-            className="absolute flex flex-col items-center justify-end pointer-events-none select-none"
+            className="absolute flex flex-col items-center justify-end pointer-events-none select-none transition-all duration-500"
             style={{
                 left: `${pos.x}%`,
                 top: `${pos.y}%`,
                 width: `${widthPct}%`,
                 height: `${heightPct}%`,
-                // Adjusted transform: -60% Y translation pushes the image DOWN relative to the anchor point
-                // This compensates for the transparent pixels at the bottom of the image.
-                transform: 'translate(-50%, -60%)', 
-                transition: `top ${transitionTime}s linear, left ${transitionTime}s linear`,
+                transform: outerTransform,
+                transition: status === 'ROAMING' ? `top ${transitionTime}s linear, left ${transitionTime}s linear` : 'transform 0.5s ease-out',
                 zIndex
             }}
         >
             <div 
-                className={`relative w-full h-full flex items-end justify-center ${isMoving ? 'animate-walk' : (happiness > 50 ? 'animate-sway' : '')}`}
+                className={`relative w-full h-full flex items-end justify-center ${animationClass}`}
                 style={{
                     transform: `scale(${scale})`, // Apply perspective scale here
                     transformOrigin: 'bottom center'
@@ -133,7 +153,7 @@ export const RoamingAnimal: React.FC<RoamingAnimalProps> = ({ src, label, contai
                 <img 
                     src={src} 
                     alt={label}
-                    className="w-full h-auto object-contain filter drop-shadow-sm"
+                    className={`w-full h-auto object-contain filter ${filterStyle}`}
                     style={{ 
                         imageRendering: 'pixelated',
                         transform: facingRight ? 'scaleX(-1)' : 'none' // Flip logic separate

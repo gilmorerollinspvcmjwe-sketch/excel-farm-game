@@ -1,6 +1,11 @@
 
 import { CellData, CellType, ItemType, ResourceState, TerrainType, BiomeType, SeasonalStats } from '../../types';
 import { ITEMS } from '../../data/items';
+import { RECIPES } from '../../data/recipes';
+import { EQUIPMENT_DEFS } from '../../data/equipment';
+import { TRAITS } from '../../data/traits';
+import { createEquipmentInstance } from '../rpg/equipmentSystem';
+import { ANIMAL_TAGS } from '../../data/animalTags'; // Import Animal Tags
 import { ToolResult, addToInventory, deductStamina, createEffect, getRandomInt } from './utils';
 import * as FishingSystem from '../fishingSystem';
 
@@ -127,12 +132,28 @@ export const handleGather = (cell: CellData, resources: ResourceState, staminaCo
     return { success: false, newCell, newResources: deductStamina(resources, staminaCost), actionLog: "什么也没找到。" };
 };
 
-export const handleHarvest = (cell: CellData, resources: ResourceState, staminaCost: number): ToolResult => {
+export const handleHarvest = (cell: CellData, resources: ResourceState, staminaCost: number, workerTraits?: string[]): ToolResult => {
     const newCell = { ...cell };
     const effects = [];
     const mergeSize = (newCell.mergeData?.width || 1) * (newCell.mergeData?.height || 1);
     const statsUpdate: Partial<SeasonalStats> = { itemProduction: {} };
     const questEvents: any[] = [];
+
+    // --- TRAIT LOGIC (LUCKY / UNLUCKY / BOTANIST) ---
+    let doubleDropChance = 0;
+    let failChance = 0;
+    let isBotanist = false;
+
+    if (workerTraits) {
+        workerTraits.forEach(tid => {
+            const t = TRAITS[tid];
+            if (t && t.effects) {
+                if (t.effects.doubleDropChance) doubleDropChance += t.effects.doubleDropChance;
+                if (t.effects.failureChance) failChance += t.effects.failureChance;
+            }
+            if (tid === 'BOTANIST') isBotanist = true;
+        });
+    }
 
     // 1. FISHING HUT HARVEST
     if (cell.type === CellType.FISHING_HUT) {
@@ -159,10 +180,137 @@ export const handleHarvest = (cell: CellData, resources: ResourceState, staminaC
         }
     }
 
-    // 2. CROPS & ANIMALS
+    // 2. SMITHY HARVEST
+    if (cell.type === CellType.SMITHY && cell.productReady && cell.processingData) {
+        const recipeId = cell.processingData.recipeId;
+        const recipe = RECIPES[recipeId];
+        
+        if (recipe && EQUIPMENT_DEFS[recipe.outputItemId]) {
+            const equip = createEquipmentInstance(recipe.outputItemId);
+            
+            if (equip) {
+                // Add to Vault
+                // Check vault limit (e.g. 50)
+                if (resources.equipment.length >= 50) {
+                    return { success: false, newCell, newResources: resources, actionLog: "装备库已满，无法收取。" };
+                }
+
+                const newResources = deductStamina(resources, staminaCost);
+                newResources.equipment = [...newResources.equipment, equip];
+                
+                // Clear Smithy
+                newCell.productReady = false;
+                newCell.productCount = 0;
+                newCell.processingData = undefined;
+
+                effects.push(createEffect(cell.id, `⚔️ 打造完成`, 'RESOURCE'));
+                
+                return {
+                    success: true,
+                    newCell,
+                    newResources,
+                    actionLog: `获得了 ${EQUIPMENT_DEFS[recipe.outputItemId].name}！`,
+                    effects
+                };
+            }
+        }
+        
+        // Fallback or Generic Item Harvest from Smithy (if any)
+        newCell.productReady = false;
+        newCell.processingData = undefined;
+        return { success: false, newCell, newResources: resources, actionLog: "打造出现异常。" };
+    }
+
+    // 3. CROPS & ANIMALS
     if (cell.item) {
         const itemDef = ITEMS[cell.item];
+        
+        // --- 3a. SLAUGHTER HARVEST ---
+        if (itemDef.isAnimal && cell.processingData?.recipeId === 'SLAUGHTER' && cell.productReady) {
+            let slaughterLog: string[] = [];
+            let newResources = { ...resources };
+            const tags = itemDef.animalTags || [];
+            
+            let yieldMult = 1.0;
+            let moodPenalty = 0;
+
+            // Apply Tag Effects
+            tags.forEach(t => {
+                const def = ANIMAL_TAGS[t];
+                if (def && def.effects) {
+                    if (def.effects.slaughter_yield_mult) yieldMult *= def.effects.slaughter_yield_mult;
+                    if (def.effects.slaughter_mood_penalty) moodPenalty += def.effects.slaughter_mood_penalty;
+                }
+            });
+
+            // Apply Mood Penalty to Satisfaction
+            if (moodPenalty < 0) {
+                newResources.satisfaction = Math.max(0, newResources.satisfaction + moodPenalty);
+                slaughterLog.push(`(心理阴影: 满意度 ${moodPenalty})`);
+            }
+
+            // Process Loot Table
+            const dropTable = itemDef.lootTable?.filter(r => r.mode === 'SLAUGHTER');
+            if (dropTable) {
+                dropTable.forEach(rule => {
+                    if (Math.random() < rule.chance) {
+                        const count = Math.ceil(getRandomInt(rule.min, rule.max) * yieldMult * mergeSize);
+                        const res = addToInventory(newResources, rule.itemId, count);
+                        if (res.success) {
+                            newResources = res.newResources;
+                            slaughterLog.push(`${ITEMS[rule.itemId].name} x${count}`);
+                            effects.push(createEffect(cell.id, `+${count} ${ITEMS[rule.itemId].name}`));
+                            
+                            // Stats
+                            if(statsUpdate.itemProduction) {
+                                statsUpdate.itemProduction[rule.itemId] = (statsUpdate.itemProduction[rule.itemId] || 0) + count;
+                            }
+                            statsUpdate.husbandryYield = (statsUpdate.husbandryYield || 0) + count;
+                        }
+                    }
+                });
+            }
+
+            // Clear Animal
+            newCell.item = undefined;
+            newCell.growth = 0;
+            newCell.currentStage = 0;
+            newCell.witheringCount = 0;
+            newCell.readyToHarvest = false;
+            newCell.productReady = false;
+            newCell.animalState = undefined;
+            newCell.processingData = undefined;
+            newCell.manureCount = 0; // Clean manure
+
+            let actionLog = slaughterLog.length > 0 
+                ? `宰杀处理: ${slaughterLog.join(', ')}` 
+                : "宰杀完成。";
+            
+            if (slaughterLog.length === 0) {
+                actionLog = "宰杀完成，但没有获得有价值的部位。";
+            }
+
+            return {
+                success: true,
+                newCell,
+                newResources: deductStamina(newResources, staminaCost),
+                actionLog,
+                effects,
+                statsUpdate
+            };
+        }
+
+        // --- 3b. STANDARD CROP HARVEST ---
         if (!itemDef.isAnimal && cell.readyToHarvest) {
+            
+            // UNLUCKY CHECK
+            if (Math.random() < failChance) {
+                newCell.item = undefined;
+                newCell.growth = 0;
+                newCell.readyToHarvest = false;
+                return { success: true, newCell, newResources: deductStamina(resources, staminaCost), actionLog: "非酋时刻：收割时不仅没出货，还把农具弄坏了（假的）。什么也没得到。" };
+            }
+
             const harvestItem = itemDef.harvestItem || cell.item;
             const baseCount = getRandomInt(itemDef.harvestMin || 1, itemDef.harvestMax || 1);
             
@@ -196,6 +344,18 @@ export const handleHarvest = (cell: CellData, resources: ResourceState, staminaC
                 finalItemId = t2Item.type;
                 isPremium = true;
                 totalCount = Math.max(1, Math.floor((baseCount * mergeSize) * 0.5));
+            }
+
+            // LUCKY CHECK
+            if (Math.random() < doubleDropChance) {
+                totalCount *= 2;
+                effects.push(createEffect(cell.id, `🍀 双倍!`, 'RESOURCE'));
+            }
+
+            // --- TRAIT BONUS: BOTANIST ---
+            if (isBotanist && Math.random() < 0.2) {
+                totalCount += 1;
+                effects.push(createEffect(cell.id, `🌿 植物学`, 'RESOURCE'));
             }
 
             const addRes = addToInventory(resources, finalItemId, totalCount);
@@ -242,6 +402,7 @@ export const handleHarvest = (cell: CellData, resources: ResourceState, staminaC
             return { success: true, newCell, newResources, actionLog: msg, effects, statsUpdate, questEvents };
         }
 
+        // --- 3c. ANIMAL PRODUCT HARVEST (Milk/Eggs) ---
         if (itemDef.isAnimal) {
             if (cell.productReady) {
                 let dropLog = [];
@@ -252,11 +413,15 @@ export const handleHarvest = (cell: CellData, resources: ResourceState, staminaC
                     const dailyDrops = itemDef.lootTable.filter(l => l.mode === 'DAILY');
                     for (const rule of dailyDrops) {
                         if (Math.random() <= rule.chance) {
-                            const count = getRandomInt(rule.min, rule.max) * countMult;
+                            // Lucky applies here too? Let's say yes for consistency
+                            let luckyMult = (Math.random() < doubleDropChance) ? 2 : 1;
+                            
+                            const count = Math.ceil(getRandomInt(rule.min, rule.max) * countMult * luckyMult);
                             const res = addToInventory(newResources, rule.itemId, count);
                             if (res.success) {
                                 newResources = res.newResources;
                                 dropLog.push(`${ITEMS[rule.itemId].name} x${count}`);
+                                if (luckyMult > 1) effects.push(createEffect(cell.id, `🍀`));
                                 effects.push(createEffect(cell.id, `+${count} ${ITEMS[rule.itemId].name}`));
                                 statsUpdate.husbandryYield = (statsUpdate.husbandryYield || 0) + count;
                                 if(statsUpdate.itemProduction) {

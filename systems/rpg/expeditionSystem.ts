@@ -5,7 +5,9 @@ import { MONSTERS } from '../../data/monsters';
 import { SKILLS } from '../../data/skills';
 import { STATUS_EFFECTS } from '../../data/statusEffects';
 import { createCombatEntityFromWorker, createCombatEntityFromMonster, calculateDamage, calculateHit } from './combatUtils';
+import { gainExperience } from './levelingSystem';
 
+// ... (Existing Combat Logic Helpers remain unchanged, omitting for brevity to focus on ProcessDailyExpeditions) ...
 // --- LOGIC HELPER: Process Status Effects ---
 const processStatusEffects = (entity: CombatEntity, logs: CombatLog[], tick: number, stageIdx: number, day: number) => {
     // 1. Process DoTs
@@ -35,12 +37,19 @@ const resolveCombatEncounter = (
     logs: CombatLog[],
     stageIdx: number,
     day: number
-): { win: boolean; teamState: CombatEntity[] } => {
+): { win: boolean; teamState: CombatEntity[]; xpPool: number } => {
     
     let tickCounter = 0;
     const MAX_TICKS = 500;
     let activeTeam = [...team];
     let activeEnemies = [...enemies];
+    let totalXp = 0;
+
+    // Calc XP pool immediately based on all enemies (even if fled, but here assume kill all for simplicity)
+    activeEnemies.forEach(e => {
+        const def = MONSTERS[e.defId];
+        if (def) totalXp += def.xpReward * (1 + (e.level - def.level) * 0.1);
+    });
 
     const pushLog = (msg: string, type: CombatLog['type'], val?: number, crit?: boolean, src?: CombatEntity, tgt?: CombatEntity) => {
         logs.push({ 
@@ -203,7 +212,7 @@ const resolveCombatEncounter = (
     }
 
     const win = activeEnemies.every(e => e.currentHp <= 0);
-    return { win, teamState: activeTeam };
+    return { win, teamState: activeTeam, xpPool: win ? Math.floor(totalXp) : Math.floor(totalXp * 0.1) };
 };
 
 // --- MAIN FUNCTION: Process Daily Tick ---
@@ -216,7 +225,10 @@ export const processDailyExpeditions = (state: GameState): GameState => {
     const newExpeditions: Expedition[] = [];
     const newLogs = [...newState.logs];
     
-    let updatedWorkersMap: Record<string, Partial<WorkerData>> = {};
+    // Track worker updates to merge later
+    let updatedWorkersMap: Record<string, WorkerData> = {};
+    // Hydrate map initially
+    state.workers.forEach(w => updatedWorkersMap[w.id] = w);
 
     activeExpeditions.forEach(exp => {
         let nextExp = { ...exp };
@@ -247,7 +259,9 @@ export const processDailyExpeditions = (state: GameState): GameState => {
             const stage = stages[currentStageIdx];
             const logPrefix = `[Day ${currentExpDay} - 节点 ${currentStageIdx + 1}]`;
 
-            const teamWorkers = state.workers.filter(w => nextExp.workerIds.includes(w.id));
+            // Use updated worker state from map to ensure continuous updates if processing multiple stages
+            const teamWorkers = nextExp.workerIds.map(id => updatedWorkersMap[id]);
+            
             const combatTeam: CombatEntity[] = teamWorkers.map(w => {
                 const savedHp = nextExp.workerHealth[w.id];
                 if (savedHp !== undefined && savedHp <= 0) return null;
@@ -278,9 +292,31 @@ export const processDailyExpeditions = (state: GameState): GameState => {
 
                 const result = resolveCombatEncounter(combatTeam, enemies, nextExp.logs, currentStageIdx, currentExpDay);
                 
+                // Distribute XP
+                if (result.xpPool > 0) {
+                    const aliveCount = result.teamState.filter(u => u.currentHp > 0).length;
+                    if (aliveCount > 0) {
+                        const xpPerPerson = Math.floor(result.xpPool / aliveCount);
+                        result.teamState.forEach(u => {
+                            if (u.currentHp > 0) {
+                                const worker = updatedWorkersMap[u.id];
+                                if (worker) {
+                                    const { newWorker, leveledUp } = gainExperience(worker, xpPerPerson);
+                                    updatedWorkersMap[u.id] = newWorker;
+                                    if (leveledUp) {
+                                        nextExp.logs.push({ tick: 0, stageIndex: currentStageIdx, day: currentExpDay, message: `${u.name} 升级到了 Lv.${newWorker.rpg.level}！`, type: 'SYSTEM' });
+                                    }
+                                }
+                            }
+                        });
+                        nextExp.logs.push({ tick: 0, stageIndex: currentStageIdx, day: currentExpDay, message: `队伍获得 ${result.xpPool} 点经验值。`, type: 'SYSTEM' });
+                    }
+                }
+
                 result.teamState.forEach(u => {
                     nextExp.workerHealth[u.id] = u.currentHp;
                     const hpPercent = Math.ceil((u.currentHp / u.stats.maxHp) * 100);
+                    let w = updatedWorkersMap[u.id];
                     let statusUpdate: Partial<WorkerData> = { health: hpPercent };
                     
                     if (u.currentHp <= 0) {
@@ -289,7 +325,7 @@ export const processDailyExpeditions = (state: GameState): GameState => {
                     } else if (hpPercent < 30) {
                         statusUpdate.status = 'SICK';
                     }
-                    updatedWorkersMap[u.id] = statusUpdate;
+                    updatedWorkersMap[u.id] = { ...w, ...statusUpdate };
                 });
 
                 if (result.win) {
@@ -329,6 +365,16 @@ export const processDailyExpeditions = (state: GameState): GameState => {
                 stageCleared = true;
                 nextExp.logs.push({ tick: 0, stageIndex: currentStageIdx, day: currentExpDay, message: `${logPrefix} 发现了一处物资点，搜刮中...`, type: 'SYSTEM' });
                 nextExp.lootBag.push({ itemId: 'STONE', count: 5 });
+                
+                // XP for resource node
+                combatTeam.forEach(u => {
+                    const worker = updatedWorkersMap[u.id];
+                    if (worker) {
+                        const { newWorker } = gainExperience(worker, 10);
+                        updatedWorkersMap[u.id] = newWorker;
+                    }
+                });
+
                 nextExp.logs.push({ tick: 0, stageIndex: currentStageIdx, day: currentExpDay, message: `搜刮获得: 石块 x5`, type: 'LOOT' });
 
             } else if (stage.type === 'REST') {
@@ -340,7 +386,8 @@ export const processDailyExpeditions = (state: GameState): GameState => {
                         const newHp = Math.min(u.stats.maxHp, u.currentHp + heal);
                         nextExp.workerHealth[u.id] = newHp;
                         const hpPercent = Math.ceil((newHp / u.stats.maxHp) * 100);
-                        updatedWorkersMap[u.id] = { health: hpPercent };
+                        let w = updatedWorkersMap[u.id];
+                        updatedWorkersMap[u.id] = { ...w, health: hpPercent };
                     }
                 });
             }
@@ -373,6 +420,26 @@ export const processDailyExpeditions = (state: GameState): GameState => {
                         if (existing) existing.count += 1;
                         else nextExp.lootBag.push({ itemId: rid, count: 1 });
                     });
+                    
+                    // Huge XP Bonus for completion
+                    const completionXp = 200 * (nextExp.difficulty === 'HELL' ? 3 : nextExp.difficulty === 'HARD' ? 2 : 1);
+                    const aliveCount = combatTeam.filter(u => u.currentHp > 0).length;
+                    if (aliveCount > 0) {
+                        const xpPer = Math.floor(completionXp / aliveCount);
+                        combatTeam.forEach(u => {
+                            if (u.currentHp > 0) {
+                                const worker = updatedWorkersMap[u.id];
+                                if (worker) {
+                                    const { newWorker, leveledUp } = gainExperience(worker, xpPer);
+                                    updatedWorkersMap[u.id] = newWorker;
+                                    if (leveledUp) {
+                                        nextExp.logs.push({ tick: 0, stageIndex: currentStageIdx, day: currentExpDay, message: `${u.name} 升级到了 Lv.${newWorker.rpg.level}！`, type: 'SYSTEM' });
+                                    }
+                                }
+                            }
+                        });
+                    }
+
                     break;
                 }
             }
@@ -381,14 +448,8 @@ export const processDailyExpeditions = (state: GameState): GameState => {
         newExpeditions.push(nextExp);
     });
 
-    if (Object.keys(updatedWorkersMap).length > 0) {
-        newState.workers = newState.workers.map(w => {
-            if (updatedWorkersMap[w.id]) {
-                return { ...w, ...updatedWorkersMap[w.id] };
-            }
-            return w;
-        });
-    }
+    // Update workers array in state
+    newState.workers = Object.values(updatedWorkersMap);
 
     return {
         ...newState,

@@ -19,12 +19,13 @@ import { ExchangeView } from './components/screens/ExchangeView';
 import { FacilityManager } from './components/screens/FacilityManager'; 
 import { StaffView } from './components/screens/StaffView';
 import { ExplorationView } from './components/screens/ExplorationView';
-import { SmithyView } from './components/screens/SmithyView'; // NEW
+import { SmithyView } from './components/screens/SmithyView'; 
 import { SeasonalReport } from './components/ui/SeasonalReport'; 
 import { QuestLog } from './components/ui/QuestLog'; 
 import { BossModeOverlay } from './components/ui/BossModeOverlay'; 
 import { ShareModal } from './components/ui/ShareModal'; 
 import { TutorialOverlay } from './components/ui/TutorialOverlay'; 
+import { DayTransitionOverlay } from './components/ui/DayTransitionOverlay'; // NEW
 import { loadGameConfig } from './services/configService';
 import { onAuthStateChange } from './services/authService'; 
 import { Loader2 } from 'lucide-react';
@@ -90,9 +91,16 @@ export default function App() {
     handleClaimQuest, 
     handleRenameAnimal,
     handleTrainWorker,
+    handleAssignResident,
+    handleEvictResident,
+    handleRelocateStart,
+    handleUpgrade,
+    handleAssist, // NEW: Manual Assist
+    handleAllocateAttribute,
     setOverlayMode,
     addLog, 
-    setState 
+    setState,
+    transitionStage // Get transition state
   } = useGameState();
 
   const [activeView, setActiveView] = useState<SheetView | 'STAFF'>('MAP'); 
@@ -102,7 +110,7 @@ export default function App() {
   const [showQuestLog, setShowQuestLog] = useState(false); 
   const [showBossMode, setShowBossMode] = useState(false); 
   const [showShareModal, setShowShareModal] = useState(false);
-  const [screenshotUrl, setScreenshotUrl] = useState<string>("");
+  const [screenshotUrl, setScreenshotUrl] = useState<string>('');
   
   const [pendingJumpId, setPendingJumpId] = useState<string | null>(null);
   const appContainerRef = useRef<HTMLDivElement>(null);
@@ -234,31 +242,10 @@ export default function App() {
       return state.quests.filter(q => !q.isClaimed);
   }, [state.quests]);
 
-  // WRAPPER FOR CELL CLICK TO DETECT OPERATIONS CENTER & SMITHY & DUNGEON
+  // WRAPPER FOR CELL CLICK
   const onMapCellClick = (x: number, y: number, isMultiSelect: boolean) => {
-      const cell = state.grid[y][x];
-      
-      // If clicking own building
-      if (cell.ownerId === state.playerId && !state.selectedTool.startsWith('BUILD')) {
-          if (cell.type === CellType.OPERATIONS_CENTER) {
-              setActiveView('EXPLORATION');
-              return;
-          }
-          if (cell.type === CellType.SMITHY) {
-              setActiveView('SMITHY');
-              return;
-          }
-      }
-      
-      // If clicking Dungeon Entrance (regardless of owner, usually unowned)
-      // Must be visible
-      if (cell.type === CellType.DUNGEON_ENTRANCE && cell.visibility === 'VISIBLE' && !state.selectedTool.startsWith('BUILD')) {
-          setActiveView('EXPLORATION');
-          // Optionally set a "focus dungeon" state here if we want to auto-select it
-          // But ExplorationView scans the grid anyway.
-          return;
-      }
-
+      // NOTE: Automatic view switching removed to allow Sidebar to show.
+      // Sidebar now contains "Enter" buttons for Smithy/Ops.
       handleCellClick(x, y, isMultiSelect);
   }
 
@@ -280,7 +267,7 @@ export default function App() {
         <MainMenu 
             onNewGame={() => setGamePhase(GamePhase.GAME_SETUP)} 
             onLoadGame={hydrateGame}
-            version="v1.3.3 (RPG Alpha)" 
+            version="v1.3.4 (RPG Alpha 2)" 
             aiProvider={state.aiProvider}
             setAIProvider={setAIProvider}
             onMultiplayer={() => setGamePhase(GamePhase.LOBBY)} 
@@ -322,6 +309,9 @@ export default function App() {
     <div ref={appContainerRef} className="flex flex-col h-screen w-screen bg-white overflow-hidden text-gray-800 select-none font-sans relative">
       
       {showBossMode && <BossModeOverlay />}
+      
+      {/* Day Transition Overlay */}
+      <DayTransitionOverlay stage={transitionStage} day={state.day} />
 
       {state.tutorial.isActive && (
           <TutorialOverlay 
@@ -375,7 +365,13 @@ export default function App() {
       )}
 
       <TopBar 
-        onMenuClick={() => setGamePhase(GamePhase.MAIN_MENU)}
+        onMenuClick={() => {
+            if (state.network.isConnected) {
+                handleLeaveRoom();
+            } else {
+                setGamePhase(GamePhase.MAIN_MENU);
+            }
+        }}
         title={state.network.isConnected ? `[联机] 房间 ${state.network.roomId}` : "我的农场"}
         weather={state.environment.currentWeather}
         nextWeather={state.environment.nextWeather}
@@ -482,6 +478,12 @@ export default function App() {
               onSplit={handleSplit}
               onRenameAnimal={handleRenameAnimal}
               onTrainWorker={handleTrainWorker}
+              onAssignResident={handleAssignResident}
+              onEvictResident={handleEvictResident}
+              onRelocateStart={handleRelocateStart}
+              onUpgrade={handleUpgrade}
+              onAssist={handleAssist} // NEW
+              onOpenView={(view) => setActiveView(view as any)} // NEW
               playerId={state.playerId}
               environment={state.environment}
               onlinePlayers={state.network.activePlayers} 
@@ -542,6 +544,7 @@ export default function App() {
                 onPraiseWorker={handlePraiseWorker}
                 onEquipItem={handleEquipItem}
                 onUnequipItem={handleUnequipItem}
+                onAllocateAttribute={handleAllocateAttribute}
                 onJumpToCell={(id: string) => {
                     setPendingJumpId(id);
                     setActiveView('MAP');
@@ -562,6 +565,7 @@ export default function App() {
                 state={state} 
                 setState={setState} 
                 addLog={addLog}
+                onCraft={handleCraft} // Pass handleCraft to Smithy
             />
         </div>
         

@@ -8,6 +8,8 @@ import * as EnvironmentSystem from '../environmentSystem';
 import * as FishingSystem from '../fishingSystem';
 import { StructuredLog } from '../workers/workerSimulation';
 import { addToInventory } from '../actions/utils';
+import { calculateWorkerSalary } from '../workers/utils'; 
+import { calculateCombatStats } from '../rpg/rpgSystem'; // For attribute access
 
 const getRandomInt = (min: number, max: number) => Math.floor(Math.random() * (max - min + 1)) + min;
 
@@ -40,7 +42,6 @@ export const processDayCycle = (
     let cycleEffects: EffectEvent[] = [];
     
     let newRes = { ...currentResources, stamina: currentResources.maxStamina };
-    let newWorkers = [...workers];
     
     const cycleStats: Partial<SeasonalStats> = {
         buildingsConstructed: 0,
@@ -70,10 +71,39 @@ export const processDayCycle = (
         cycleStructuredLogs.push({ message: `🌧️ 降雨自动灌溉了 ${wateredCount} 块农田。`, severity: 'success' });
     }
 
+    // --- NEW: Salary Deduction Phase ---
+    let totalSalary = 0;
+    
+    workers.forEach(w => {
+        if (w.status !== 'HOSPITALIZED' && w.status !== 'SICK') {
+            totalSalary += calculateWorkerSalary(w);
+        }
+    });
+
+    if (totalSalary > 0) {
+        if (newRes.gold >= totalSalary) {
+            newRes.gold -= totalSalary;
+            cycleStats.tradeExpense = (cycleStats.tradeExpense || 0) + totalSalary;
+            cycleStructuredLogs.push({ message: `支付了员工薪水: $${totalSalary}`, severity: 'normal' });
+            workers.forEach(w => {
+                if (w.status === 'UNPAID') w.status = 'ACTIVE';
+            });
+        } else {
+            cycleStructuredLogs.push({ message: `资金不足 (需 $${totalSalary})！无法支付薪水。员工罢工。`, severity: 'critical' });
+            workers.forEach(w => {
+                w.status = 'UNPAID';
+                w.mood = Math.max(0, w.mood - 20); 
+            });
+        }
+    }
+
     // --- 1. Worker Automation Phase ---
-    const automationResult = WorkerSystem.runWorkerAutomation(tempGrid, newRes);
+    // Pass environment for CLOUDY_BOY logic
+    const automationResult = WorkerSystem.runWorkerAutomation(tempGrid, newRes, workers, environment);
     let newGrid = automationResult.newGrid;
     newRes = automationResult.newResources;
+    let newWorkers = automationResult.newWorkers; 
+
     automationResult.logs.forEach(msg => cycleStructuredLogs.push({ message: msg, severity: 'normal' }));
     if (automationResult.effects.length > 0) {
         cycleEffects.push(...automationResult.effects);
@@ -89,9 +119,8 @@ export const processDayCycle = (
                 });
                 cycleStats.itemProduction = current;
             } else {
-                const k = key as keyof SeasonalStats;
                 // @ts-ignore
-                cycleStats[k] = (cycleStats[k] || 0) + (val as number);
+                cycleStats[key] = (cycleStats[key] || 0) + (val as number);
             }
         });
     }
@@ -102,6 +131,7 @@ export const processDayCycle = (
     fishingResult.logs.forEach(msg => cycleStructuredLogs.push({ message: msg, severity: 'normal' }));
 
     const prevStepGrid = newGrid.map(row => row.map(c => ({...c})));
+    const demolishedMerges: CellData[] = [];
 
     newGrid = newGrid.map((row, r) => row.map((cell, c) => {
         const isMine = cell.ownerId === playerId;
@@ -119,40 +149,140 @@ export const processDayCycle = (
         const bDef = BUILDINGS[newCell.type];
         
         // --- CONSTRUCTION LOGIC ---
-        if (newCell.type === CellType.CONSTRUCTION && newCell.constructionData && newCell.workerId) {
-            newCell.constructionData.currentProgress += 1;
+        if (newCell.type === CellType.CONSTRUCTION && newCell.constructionData) {
+            const assignedWorkers = newWorkers.filter(w => w.assignedCellId === newCell.id);
             
             if (newCell.constructionData.currentProgress >= newCell.constructionData.totalDuration) {
-                const targetType = newCell.constructionData.targetBuildingType;
-                const targetDef = BUILDINGS[targetType];
+                const data = newCell.constructionData;
                 
-                newCell.type = targetType;
-                newCell.constructionData = undefined;
-                
-                cycleStats.buildingsConstructed = (cycleStats.buildingsConstructed || 0) + 1;
-
-                if (targetDef.workerCapacity > 0) {
-                    cycleStructuredLogs.push({ message: `${targetDef.name} 建造完成！工人自动转为运营。`, severity: 'success', cellId: newCell.id });
-                } else {
-                    const wIndex = newWorkers.findIndex(w => w.id === newCell.workerId);
-                    if (wIndex !== -1) {
-                        newWorkers[wIndex] = { ...newWorkers[wIndex], assignedCellId: null };
+                if (data.mode === 'DEMOLISH') {
+                    // Finalize Demolish
+                    newCell.type = CellType.EMPTY;
+                    newCell.constructionData = undefined;
+                    newCell.workerId = null;
+                    newCell.workerIds = []; // Clear all
+                    newCell.level = 1;
+                    newCell.item = undefined;
+                    newCell.processingData = undefined;
+                    newCell.animalState = undefined;
+                    
+                    if (newCell.mergeData && newCell.mergeData.isMaster) {
+                        demolishedMerges.push({ ...newCell });
+                        newCell.mergeData = undefined;
                     }
-                    newCell.workerId = null; 
-                    cycleStructuredLogs.push({ message: `${targetDef.name} 建造完成！工人已释放。`, severity: 'success', cellId: newCell.id });
+
+                    cycleStructuredLogs.push({ message: `拆除工程结束。地块已清空。`, severity: 'normal', cellId: newCell.id });
+                } 
+                else if (data.mode === 'UPGRADE') {
+                    newCell.type = data.targetBuildingType;
+                    newCell.level = (newCell.level || 1) + 1;
+                    newCell.constructionData = undefined;
+                    newCell.isPaused = false;
+                    
+                    const upgradedDef = BUILDINGS[newCell.type];
+                    cycleStructuredLogs.push({ message: `${upgradedDef?.name || '建筑'} 升级完成 (Lv.${newCell.level})！`, severity: 'success', cellId: newCell.id });
+                    
+                    if (upgradedDef?.popCapBonus) newRes.maxPopulation += upgradedDef.popCapBonus;
+                    if (upgradedDef?.storageBonus) newRes.storageCapacity += upgradedDef.storageBonus;
+                    if (upgradedDef?.type === CellType.BARN) newCell.troughCapacity = (newCell.troughCapacity || 20) + 20;
+                } 
+                else {
+                    const targetType = data.targetBuildingType;
+                    const targetDef = BUILDINGS[targetType];
+                    newCell.type = targetType;
+                    newCell.constructionData = undefined;
+                    
+                    if (data.mode === 'BUILD') cycleStats.buildingsConstructed = (cycleStats.buildingsConstructed || 0) + 1;
+                    
+                    cycleStructuredLogs.push({ message: `${targetDef.name} ${data.mode === 'RELOCATE' ? '搬迁' : '建造'}完成！`, severity: 'success', cellId: newCell.id });
+
+                    if (targetDef.storageBonus) newRes.storageCapacity += targetDef.storageBonus;
+                    if (targetDef.popCapBonus) newRes.maxPopulation += targetDef.popCapBonus;
+                    
+                    if (targetDef.type === CellType.FISHING_HUT && !newCell.fishingData) {
+                        newCell.fishingData = FishingSystem.initializeFishingHut();
+                    }
+                    
+                    // Cleanup workers if capacity is 0 (e.g. Camp/Well if no slots)
+                    if (targetDef.workerCapacity === 0) {
+                        assignedWorkers.forEach(w => {
+                            const wIndex = newWorkers.findIndex(nw => nw.id === w.id);
+                            if (wIndex !== -1) {
+                                newWorkers[wIndex] = { ...newWorkers[wIndex], assignedCellId: null };
+                            }
+                        });
+                        newCell.workerId = null;
+                        newCell.workerIds = [];
+                    }
                 }
-
-                const mergeSize = newCell.mergeData ? (newCell.mergeData.width * newCell.mergeData.height) : 1;
-                if (targetDef.storageBonus) newRes.storageCapacity += targetDef.storageBonus * mergeSize;
-                if (targetDef.type === CellType.HOUSE) newRes.maxPopulation += 2 * mergeSize;
-                if (targetDef.type === CellType.CAMP) newRes.maxPopulation += 1;
-                if (targetDef.type === CellType.FISHING_HUT) newCell.fishingData = FishingSystem.initializeFishingHut();
-
                 return newCell;
             }
             return newCell;
         }
 
+        // --- B. PROCESSING (Crafting/Slaughtering/Cooking) ---
+        if (newCell.processingData && newCell.processingData.isWorking) {
+            const proc = newCell.processingData;
+            
+            // Find ALL assigned workers
+            const assignedWorkers = newWorkers.filter(w => w.assignedCellId === newCell.id);
+            
+            // Base Speed Calculation
+            let totalSpeed = 0;
+            
+            // 1. Worker Contributions
+            assignedWorkers.forEach(worker => {
+                if (worker.status !== 'HOSPITALIZED' && worker.status !== 'UNPAID') {
+                    // Base 20 points per day per worker
+                    let workerSpeed = 20; 
+                    
+                    // Attribute Bonus
+                    if (worker.rpg) {
+                        const stats = calculateCombatStats(worker.rpg);
+                        const isPrecision = newCell.type === CellType.KITCHEN;
+                        const attrVal = isPrecision ? stats.attributes.dex : stats.attributes.str;
+                        workerSpeed += (attrVal * 2);
+                    }
+                    totalSpeed += workerSpeed;
+                }
+            });
+
+            // 2. Automated Buildings (0 capacity)
+            if (bDef.workerCapacity === 0) {
+                totalSpeed += 10;
+            }
+
+            // 3. Collaboration Bonus (Synergy)
+            if (assignedWorkers.length > 1) {
+                totalSpeed = Math.floor(totalSpeed * 1.1); // +10% synergy
+            }
+
+            // 4. Building Level Bonus (+10 per extra level)
+            if (newCell.level > 1) {
+                totalSpeed += (newCell.level - 1) * 10;
+            }
+
+            proc.currentProgress += totalSpeed;
+
+            if (proc.currentProgress >= proc.maxProgress) {
+                newCell.processingData = { ...proc, isWorking: false };
+                newCell.productReady = true; 
+                newCell.productCount = 1;
+                
+                const itemDef = proc.outputItem ? ITEMS[proc.outputItem] : null;
+                const outputName = itemDef ? itemDef.name : (proc.recipeId === 'SLAUGHTER' ? '屠宰完成' : "产物");
+                
+                cycleStructuredLogs.push({ 
+                    message: `${bDef.name} 完成了: ${outputName} (参与人数: ${assignedWorkers.length})`, 
+                    severity: 'success', 
+                    cellId: newCell.id 
+                });
+            }
+            return newCell;
+        }
+
+        // --- C. Standard Production (Crops/Animals) ---
+        
         let speedMultiplier = 1.0;
         if (newCell.zoneId && zones) {
             const zone = zones.find((z: any) => z.id === newCell.zoneId);
@@ -263,7 +393,7 @@ export const processDayCycle = (
                  }
 
                  // --- PRODUCTION LOGIC ---
-                 if (newCell.growth >= 100 && newCell.fedToday && !newCell.productReady) {
+                 if (newCell.growth >= 100 && newCell.fedToday && !newCell.productReady && !newCell.processingData?.isWorking) {
                      let productionChance = newCell.happiness / 100;
                      const sameNeighbors = countSameNeighbors(prevStepGrid, c, r, newCell.item);
 
@@ -296,9 +426,37 @@ export const processDayCycle = (
         return newCell;
     }));
 
+    // --- Cleanup Demolished Merges ---
+    demolishedMerges.forEach(m => {
+        if (!m.mergeData) return;
+        const { width, height } = m.mergeData;
+        const startX = m.x;
+        const startY = m.y;
+        
+        for (let dy = 0; dy < height; dy++) {
+            for (let dx = 0; dx < width; dx++) {
+                if (dx === 0 && dy === 0) continue; // Skip master (already reset in loop)
+                const ty = startY + dy;
+                const tx = startX + dx;
+                if (newGrid[ty] && newGrid[ty][tx]) {
+                    newGrid[ty][tx] = {
+                        ...newGrid[ty][tx],
+                        type: CellType.EMPTY,
+                        mergeData: undefined,
+                        workerId: null,
+                        workerIds: [],
+                        residentIds: [],
+                        item: undefined
+                    };
+                }
+            }
+        }
+    });
+
     // --- 3. Worker Consumption Phase ---
     const currentDay = environment ? environment.seasonDay + (environment.currentSeason === SeasonType.SUMMER ? 10 : environment.currentSeason === SeasonType.AUTUMN ? 20 : environment.currentSeason === SeasonType.WINTER ? 30 : 0) : 0; 
     
+    // Pass the potentially updated workers to consumption logic
     const consumptionRes = WorkerSystem.processWorkerConsumption(newRes, newWorkers, currentDay, environment, newGrid);
     newRes = consumptionRes.newResources;
     newWorkers = consumptionRes.updatedWorkers; 

@@ -1,4 +1,3 @@
-
 import { ResourceState, ItemType, EffectEvent, ToolType, CellData, SeasonalStats } from '../../types';
 import { QuestGoalType } from '../../type/quests'; // Import properly
 
@@ -19,6 +18,7 @@ export interface ToolResult {
     extraCells?: CellData[]; // NEW: For updating neighbors (e.g. destroy merge)
 }
 
+// Fixed missing RELOCATE and UPGRADE tool types in STAMINA_COSTS
 export const STAMINA_COSTS: Record<ToolType, number> = {
     [ToolType.CURSOR]: 0,
     [ToolType.HOE]: 3,
@@ -32,7 +32,9 @@ export const STAMINA_COSTS: Record<ToolType, number> = {
     [ToolType.DESTROY]: 5,
     [ToolType.BUILD]: 10,
     [ToolType.ZONE]: 0,
-    [ToolType.MERGE]: 0
+    [ToolType.MERGE]: 0,
+    [ToolType.RELOCATE]: 10,
+    [ToolType.UPGRADE]: 15
 };
 
 export const createEffect = (cellId: string, content: string, type: 'RESOURCE' | 'CHAT' | 'EMOJI' = 'RESOURCE'): EffectEvent => ({

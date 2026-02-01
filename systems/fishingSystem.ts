@@ -147,6 +147,10 @@ export const updateFishingCells = (
             if (fd.catchTimer <= 0) {
                 // Catch!
                 const caught = rollCatch(fd.activeBait!);
+                
+                // Calculate merge scaling
+                const mergeSize = (cell.mergeData?.width || 1) * (cell.mergeData?.height || 1);
+                
                 newGrid[r][c].fishingData = {
                     ...fd,
                     isFishing: false,
@@ -155,9 +159,9 @@ export const updateFishingCells = (
                     activeBait: null // Bait consumed
                 };
                 
-                // Visual Indicator (Reuse productReady for universality in Cell.tsx)
+                // Visual Indicator
                 newGrid[r][c].productReady = true; 
-                newGrid[r][c].productCount = 1; // Always 1 fish per catch for now
+                newGrid[r][c].productCount = mergeSize; // Use merged size for output count
             } else {
                 newGrid[r][c].fishingData = { ...fd }; // Update timer
             }
@@ -176,6 +180,9 @@ export const harvestFish = (cell: CellData): { success: boolean; newCell: CellDa
     }
 
     const fish = cell.fishingData.caughtItem;
+    // Use productCount from cell state if available, else 1
+    const count = cell.productCount || 1;
+
     const newCell = {
         ...cell,
         productReady: false,
@@ -191,7 +198,7 @@ export const harvestFish = (cell: CellData): { success: boolean; newCell: CellDa
     return { 
         success: true, 
         newCell, 
-        items: [{ item: fish, count: 1 }], 
-        message: `捕获了 ${ITEMS[fish].name}！` 
+        items: [{ item: fish, count }], 
+        message: `捕获了 ${ITEMS[fish].name} x${count}！` 
     };
 };

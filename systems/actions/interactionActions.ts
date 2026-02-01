@@ -67,7 +67,7 @@ export const handleFeed = (cell: CellData, resources: ResourceState, staminaCost
     return { success: false, newCell, newResources: resources, actionLog: "这里没有动物。" };
 };
 
-export const handleInteract = (cell: CellData, resources: ResourceState, staminaCost: number): ToolResult => {
+export const handleInteract = (cell: CellData, resources: ResourceState, staminaCost: number, workerTraits?: string[]): ToolResult => {
     const newCell = { ...cell };
     const effects = [];
 
@@ -103,10 +103,56 @@ export const handleInteract = (cell: CellData, resources: ResourceState, stamina
             }
         });
 
+        // --- TRAIT BONUS: TAMER ---
+        if (workerTraits && workerTraits.includes('TAMER')) {
+            happinessGain = Math.ceil(happinessGain * 1.5); // 50% bonus
+        }
+
         newCell.interactedToday = true;
         newCell.happiness = Math.min(100, (newCell.happiness || 0) + happinessGain);
         effects.push(createEffect(cell.id, `💕 +${happinessGain}`, 'EMOJI'));
         return { success: true, newCell, newResources: deductStamina(resources, staminaCost), actionLog: "心情变好了。", effects };
     }
     return { success: false, newCell: cell, newResources: resources };
+};
+
+// NEW: Assist Processing (Generic for Kitchen/Smithy/Slaughter)
+export const handleAssist = (cell: CellData, resources: ResourceState, staminaCost: number = 5): ToolResult => {
+    // Note: Stamina check is handled by caller (toolHandler or UI hook), 
+    // but deductStamina will apply the cost provided.
+    
+    if (!cell.processingData || !cell.processingData.isWorking) {
+        return { success: false, newCell: cell, newResources: resources, actionLog: "当前没有进行中的工作。" };
+    }
+
+    const newCell = { ...cell };
+    const proc = { ...newCell.processingData };
+    
+    // Manual/Worker assist adds fixed progress
+    // TODO: This could scale with worker stats if passed, but currently it's a fixed assist action.
+    const WORK_POINTS = 20; 
+    proc.currentProgress += WORK_POINTS;
+    
+    // Check completion
+    if (proc.currentProgress >= proc.maxProgress) {
+        proc.isWorking = false;
+        newCell.productReady = true;
+        newCell.productCount = 1;
+    }
+    
+    newCell.processingData = proc;
+    
+    const newResources = deductStamina(resources, staminaCost);
+    const effects = [createEffect(cell.id, `⚡ 加速`, 'EMOJI')];
+
+    const verb = proc.recipeId === 'SLAUGHTER' ? '屠宰' : '制作';
+    const log = proc.isWorking ? `协助推进了${verb}进度。` : `${verb}工作已完成！`;
+
+    return {
+        success: true,
+        newCell,
+        newResources,
+        actionLog: log,
+        effects
+    };
 };

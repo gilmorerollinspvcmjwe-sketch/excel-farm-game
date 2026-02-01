@@ -11,11 +11,12 @@ export const handleToolAction = (
     tool: ToolType, 
     targetId: string | null, // can be seed ID or building ID
     resources: ResourceState,
-    options: { ignoreStamina?: boolean, unlockedTechs?: string[], hasBase?: boolean, playerId?: string } = {}
+    options: { ignoreStamina?: boolean, unlockedTechs?: string[], hasBase?: boolean, playerId?: string, workerTraits?: string[] } = {}
 ): ToolResult => {
     const staminaCost = options.ignoreStamina ? 0 : (STAMINA_COSTS[tool] || 0);
     
-    if (resources.stamina < staminaCost) {
+    // Explicitly check ignoreStamina to avoid blocking AI when player stamina is 0
+    if (!options.ignoreStamina && resources.stamina < staminaCost) {
         return { success: false, newCell: cell, newResources: resources, actionLog: "体力不足！请等待明天恢复。" };
     }
 
@@ -57,11 +58,15 @@ export const handleToolAction = (
         case ToolType.GATHER:
             return HarvestActions.handleGather(cell, resources, staminaCost);
         case ToolType.HARVEST:
-            return HarvestActions.handleHarvest(cell, resources, staminaCost);
+            return HarvestActions.handleHarvest(cell, resources, staminaCost, options.workerTraits);
         case ToolType.FEED:
             return InteractionActions.handleFeed(cell, resources, staminaCost);
         case ToolType.INTERACT:
-            return InteractionActions.handleInteract(cell, resources, staminaCost);
+            // NEW: Route to Assist if processing
+            if (cell.processingData?.isWorking) {
+                return InteractionActions.handleAssist(cell, resources, staminaCost);
+            }
+            return InteractionActions.handleInteract(cell, resources, staminaCost, options.workerTraits);
         case ToolType.BUILD:
             // Handle Start Construction if empty
             if (cell.type === CellType.EMPTY && targetId) {

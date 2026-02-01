@@ -155,6 +155,71 @@
         animation-delay: 0.5s; /* Wait for paper to open */
         opacity: 0; /* Start hidden */
       }
+
+      /* --- DAY TRANSITION: MACRO EXECUTION STYLE --- */
+      
+      /* Scan Line Move */
+      @keyframes scan-move {
+        0% { top: 0%; opacity: 0.8; }
+        10% { top: 0%; opacity: 1; }
+        90% { top: 100%; opacity: 1; }
+        100% { top: 100%; opacity: 0; }
+      }
+      .animate-scan-line {
+        animation: scan-move 2.5s cubic-bezier(0.45, 0.05, 0.55, 0.95) forwards;
+      }
+
+      /* Screen Freeze Effect */
+      @keyframes ghost-white {
+        0% { opacity: 0; }
+        100% { opacity: 0.6; }
+      }
+      .animate-ghost {
+        animation: ghost-white 0.3s ease-out forwards;
+      }
+
+      /* Status Bar Pulse */
+      @keyframes status-pulse {
+        0%, 100% { background-color: #217346; }
+        50% { background-color: #1e6b41; }
+      }
+      .animate-status-bar {
+        animation: status-pulse 1s infinite;
+      }
+
+      /* --- CARD EFFECTS (SSR/UR) --- */
+      @keyframes shimmer {
+        0% { background-position: 200% 0; }
+        100% { background-position: -200% 0; }
+      }
+      .animate-card-shimmer {
+        background: linear-gradient(105deg, transparent 20%, rgba(255,255,255,0.4) 25%, transparent 30%);
+        background-size: 200% 100%;
+        animation: shimmer 3s infinite linear;
+      }
+
+      @keyframes float-particle {
+        0% { transform: translateY(0) scale(1); opacity: 0; }
+        20% { opacity: 1; }
+        100% { transform: translateY(-40px) scale(0); opacity: 0; }
+      }
+      .particle {
+        position: absolute;
+        width: 4px;
+        height: 4px;
+        border-radius: 50%;
+        animation: float-particle 2s infinite ease-out;
+        pointer-events: none;
+      }
+
+      @keyframes ur-border-pulse {
+        0% { border-color: #ef4444; box-shadow: 0 0 5px rgba(239, 68, 68, 0.3); }
+        50% { border-color: #b91c1c; box-shadow: 0 0 15px rgba(239, 68, 68, 0.6); }
+        100% { border-color: #ef4444; box-shadow: 0 0 5px rgba(239, 68, 68, 0.3); }
+      }
+      .animate-ur-border {
+        animation: ur-border-pulse 2s infinite;
+      }
     </style>
   <script type="importmap">
 {

@@ -39,6 +39,7 @@ export interface GameState {
   selectedTool: ToolType;
   selectedSeed: ItemType | null; 
   selectedBuilding: CellType | null; 
+  movingSourceId: string | null; // NEW: Track source for relocation
   mapConfig: MapConfig;
   hasBase: boolean; 
   workers: WorkerData[];

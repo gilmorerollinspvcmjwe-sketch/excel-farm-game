@@ -1,5 +1,6 @@
 
 import { WorkerRPGData, BaseStats, CombatStats, WorkerEquipment } from '../../types';
+import { TRAITS } from '../../data/traits';
 
 export const JOB_MODIFIERS: Record<string, Partial<BaseStats>> = {
     'NOVICE': { str: 0, vit: 0, dex: 0, agi: 0, int: 0, luk: 0 },
@@ -21,7 +22,7 @@ export const generateBaseStats = (): BaseStats => {
     };
 };
 
-export const calculateCombatStats = (rpgData: WorkerRPGData): CombatStats => {
+export const calculateCombatStats = (rpgData: WorkerRPGData, workerTraits: string[] = []): CombatStats => {
     const { baseStats, level, jobId, equipment } = rpgData;
     
     // 1. Calculate Total Base Stats (Natural + Job + Equipment)
@@ -76,14 +77,40 @@ export const calculateCombatStats = (rpgData: WorkerRPGData): CombatStats => {
         }
     });
 
+    // 4. Apply Trait Modifiers
+    let atkMod = 1.0;
+    let defMod = 1.0;
+    let hpMod = 1.0;
+    let critFlat = 0;
+    let dodgeFlat = 0;
+
+    workerTraits.forEach(tid => {
+        const t = TRAITS[tid];
+        if (t && t.effects.combatStatsMod) {
+            const mods = t.effects.combatStatsMod;
+            if (mods.atk) atkMod += (mods.atk / 100);
+            if (mods.def) defMod += (mods.def / 100);
+            if (mods.hp) hpMod += (mods.hp / 100);
+            if (mods.crit) critFlat += mods.crit;
+            if (mods.dodge) dodgeFlat += mods.dodge;
+        }
+    });
+
+    maxHp = Math.floor(maxHp * hpMod);
+    atk = Math.floor(atk * atkMod);
+    def = Math.floor(def * defMod);
+
     // Derived Rates (0-100 scale)
     // Dex increases Crit and Hit
-    const critRate = Math.min(100, Math.floor(dex * 0.2 + luk * 0.1));
+    let critRate = Math.floor(dex * 0.2 + luk * 0.1) + critFlat;
+    critRate = Math.min(100, Math.max(0, critRate));
+
     const critDmg = 1.5;
     // Base Hit 90% + Dex bonus
     const hitRate = Math.floor(90 + dex * 0.5);
     // Agi increases Dodge
-    const dodgeRate = Math.min(75, Math.floor(agi * 0.5 + luk * 0.1));
+    let dodgeRate = Math.floor(agi * 0.5 + luk * 0.1) + dodgeFlat;
+    dodgeRate = Math.min(75, Math.max(0, dodgeRate));
 
     return {
         hp: maxHp, 
@@ -105,6 +132,7 @@ export const createInitialRPGData = (jobId: string = 'NOVICE'): WorkerRPGData =>
     return {
         level: 1,
         exp: 0,
+        pendingPoints: 0,
         jobId,
         baseStats: generateBaseStats(),
         equipment: {

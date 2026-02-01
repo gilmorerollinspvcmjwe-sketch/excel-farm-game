@@ -11,6 +11,10 @@ import { SidebarInspector } from './sidebar/SidebarInspector';
 import { SidebarKitchen } from './sidebar/SidebarKitchen';
 import { SidebarZoneEditor } from './sidebar/SidebarZoneEditor';
 import { SidebarLibrary } from './sidebar/SidebarLibrary';
+import { SidebarSmithy } from './sidebar/SidebarSmithy';
+import { SidebarOperationsCenter } from './sidebar/SidebarOperationsCenter';
+import { BUILDINGS } from '../../data/gameData';
+import { SheetView } from './SheetTabs';
 
 interface SidebarProps {
   selectedCell: { x: number; y: number } | null;
@@ -22,6 +26,7 @@ interface SidebarProps {
   workers: any[];
   candidates?: WorkerData[]; 
   onAssignWorker: (cellId: string) => void;
+  onRemoveWorker?: (workerId: string) => void; 
   onRecruitWorker?: () => void;
   onHireWorker?: (id: string) => void;
   onBuyItem: (item: ItemType, amount: number) => void;
@@ -38,6 +43,16 @@ interface SidebarProps {
   onSplit?: (cellId: string) => void; 
   onRenameAnimal?: (cellId: string, name: string) => void; 
   onTrainWorker?: (workerId: string, bookItemId: string) => void;
+  // NEW: Housing Props
+  onAssignResident?: (cellId: string, workerId: string) => void;
+  onEvictResident?: (workerId: string) => void;
+  // NEW: Building Props
+  onRelocateStart?: (cellId: string) => void;
+  onUpgrade?: (cellId: string) => void;
+  onAssist?: (cellId: string) => void; 
+  // NEW: View Switcher from Sidebar
+  onOpenView?: (view: SheetView) => void;
+  
   playerId: string;
   environment?: EnvironmentState; 
   onlinePlayers?: OnlinePlayer[];
@@ -48,6 +63,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     selectedCell, selectedCells, grid, resources, workers, candidates = [], playerId, environment,
     onAssignWorker, onHireWorker, onBuyItem, onSellItem, onExplore, onDemolish, zones,
     onMergeBuildings, onBuyLand, onBatchBuyLand, onSetPreferredSeed, onCraft, onCreateZone, onUpdateZonePolicy, onSplit, onRenameAnimal, onTrainWorker,
+    onAssignResident, onEvictResident, onRelocateStart, onUpgrade, onAssist, onOpenView, onRemoveWorker,
     onlinePlayers = [], selectedTool
 }) => {
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -159,17 +175,42 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   resources={resources} 
                   onBuyItem={onBuyItem} 
                   onSellItem={onSellItem} 
+                  onUpgrade={() => onUpgrade && onUpgrade(cell.id)}
+                  onRelocate={() => onRelocateStart && onRelocateStart(cell.id)}
+                  onDemolish={onDemolish}
+                  cellId={cell.id}
+                  level={cell.level || 1}
               />
           );
       }
 
       // 6. Tavern
       if (cell.type === CellType.TAVERN) {
+          const def = BUILDINGS[CellType.TAVERN];
+          const level = cell.level || 1;
+          
+          let nextCost = { gold: 0, wood: 0 };
+          if (def) {
+              if (def.upgradeCosts && def.upgradeCosts[level - 1]) {
+                  nextCost = def.upgradeCosts[level - 1];
+              } else {
+                  nextCost = { 
+                      gold: def.cost.gold * (level + 1), 
+                      wood: def.cost.wood * (level + 1)
+                  };
+              }
+          }
+
           return (
               <SidebarTavern 
                   candidates={candidates} 
                   resources={resources} 
                   onHireWorker={onHireWorker} 
+                  onUpgrade={() => onUpgrade && onUpgrade(cell.id)}
+                  tavernLevel={level}
+                  upgradeCost={nextCost}
+                  onDemolish={onDemolish}
+                  onRelocate={() => onRelocateStart && onRelocateStart(cell.id)}
               />
           );
       }
@@ -180,12 +221,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <SidebarKitchen 
                   cell={cell}
                   resources={resources}
+                  workers={workers}
+                  onAssignWorker={onAssignWorker}
+                  onRemoveWorker={onRemoveWorker}
+                  playerId={playerId}
                   onCraft={onCraft || (() => {})}
+                  onUpgrade={() => onUpgrade && onUpgrade(cell.id)}
+                  onRelocate={() => onRelocateStart && onRelocateStart(cell.id)}
+                  onDemolish={onDemolish}
+                  onAssist={() => onAssist && onAssist(cell.id)}
               />
           );
       }
 
-      // 8. Library (NEW)
+      // 8. Library
       if (cell.type === CellType.LIBRARY) {
           return (
               <SidebarLibrary 
@@ -196,7 +245,40 @@ export const Sidebar: React.FC<SidebarProps> = ({
           );
       }
 
-      // 9. General Inspector
+      // 9. Smithy
+      if (cell.type === CellType.SMITHY) {
+          return (
+              <SidebarSmithy 
+                  cell={cell}
+                  resources={resources}
+                  workers={workers}
+                  onAssignWorker={onAssignWorker}
+                  onRemoveWorker={onRemoveWorker}
+                  playerId={playerId}
+                  onUpgrade={() => onUpgrade && onUpgrade(cell.id)}
+                  onRelocate={() => onRelocateStart && onRelocateStart(cell.id)}
+                  onDemolish={onDemolish}
+                  onEnter={() => onOpenView && onOpenView('SMITHY')}
+                  onAssist={() => onAssist && onAssist(cell.id)}
+              />
+          );
+      }
+
+      // 10. Operations Center
+      if (cell.type === CellType.OPERATIONS_CENTER) {
+          return (
+              <SidebarOperationsCenter 
+                  cell={cell}
+                  resources={resources}
+                  onUpgrade={() => onUpgrade && onUpgrade(cell.id)}
+                  onRelocate={() => onRelocateStart && onRelocateStart(cell.id)}
+                  onDemolish={onDemolish}
+                  onEnter={() => onOpenView && onOpenView('EXPLORATION')}
+              />
+          );
+      }
+
+      // 11. General Inspector
       return (
           <SidebarInspector 
               cell={cell} 
@@ -204,13 +286,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
               workers={workers} 
               resources={resources} 
               environment={environment}
-              zones={zones} // PASS ZONES
-              onAssignWorker={onAssignWorker} 
+              zones={zones} 
+              onAssignWorker={onAssignWorker}
+              onRemoveWorker={onRemoveWorker} 
               onDemolish={onDemolish} 
               onSetPreferredSeed={onSetPreferredSeed} 
               onSplit={onSplit}
-              onUpdateZonePolicy={onUpdateZonePolicy} // PASS HANDLER
+              onUpdateZonePolicy={onUpdateZonePolicy} 
               onRenameAnimal={onRenameAnimal}
+              onAssignResident={onAssignResident}
+              onEvictResident={onEvictResident}
+              onRelocateStart={onRelocateStart}
+              onUpgrade={onUpgrade}
+              onAssist={() => onAssist && onAssist(cell.id)}
               playerId={playerId} 
           />
       );

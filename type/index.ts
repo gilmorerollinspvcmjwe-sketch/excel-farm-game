@@ -7,3 +7,5 @@ export * from './systems';
 export * from './state';
 export * from './quests';
 export * from './rpg';
+
+export type TransitionStage = 'IDLE' | 'TEARING' | 'COMPUTING' | 'FINISHING';

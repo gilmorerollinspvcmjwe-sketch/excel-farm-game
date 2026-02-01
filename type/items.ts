@@ -71,6 +71,7 @@ export interface ItemDef {
   animalTags?: AnimalTag[]; // NEW: Tags
   lifespan?: { min: number, max: number }; // NEW: Days
   lootTable?: LootRule[]; // NEW: Multi-drop system
+  slaughterWorkload?: number; // NEW: Processing time for slaughter (Work Points)
 
   iconName?: string; 
   imageUrl?: string; 

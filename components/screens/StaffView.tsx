@@ -1,44 +1,66 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { WorkerData, ResourceState, ItemType, ItemCategory, CellType, WorkerEquipment, EquipmentInstance } from '../../types';
+import { WorkerData, ResourceState, ItemType, ItemCategory, CellType, WorkerEquipment, EquipmentInstance, BaseStats, WorkerRarity } from '../../types';
 import { ITEMS } from '../../data/items';
 import { EQUIPMENT_DEFS } from '../../data/equipment';
-import { TRAITS } from '../../data/traits';
+import { TRAITS, PERSONALITY_DEFS } from '../../data/traits';
 import { FOOD_TAGS } from '../../data/recipes';
 import { BUILDINGS } from '../../data/gameData';
 import { SKILLS } from '../../data/skills';
-import { User, Heart, BookOpen, Ban, CheckCircle, Utensils, Smile, UserX, Edit3, X, AlertTriangle, Filter, Sword, Shield, Crown, Shirt, Star, Backpack, Zap } from 'lucide-react';
+import { 
+    User, Users, Plus, Heart, BookOpen, Ban, CheckCircle, Utensils, Smile, UserX, Edit3, X, 
+    AlertTriangle, Filter, Sword, Shield, Crown, Shirt, Star, Backpack, Zap, 
+    Trophy, Briefcase, Home, Navigation, ChevronRight, BarChart3, Package, Settings2,
+    Dna, Swords, History, TrendingUp, Activity, PlusCircle, Coins, MapPin, Tag, MessageSquare
+} from 'lucide-react';
 import { DynamicIcon } from '../Icons';
 import { Avatar } from '../ui/Avatar'; 
 import { calculateCombatStats, createInitialRPGData } from '../../systems/rpg/rpgSystem';
-import { equipItem, unequipItem } from '../../systems/rpg/equipmentSystem';
+import { getNextLevelXp } from '../../systems/rpg/levelingSystem';
+import { calculateWorkerSalary } from '../../systems/workers/utils';
 
-type FoodTab = 'ALL' | 'RAW' | 'DISH' | 'MED';
+type OpsTab = 'SUPPLY' | 'EQUIP' | 'LOGS';
+type LogsSubTab = 'ATTR' | 'DIARY';
+type FoodTab = '全部' | '食材' | '料理' | '药品';
+
+const ATTRIBUTE_MAP: Record<string, { label: string, formula: string }> = {
+    str: { label: '力量', formula: '每5点-1重体活消耗 / 每点+2攻击' },
+    vit: { label: '体质', formula: '每2点+1体力上限 / 每点+10生命' },
+    dex: { label: '技巧', formula: '每5点-1精细活消耗 / 每点+0.5命中' },
+    agi: { label: '敏捷', formula: '每点 +1.5 行动速度 / +0.5 闪避' },
+    int: { label: '智力', formula: '每点 +2 魔法攻击 / +1 魔法防御' },
+    luk: { label: '幸运', formula: '每点 +0.1 暴击 / +0.1 闪避' }
+};
+
+const ATTR_NAME_CN: Record<string, string> = {
+    str: '力量', vit: '体质', dex: '技巧', agi: '敏捷', int: '智力', luk: '幸运',
+    hp: '生命', maxHp: '生命上限', atk: '攻击力', def: '防御力', matk: '魔法攻击', mdef: '魔法防御',
+    spd: '行动速度', hitRate: '命中率', dodgeRate: '闪避率'
+};
+
+const RARITY_COLORS: Record<WorkerRarity, string> = {
+    'R': 'bg-green-100 text-green-700 border-green-200',
+    'SR': 'bg-purple-100 text-purple-700 border-purple-200',
+    'SSR': 'bg-yellow-100 text-yellow-700 border-yellow-200 ring-1 ring-yellow-300',
+    'UR': 'bg-red-100 text-red-700 border-red-200 ring-1 ring-red-300 shadow-sm'
+};
 
 export const StaffView: React.FC<any> = ({ 
     workers = [], resources, grid, 
     onToggleFoodPolicy, onRenameWorker, onFireWorker, onManualFeed, onPraiseWorker, onJumpToCell,
-    onEquipItem, onUnequipItem
+    onEquipItem, onUnequipItem, onAllocateAttribute
 }) => {
   const [selectedWorkerId, setSelectedWorkerId] = useState<string | null>(workers.length > 0 ? workers[0].id : null);
+  const [opsTab, setOpsTab] = useState<OpsTab>('EQUIP'); 
+  const [logsSubTab, setLogsSubTab] = useState<LogsSubTab>('ATTR');
   const [actionMode, setActionMode] = useState<'POLICY' | 'FEED'>('POLICY'); 
-  const [foodTab, setFoodTab] = useState<FoodTab>('ALL');
+  const [foodTab, setFoodTab] = useState<FoodTab>('全部');
   
-  const [leftPanelWidth, setLeftPanelWidth] = useState(260); // Slightly wider for more info
-  const [bottomPanelHeight, setBottomPanelHeight] = useState(240); 
-  const [isResizingLeft, setIsResizingLeft] = useState(false);
-  const [isResizingBottom, setIsResizingBottom] = useState(false);
-
   const [isEditingName, setIsEditingName] = useState(false);
   const [editNameValue, setEditNameValue] = useState("");
   const [showFireConfirm, setShowFireConfirm] = useState(false);
-  const [showDiaryModal, setShowDiaryModal] = useState(false); // New Diary Modal State
-  const [tooltip, setTooltip] = useState<{text: string, x: number, y: number} | null>(null);
-
-  // Equipment Selection State
   const [selectedSlot, setSelectedSlot] = useState<keyof WorkerEquipment | null>(null);
 
-  // Sync selection
   useEffect(() => {
       if (!selectedWorkerId && workers.length > 0) {
           setSelectedWorkerId(workers[0].id);
@@ -51,48 +73,9 @@ export const StaffView: React.FC<any> = ({
 
   const selectedWorker = workers.find((w: WorkerData) => w.id === selectedWorkerId);
 
-  // Resize Handlers
-  useEffect(() => {
-      const handleMouseMove = (e: MouseEvent) => {
-          if (isResizingLeft) {
-              const newWidth = e.clientX - 16; 
-              if (newWidth > 200 && newWidth < 450) setLeftPanelWidth(newWidth);
-          }
-          if (isResizingBottom) {
-              const containerH = document.getElementById('staff-view-container')?.getBoundingClientRect().height || 600;
-              const newHeight = containerH - (e.clientY - 130); 
-              if (newHeight > 120 && newHeight < 450) setBottomPanelHeight(newHeight);
-          }
-      };
-      const handleMouseUp = () => {
-          setIsResizingLeft(false);
-          setIsResizingBottom(false);
-      };
-      if (isResizingLeft || isResizingBottom) {
-          window.addEventListener('mousemove', handleMouseMove);
-          window.addEventListener('mouseup', handleMouseUp);
-      }
-      return () => {
-          window.removeEventListener('mousemove', handleMouseMove);
-          window.removeEventListener('mouseup', handleMouseUp);
-      };
-  }, [isResizingLeft, isResizingBottom]);
-
-  // Logic Handlers
-  const startEditing = () => {
-      if (selectedWorker) {
-          setEditNameValue(selectedWorker.name);
-          setIsEditingName(true);
-      }
-  };
-
-  const saveName = () => {
-      if (selectedWorker && editNameValue.trim()) {
-          onRenameWorker(selectedWorker.id, editNameValue.trim());
-      }
-      setIsEditingName(false);
-  };
-
+  const startEditing = () => { if (selectedWorker) { setEditNameValue(selectedWorker.name); setIsEditingName(true); } };
+  const saveName = () => { if (selectedWorker && editNameValue.trim()) { onRenameWorker(selectedWorker.id, editNameValue.trim()); } setIsEditingName(false); };
+  
   const confirmFire = () => {
       if (!selectedWorker) return;
       const idx = workers.findIndex((w: WorkerData) => w.id === selectedWorker.id);
@@ -107,88 +90,59 @@ export const StaffView: React.FC<any> = ({
   };
 
   const handleFoodClick = (itemType: ItemType) => {
-      if (actionMode === 'POLICY') {
-          onToggleFoodPolicy(itemType);
-      } else if (selectedWorker && actionMode === 'FEED') {
-          onManualFeed(selectedWorker.id, itemType);
-      }
+      if (actionMode === 'POLICY') onToggleFoodPolicy(itemType);
+      else if (selectedWorker && actionMode === 'FEED') onManualFeed(selectedWorker.id, itemType);
   };
 
   const getJobName = (worker: WorkerData) => {
-      if (!worker.assignedCellId) return "待命 (Idle)";
+      if (!worker.assignedCellId) return "待命";
+      if (worker.assignedCellId === 'EXPEDITION') return "探险中";
       for (const row of grid) {
           for (const cell of row) {
-              if (cell.id === worker.assignedCellId) {
-                  return `${BUILDINGS[cell.type]?.name || '野外'} (${cell.id})`;
-              }
+              if (cell.id === worker.assignedCellId) return BUILDINGS[cell.type]?.name || '野外';
           }
       }
       return "未知岗位";
   };
 
+  const getHomeName = (worker: WorkerData) => {
+      if (!worker.homeCellId) return "露宿荒野";
+      for (const row of grid) {
+          for (const cell of row) {
+              if (cell.id === worker.homeCellId) return BUILDINGS[cell.type]?.name || '未知建筑';
+          }
+      }
+      return "未知";
+  };
+
+  const getStatusLight = (worker: WorkerData) => {
+      if (worker.status !== 'ACTIVE' || worker.health < 30 || worker.satiety < 3) return 'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.6)]';
+      if (worker.stamina < 3 || worker.satiety < 8 || worker.mood < 40) return 'bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.6)]';
+      return 'bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.6)]';
+  };
+
   const getBarColor = (val: number, max: number) => {
-      const pct = val / (max || 100);
+      const pct = val / (max || 1);
       if (pct >= 0.7) return "bg-green-500";
-      if (pct > 0.3) return "bg-yellow-500";
+      if (pct > 0.3) return "bg-amber-500";
       return "bg-red-500";
   };
 
-  const getTraitTooltip = (trait: any) => {
-      if (!trait) return "";
-      let effects = [];
-      if (trait.effects.maxSatietyMod) effects.push(`饱食上限: ${trait.effects.maxSatietyMod > 0 ? '+' : ''}${trait.effects.maxSatietyMod}`);
-      if (trait.effects.consumptionMod) effects.push(`食物消耗: x${trait.effects.consumptionMod}`);
-      if (trait.effects.happinessMod) effects.push(`心情修正: ${trait.effects.happinessMod > 0 ? '+' : ''}${trait.effects.happinessMod}`);
-      if (trait.effects.workSpeedMod) effects.push(`工作效率: x${trait.effects.workSpeedMod}`);
-      return `${trait.name}\n---\n${trait.description}\n\n[效果]\n${effects.join('\n') || "无特殊数值修正"}`;
-  };
+  const currentRPG = selectedWorker ? (selectedWorker.rpg || createInitialRPGData('NOVICE')) : null;
+  const currentStats = currentRPG ? calculateCombatStats(currentRPG) : null;
+  const nextLevelXp = currentRPG ? getNextLevelXp(currentRPG.level) : 100;
+  const xpPct = currentRPG ? Math.min(100, (currentRPG.exp / nextLevelXp) * 100) : 0;
 
-  const getRarityName = (r: string) => {
-        switch(r) {
-            case 'COMMON': return '普通';
-            case 'UNCOMMON': return '优选';
-            case 'RARE': return '稀有';
-            case 'EPIC': return '史诗';
-            case 'LEGENDARY': return '传说';
-            default: return '未知';
-        }
-  };
-
-  const getRPGData = (worker: WorkerData) => {
-      if (worker.rpg) return worker.rpg;
-      return createInitialRPGData('NOVICE');
-  };
-
-  const handleEquip = (equipUid: string) => {
-      if (selectedWorker && selectedSlot && onEquipItem) {
-          onEquipItem(selectedWorker.id, equipUid, selectedSlot);
-      }
-  };
-
-  const handleUnequip = (slot: keyof WorkerEquipment) => {
-      if (selectedWorker && onUnequipItem) {
-          onUnequipItem(selectedWorker.id, slot);
-      }
-  };
-
-  const getSlotIcon = (slot: string) => {
-      switch(slot) {
-          case 'mainHand': return <Sword size={16} className="opacity-20"/>;
-          case 'offHand': return <Shield size={16} className="opacity-20"/>;
-          case 'head': return <Crown size={16} className="opacity-20"/>;
-          case 'body': return <Shirt size={16} className="opacity-20"/>;
-          case 'accessory1': 
-          case 'accessory2': return <Star size={16} className="opacity-20"/>;
-          default: return null;
-      }
-  };
-
-  const getSlotName = (slot: string) => {
-      const names: Record<string, string> = {
-          mainHand: '主手', offHand: '副手', head: '头部', body: '身体', accessory1: '饰品1', accessory2: '饰品2'
-      };
-      return names[slot] || slot;
-  };
+  const displayItems = useMemo(() => {
+      return Object.values(ITEMS).filter(item => {
+          if ((!item.nutrition || item.nutrition <= 0) && item.category !== ItemCategory.MEDICINE) return false;
+          if ((resources.inventory[item.type] || 0) <= 0) return false;
+          if (foodTab === '药品') return item.category === ItemCategory.MEDICINE;
+          if (foodTab === '料理') return item.category === ItemCategory.CUISINE;
+          if (foodTab === '食材') return item.category === ItemCategory.FOOD || item.category === ItemCategory.CROP || item.category === ItemCategory.PRODUCT;
+          return [ItemCategory.FOOD, ItemCategory.CROP, ItemCategory.PRODUCT, ItemCategory.CUISINE, ItemCategory.MEDICINE].includes(item.category as any);
+      }).sort((a, b) => (resources.inventory[b.type] || 0) - (resources.inventory[a.type] || 0));
+  }, [foodTab, resources.inventory]);
 
   const filterVaultForSlot = (slot: string) => {
       return (resources.equipment || []).filter((item: EquipmentInstance) => {
@@ -203,485 +157,603 @@ export const StaffView: React.FC<any> = ({
       });
   };
 
-  const displayItems = useMemo(() => {
-      return Object.values(ITEMS).filter(item => {
-          // Must provide nutrition or be medicine to be in this list
-          if ((!item.nutrition || item.nutrition <= 0) && item.category !== ItemCategory.MEDICINE) return false;
+  const mockAttributeLogs = useMemo(() => {
+    if (!selectedWorker) return [];
+    const logs = [];
+    if (currentRPG) {
+        (Object.values(currentRPG.equipment) as (EquipmentInstance | null)[]).forEach(eq => {
+            if (eq) {
+                const def = EQUIPMENT_DEFS[eq.defId];
+                const statsStr = Object.entries(def.baseStats)
+                    .map(([k,v]) => `${ATTR_NAME_CN[k] || k}+${v}`)
+                    .join(', ');
+                const bonusStr = def.bonusStats ? Object.entries(def.bonusStats)
+                    .map(([k,v]) => `${ATTR_NAME_CN[k] || k}+${v}`)
+                    .join(', ') : '';
+                
+                logs.push({ 
+                    day: '当前', 
+                    type: 'EQUIP', 
+                    msg: `装备了 ${def.name}`, 
+                    detail: `属性加成: ${[statsStr, bonusStr].filter(Boolean).join('; ')}` 
+                });
+            }
+        });
+    }
+    
+    if (selectedWorker.satiety < 5) logs.push({ day: '今日', type: 'NEGATIVE', msg: '极度饥饿', detail: '因缺少补给，全属性减损 20%，健康下降' });
+    if (selectedWorker.mood > 80) logs.push({ day: '昨日', type: 'POSITIVE', msg: '心情愉悦', detail: '由于近期工作顺心，生产效率提升' });
+    if (!selectedWorker.homeCellId) logs.push({ day: '今日', type: 'NEGATIVE', msg: '风餐露宿', detail: '由于没有分配住所，体力恢复速度减慢，心情下降' });
 
-          // Inventory Check Logic:
-          // Filter out items with 0 stock for BOTH Feed AND Policy modes (as requested)
-          if ((resources.inventory[item.type] || 0) <= 0) return false;
-
-          // Filter logic
-          if (foodTab === 'MED') return item.category === ItemCategory.MEDICINE;
-          if (foodTab === 'DISH') return item.category === ItemCategory.CUISINE;
-          if (foodTab === 'RAW') return item.category === ItemCategory.FOOD || item.category === ItemCategory.CROP || item.category === ItemCategory.PRODUCT;
-
-          return item.category === ItemCategory.FOOD || item.category === ItemCategory.CROP || item.category === ItemCategory.PRODUCT || item.category === ItemCategory.CUISINE || item.category === ItemCategory.MEDICINE;
-      }).sort((a, b) => {
-          const stockA = resources.inventory[a.type] || 0;
-          const stockB = resources.inventory[b.type] || 0;
-          if (stockA !== stockB) return stockB - stockA;
-          return (a.tier || 1) - (b.tier || 1);
-      });
-  }, [foodTab, resources.inventory]);
-
-  // RPG Data Helper
-  const currentRPG = selectedWorker ? getRPGData(selectedWorker) : null;
-  const currentStats = currentRPG ? calculateCombatStats(currentRPG) : null;
+    return logs;
+  }, [selectedWorker, currentRPG]);
 
   return (
-    <div className="flex flex-1 h-full bg-[#f3f2f1] overflow-hidden relative" id="staff-view-container">
-        <div className="absolute inset-2 bg-white shadow-lg border border-gray-300 flex rounded-sm overflow-hidden mb-8">
-            
-            {/* 1. LEFT: ROSTER LIST (Enhanced) */}
-            <div className="border-r border-gray-200 flex flex-col bg-gray-50 relative flex-shrink-0" style={{ width: leftPanelWidth }}>
-                <div className="p-3 border-b border-gray-200 bg-gray-100 font-bold text-gray-700 text-sm flex justify-between items-center">
-                    <span>员工名册 ({workers.length})</span>
-                </div>
-                <div className="flex-1 overflow-y-auto custom-scrollbar">
-                    {workers.length > 0 ? (
-                        workers.map((worker: WorkerData, index: number) => {
-                            const wRpg = getRPGData(worker);
-                            const jobName = wRpg.jobId === 'NOVICE' ? '新手' : wRpg.jobId;
+    <div className="flex h-full bg-slate-50 font-sans text-slate-800 overflow-hidden" id="staff-view-container">
+        
+        {/* --- 第一栏：员工名册 --- */}
+        <div className="w-72 border-r border-slate-200 bg-white flex flex-col shrink-0 shadow-sm z-10">
+            <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                <h2 className="font-bold text-slate-700 flex items-center gap-2 text-sm">
+                    <Briefcase size={16} className="text-indigo-600"/> 员工目录
+                </h2>
+                <span className="text-[10px] bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-full font-bold">{workers.length}</span>
+            </div>
+            <div className="flex-1 overflow-y-auto custom-scrollbar">
+                {workers.map((w: WorkerData) => (
+                    <button 
+                        key={w.id}
+                        id={`staff-list-item-${w.id === selectedWorkerId ? '0' : w.id}`}
+                        onClick={() => { setSelectedWorkerId(w.id); setIsEditingName(false); setSelectedSlot(null); }}
+                        className={`w-full p-4 flex items-center gap-4 transition-all border-b border-slate-50 relative
+                            ${selectedWorkerId === w.id ? 'bg-indigo-50/50 after:absolute after:left-0 after:top-0 after:bottom-0 after:w-1 after:bg-indigo-600' : 'hover:bg-slate-50'}
+                        `}
+                    >
+                        <div className="relative">
+                            <Avatar worker={w} size={42} className="rounded-full border border-slate-200 bg-white" />
+                            <div className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white ${getStatusLight(w)}`}></div>
+                        </div>
+                        <div className="min-w-0 flex-1 text-left">
+                            <div className="font-bold text-sm truncate text-slate-800 flex items-center gap-1">
+                                {w.name}
+                                {w.rarity && <span className={`text-[8px] px-1 rounded border font-mono ${RARITY_COLORS[w.rarity] || 'bg-gray-100 text-gray-500 border-gray-200'}`}>{w.rarity}</span>}
+                            </div>
+                            <div className="text-[10px] text-slate-400 font-medium flex items-center gap-2 mt-0.5">
+                                <span className="bg-slate-100 px-1 rounded">Lv.{w.rpg?.level || 1}</span>
+                                <span className="truncate opacity-80">{getJobName(w)}</span>
+                            </div>
+                        </div>
+                        {selectedWorkerId === w.id && <ChevronRight size={14} className="text-indigo-400" />}
+                    </button>
+                ))}
+            </div>
+        </div>
+
+        {/* --- 第二栏：核心指标控制台 --- */}
+        <div className="flex-1 flex flex-col min-w-0 bg-slate-50/30 overflow-y-auto custom-scrollbar p-6 space-y-4">
+            {selectedWorker && currentRPG && currentStats ? (
+                <>
+                    {/* 重新设计的员工档案卡 */}
+                    <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                        
+                        {/* Split Grid Layout */}
+                        <div className="p-6 grid grid-cols-1 lg:grid-cols-4 gap-6">
                             
-                            return (
-                                <div 
-                                    key={worker.id}
-                                    id={`staff-list-item-${index}`}
-                                    onClick={() => { setSelectedWorkerId(worker.id); setIsEditingName(false); setSelectedSlot(null); }}
-                                    className={`p-2 border-b border-gray-200 cursor-pointer flex items-center justify-between transition-colors
-                                        ${selectedWorkerId === worker.id ? 'bg-blue-50 border-l-4 border-l-blue-600 shadow-inner' : 'hover:bg-white'}
-                                    `}
-                                >
-                                    <div className="flex items-center gap-3 overflow-hidden w-full">
-                                        <Avatar worker={worker} size={40} className="bg-white flex-shrink-0" showStatus={true} />
-                                        <div className="min-w-0 flex-1">
-                                            <div className="flex justify-between items-center">
-                                                <div className="font-bold text-xs text-gray-800 truncate">
-                                                    {worker.name}
-                                                </div>
-                                                {worker.health < 50 && <span className="w-2 h-2 bg-red-500 rounded-full animate-pulse" title="健康告急"/>}
+                            {/* 1. IDENTITY COLUMN (Modified Layout) */}
+                            <div className="flex gap-4 items-start lg:border-r lg:border-slate-100 lg:pr-6">
+                                <div className="relative shrink-0">
+                                    <Avatar worker={selectedWorker} size={64} className="rounded-2xl shadow-md ring-4 ring-slate-50" />
+                                    <div className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-white ${getStatusLight(selectedWorker)}`}></div>
+                                </div>
+                                
+                                <div className="flex flex-col gap-1.5 flex-1 min-w-0">
+                                    <div className="flex items-center gap-1">
+                                        {isEditingName ? (
+                                            <div className="flex items-center gap-1">
+                                                <input autoFocus value={editNameValue} onChange={e => setEditNameValue(e.target.value)} className="text-sm font-bold border-b border-indigo-500 w-20 outline-none bg-transparent" />
+                                                <button onClick={saveName} className="text-green-600"><CheckCircle size={14}/></button>
                                             </div>
-                                            
-                                            <div className="flex items-center gap-2 mt-1">
-                                                <span className="text-[10px] bg-gray-200 px-1.5 rounded text-gray-600 font-mono">Lv.{wRpg.level}</span>
-                                                <span className="text-[10px] text-blue-600 font-bold">{jobName}</span>
+                                        ) : (
+                                            <div className="group flex items-center gap-1">
+                                                <h2 className="text-lg font-black text-slate-800 truncate">{selectedWorker.name}</h2>
+                                                <button onClick={startEditing} className="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-indigo-600 transition-all"><Edit3 size={12}/></button>
                                             </div>
-                                            
-                                            <div className="text-[9px] text-gray-400 mt-0.5 truncate flex justify-between items-center">
-                                                <span>{getJobName(worker)}</span>
-                                                {(worker.consecutiveWorkDays || 0) > 0 && (
-                                                    <span className={`${worker.consecutiveWorkDays > 7 ? 'text-red-500 font-bold' : 'text-gray-400'}`}>
-                                                        连勤 {worker.consecutiveWorkDays} 天
-                                                    </span>
-                                                )}
-                                            </div>
+                                        )}
+                                    </div>
+                                    
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                        {selectedWorker.rarity && (
+                                            <span className={`text-[9px] px-1.5 py-0.5 rounded border font-mono font-bold shadow-sm ${RARITY_COLORS[selectedWorker.rarity]}`}>{selectedWorker.rarity}</span>
+                                        )}
+                                        <span className="bg-slate-800 text-white px-1.5 py-0.5 rounded text-[9px] font-bold shadow-sm">Lv.{currentRPG.level}</span>
+                                    </div>
+
+                                    {/* Action Buttons (Moved Here) */}
+                                    <div className="flex gap-2 mt-1">
+                                        <button 
+                                            id="staff-praise-btn"
+                                            onClick={() => onPraiseWorker(selectedWorker.id)}
+                                            className="p-1.5 bg-amber-50 text-amber-600 rounded border border-amber-200 hover:bg-amber-100 transition-colors"
+                                            title="肯定工作 (Praise)"
+                                        >
+                                            <Smile size={14}/>
+                                        </button>
+                                        <button 
+                                            onClick={() => setShowFireConfirm(true)}
+                                            className="p-1.5 bg-rose-50 text-rose-600 rounded border border-rose-200 hover:bg-rose-100 transition-colors"
+                                            title="解除合同 (Fire)"
+                                        >
+                                            <UserX size={14}/>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* 2. BASIC INFO */}
+                            <div className="space-y-4">
+                                <h4 className="text-[10px] uppercase font-bold text-slate-400 tracking-widest flex items-center gap-1.5 border-b border-slate-100 pb-2">
+                                    <User size={12}/> 基础档案
+                                </h4>
+                                <div className="space-y-3">
+                                    <div className="flex justify-between items-center text-xs">
+                                        <span className="text-slate-500">年龄 / 性别</span>
+                                        <span className="font-bold text-slate-700">{selectedWorker.age}岁 · {selectedWorker.gender}</span>
+                                    </div>
+                                    <div className="flex justify-between items-center text-xs">
+                                        <span className="text-slate-500">每日薪资</span>
+                                        <span className="font-bold text-amber-600 flex items-center gap-1"><Coins size={12}/> ${calculateWorkerSalary(selectedWorker)}</span>
+                                    </div>
+                                    <div className="flex justify-between items-center text-xs">
+                                        <span className="text-slate-500">已工作时长</span>
+                                        <span className="font-bold text-slate-700">{selectedWorker.consecutiveWorkDays} 天</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* 3. ASSIGNMENT */}
+                            <div className="space-y-4">
+                                <h4 className="text-[10px] uppercase font-bold text-slate-400 tracking-widest flex items-center gap-1.5 border-b border-slate-100 pb-2">
+                                    <MapPin size={12}/> 编制与定位
+                                </h4>
+                                <div className="space-y-2">
+                                    <div onClick={() => onJumpToCell(selectedWorker.assignedCellId)} className="group cursor-pointer">
+                                        <div className="text-[10px] text-slate-400 mb-1">当前岗位</div>
+                                        <div className="flex items-center gap-2 p-2 bg-indigo-50/50 rounded border border-indigo-100 group-hover:bg-indigo-50 group-hover:border-indigo-200 transition-colors">
+                                            <div className="p-1 bg-white rounded text-indigo-500 shadow-sm"><Briefcase size={12}/></div>
+                                            <span className="text-xs font-bold text-indigo-800 truncate">{getJobName(selectedWorker)}</span>
+                                        </div>
+                                    </div>
+                                    <div onClick={() => onJumpToCell(selectedWorker.homeCellId)} className="group cursor-pointer">
+                                        <div className="text-[10px] text-slate-400 mb-1">居住地</div>
+                                        <div className="flex items-center gap-2 p-2 bg-rose-50/50 rounded border border-rose-100 group-hover:bg-rose-50 group-hover:border-rose-200 transition-colors">
+                                            <div className="p-1 bg-white rounded text-rose-500 shadow-sm"><Home size={12}/></div>
+                                            <span className="text-xs font-bold text-rose-800 truncate">{getHomeName(selectedWorker)}</span>
                                         </div>
                                     </div>
                                 </div>
-                            );
-                        })
-                    ) : (
-                        <div className="p-10 text-center text-gray-400 italic text-xs">
-                             当前没有任何雇员
+                            </div>
+
+                            {/* 4. TRAITS (Including Personality) */}
+                            <div className="space-y-4">
+                                <h4 className="text-[10px] uppercase font-bold text-slate-400 tracking-widest flex items-center gap-1.5 border-b border-slate-100 pb-2">
+                                    <Tag size={12}/> 特征与特质
+                                </h4>
+                                
+                                <div className="space-y-4">
+                                    {/* Personality Row */}
+                                    <div>
+                                        <div className="text-[10px] text-slate-400 mb-1.5">性格倾向</div>
+                                        <span className="inline-block px-2.5 py-1 bg-slate-100 text-slate-700 rounded-md text-xs font-bold border border-slate-200 shadow-sm">
+                                            {PERSONALITY_DEFS[selectedWorker.personality]?.name || selectedWorker.personality}
+                                        </span>
+                                    </div>
+
+                                    {/* Traits Row */}
+                                    <div>
+                                        <div className="text-[10px] text-slate-400 mb-1.5">天赋特质</div>
+                                        <div className="flex flex-wrap gap-1.5">
+                                            {selectedWorker.traits && selectedWorker.traits.length > 0 ? (
+                                                selectedWorker.traits.map((tid: string) => {
+                                                    const t = TRAITS[tid];
+                                                    return t ? (
+                                                        <span key={tid} className={`px-2 py-0.5 rounded text-[10px] font-bold border shadow-sm ${t.color}`} title={t.description}>
+                                                            {t.name}
+                                                        </span>
+                                                    ) : null;
+                                                })
+                                            ) : (
+                                                <span className="text-[10px] text-slate-300 italic">无特殊体质</span>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
                         </div>
-                    )}
+                        {/* Footer Removed */}
+                    </div>
+
+                    {/* 生存与情绪面板 */}
+                    <div className="grid grid-cols-2 gap-4" id="staff-stats-panel">
+                        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
+                            <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3 flex items-center gap-2"><Heart size={12} className="text-rose-500"/> 生存与健康</h3>
+                            <div className="space-y-3">
+                                <div className="space-y-1">
+                                    <div className="flex justify-between text-[10px]"><span className="font-bold text-slate-600">健康度</span><span className="font-mono font-bold">{selectedWorker.health.toFixed(0)}%</span></div>
+                                    <div className="h-2 bg-slate-100 rounded-full overflow-hidden border border-slate-200/50"><div className={`h-full transition-all duration-1000 ${getBarColor(selectedWorker.health, 100)}`} style={{width: `${selectedWorker.health}%`}}></div></div>
+                                </div>
+                                <div className="space-y-1">
+                                    <div className="flex justify-between text-[10px]"><span className="font-bold text-slate-600">饱食度</span><span className="font-mono font-bold">{selectedWorker.satiety.toFixed(1)}/{selectedWorker.maxSatiety}</span></div>
+                                    <div className="h-2 bg-slate-100 rounded-full overflow-hidden border border-slate-200/50"><div className={`h-full transition-all duration-1000 ${getBarColor(selectedWorker.satiety, selectedWorker.maxSatiety)}`} style={{width: `${(selectedWorker.satiety/selectedWorker.maxSatiety)*100}%`}}></div></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
+                            <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3 flex items-center gap-2"><Zap size={12} className="text-amber-500"/> 精力与情绪</h3>
+                            <div className="space-y-3">
+                                <div className="space-y-1">
+                                    <div className="flex justify-between text-[10px]"><span className="font-bold text-slate-600">体力值</span><span className="font-mono font-bold">{selectedWorker.stamina.toFixed(0)}/{selectedWorker.maxStamina}</span></div>
+                                    <div className="h-2 bg-slate-100 rounded-full overflow-hidden border border-slate-200/50"><div className={`h-full transition-all duration-1000 ${getBarColor(selectedWorker.stamina, selectedWorker.maxStamina)}`} style={{width: `${(selectedWorker.stamina/selectedWorker.maxStamina)*100}%`}}></div></div>
+                                </div>
+                                <div className="space-y-1">
+                                    <div className="flex justify-between text-[10px]"><span className="font-bold text-slate-600">心情指数</span><span className="font-mono font-bold">{selectedWorker.mood.toFixed(0)}%</span></div>
+                                    <div className="h-2 bg-slate-100 rounded-full overflow-hidden border border-slate-200/50"><div className="h-full bg-indigo-500 transition-all duration-1000" style={{width: `${selectedWorker.mood}%`}}></div></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* RPG 能力矩阵 */}
+                    <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-4">
+                        <div className="flex justify-between items-center border-b border-slate-100 pb-2">
+                            <div className="flex items-center gap-3">
+                                <div className="text-sm font-black text-slate-800">等级 {currentRPG.level}</div>
+                                <span className="bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded border border-indigo-100 text-[10px] font-bold">{currentRPG.jobId === 'NOVICE' ? '新手' : currentRPG.jobId}</span>
+                                {(currentRPG.pendingPoints || 0) > 0 && (
+                                    <span className="animate-bounce bg-red-500 text-white px-2 py-0.5 rounded text-[10px] font-black shadow-sm ring-2 ring-red-100">
+                                        有 {currentRPG.pendingPoints} 点属性未分配
+                                    </span>
+                                )}
+                            </div>
+                            <div className="flex items-center gap-2 text-[10px] font-mono text-slate-400">
+                                <span>经验: {currentRPG.exp} / {nextLevelXp}</span>
+                                <div className="w-24 h-1.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200/50">
+                                    <div className="h-full bg-indigo-500" style={{width: `${xpPct}%`}}></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-4">
+                            <div className="space-y-1.5">
+                                <h4 className="text-[10px] font-black text-indigo-600 uppercase flex items-center gap-1.5 mb-1 opacity-70">
+                                    <Dna size={10}/> 基础潜能
+                                </h4>
+                                {Object.entries(currentStats.attributes).map(([k, v]) => (
+                                    <div key={k} className="group relative flex items-center justify-between py-1 border-b border-slate-50 last:border-0 hover:bg-slate-50/80 transition-colors">
+                                        <div className="flex items-center gap-2">
+                                            <span className="text-[11px] font-bold text-slate-500 w-8">{ATTRIBUTE_MAP[k]?.label || k}</span>
+                                            <span className="text-[11px] font-mono font-black text-slate-800">{v as any}</span>
+                                            {(currentRPG.pendingPoints || 0) > 0 && (
+                                                <button 
+                                                    onClick={() => onAllocateAttribute(selectedWorker.id, k)}
+                                                    className="p-0.5 text-indigo-500 hover:text-indigo-700 hover:scale-110 transition-all"
+                                                    title="增加该属性"
+                                                >
+                                                    <PlusCircle size={14}/>
+                                                </button>
+                                            )}
+                                        </div>
+                                        <span className="text-[9px] text-slate-400 italic opacity-0 group-hover:opacity-100 transition-opacity">
+                                            {ATTRIBUTE_MAP[k]?.formula}
+                                        </span>
+                                    </div>
+                                ))}
+                            </div>
+                            <div className="space-y-1.5">
+                                <h4 className="text-[10px] font-black text-rose-600 uppercase flex items-center gap-1.5 mb-1 opacity-70">
+                                    <Swords size={10}/> 战斗评估
+                                </h4>
+                                {/* HP Row */}
+                                <div className="flex justify-between text-[11px] py-1 border-b border-slate-50">
+                                    <span className="text-slate-500 font-bold">生命上限</span>
+                                    <span className="font-bold text-green-600 font-mono">{currentStats.maxHp}</span>
+                                </div>
+
+                                {/* Atk Row */}
+                                <div className="flex justify-between text-[11px] py-1 border-b border-slate-50">
+                                    <span className="text-slate-500 font-bold">物理/魔法攻击</span>
+                                    <div className="font-mono text-right">
+                                        <span className="font-bold text-rose-600">{currentStats.atk}</span>
+                                        <span className="text-slate-300 mx-1">/</span>
+                                        <span className="font-bold text-purple-600">{currentStats.matk}</span>
+                                    </div>
+                                </div>
+
+                                {/* Def Row */}
+                                <div className="flex justify-between text-[11px] py-1 border-b border-slate-50">
+                                    <span className="text-slate-500 font-bold">物理/魔法防御</span>
+                                    <div className="font-mono text-right">
+                                        <span className="font-bold text-blue-600">{currentStats.def}</span>
+                                        <span className="text-slate-300 mx-1">/</span>
+                                        <span className="font-bold text-cyan-600">{currentStats.mdef}</span>
+                                    </div>
+                                </div>
+
+                                {/* Hit/Dodge Row */}
+                                <div className="flex justify-between text-[11px] py-1 border-b border-slate-50">
+                                    <span className="text-slate-500 font-bold">命中/闪避</span>
+                                    <div className="font-mono text-right">
+                                        <span className="font-bold text-emerald-600">{currentStats.hitRate}%</span>
+                                        <span className="text-slate-300 mx-1">/</span>
+                                        <span className="font-bold text-indigo-500">{currentStats.dodgeRate}%</span>
+                                    </div>
+                                </div>
+
+                                {/* Crit/Spd Row */}
+                                <div className="flex justify-between text-[11px] py-1 border-b border-slate-50 last:border-0">
+                                    <span className="text-slate-500 font-bold">暴击/速度</span>
+                                    <div className="font-mono text-right">
+                                        <span className="font-bold text-orange-600">{currentStats.critRate}%</span>
+                                        <span className="text-slate-300 mx-1">/</span>
+                                        <span className="font-bold text-amber-600">{currentStats.spd}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* 行为特征与偏好报告 */}
+                    <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
+                        <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3">行为特征与偏好报告</h3>
+                        <div className="grid grid-cols-3 gap-4">
+                            <div className="p-2 bg-slate-50 rounded-lg border border-slate-100">
+                                <div className="text-[9px] font-bold text-slate-400 mb-1.5 flex items-center gap-1"><Trophy size={10}/> 最爱补给</div>
+                                <div className="flex items-center gap-2">
+                                    <div className="p-1 bg-white rounded border border-slate-200 shadow-sm"><DynamicIcon name={ITEMS[selectedWorker.favoriteFood]?.iconName} size={14}/></div>
+                                    <span className="text-[10px] font-bold text-slate-700 truncate">{ITEMS[selectedWorker.favoriteFood]?.name || "无"}</span>
+                                </div>
+                            </div>
+                            <div className="p-2 bg-emerald-50/50 rounded-lg border border-emerald-100">
+                                <div className="text-[9px] font-bold text-emerald-600 mb-1.5 flex items-center gap-1"><CheckCircle size={10}/> 积极标签</div>
+                                <div className="flex flex-wrap gap-1">
+                                    {selectedWorker.likedTags.map((t: any) => <span key={t} className="text-[8px] bg-white text-emerald-700 px-1.5 py-0.5 rounded border border-emerald-200">{FOOD_TAGS[t]?.name || t}</span>)}
+                                </div>
+                            </div>
+                            <div className="p-2 bg-rose-50/50 rounded-lg border border-rose-100">
+                                <div className="text-[9px] font-bold text-rose-600 mb-1.5 flex items-center gap-1"><X size={10}/> 消极标签</div>
+                                <div className="flex flex-wrap gap-1">
+                                    {selectedWorker.dislikedTags.map((t: any) => <span key={t} className="text-[8px] bg-white text-rose-700 px-1.5 py-0.5 rounded border border-rose-200 line-through decoration-rose-200">{FOOD_TAGS[t]?.name || t}</span>)}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </>
+            ) : (
+                <div className="flex-1 flex flex-col items-center justify-center text-slate-300">
+                    <Users size={64} strokeWidth={1} className="mb-4 opacity-20"/>
+                    <p className="text-sm font-medium">请从左侧选择一名员工以查阅详细档案</p>
                 </div>
-                <div className="absolute top-0 right-0 w-1 h-full cursor-col-resize hover:bg-blue-400 transition-colors z-10" onMouseDown={(e) => { e.preventDefault(); setIsResizingLeft(true); }}></div>
+            )}
+        </div>
+
+        {/* --- 第三栏：操作与详细档案 --- */}
+        <div className="w-[380px] border-l border-slate-200 bg-white flex flex-col shrink-0 shadow-xl z-20">
+            <div className="flex border-b border-slate-200">
+                <button onClick={() => setOpsTab('EQUIP')} className={`flex-1 py-4 text-[11px] font-bold transition-all border-b-2 ${opsTab === 'EQUIP' ? 'bg-white text-indigo-600 border-indigo-600' : 'bg-slate-50 text-slate-400 border-transparent hover:text-slate-600'}`}>资产装备</button>
+                <button onClick={() => setOpsTab('SUPPLY')} className={`flex-1 py-4 text-[11px] font-bold transition-all border-b-2 ${opsTab === 'SUPPLY' ? 'bg-white text-indigo-600 border-indigo-600' : 'bg-slate-50 text-slate-400 border-transparent hover:text-slate-600'}`}>补给管理</button>
+                <button onClick={() => setOpsTab('LOGS')} className={`flex-1 py-4 text-[11px] font-bold transition-all border-b-2 ${opsTab === 'LOGS' ? 'bg-white text-indigo-600 border-indigo-600' : 'bg-slate-50 text-slate-400 border-transparent hover:text-slate-600'}`}>状态溯源</button>
             </div>
 
-            {/* RIGHT: DETAILS */}
-            <div className="flex-1 flex flex-col bg-white overflow-hidden min-w-0 relative">
+            <div className="flex-1 overflow-y-auto custom-scrollbar p-5">
                 {selectedWorker && currentRPG && currentStats ? (
-                    <div className="flex flex-col h-full overflow-hidden">
-                        
-                        {/* 2. HEADER */}
-                        <div className="p-3 border-b border-gray-200 bg-gradient-to-r from-gray-50 to-white flex gap-3 items-start flex-shrink-0 relative">
-                            {/* Avatar */}
-                            <div className="relative group w-[56px] h-[56px] flex-shrink-0">
-                                <Avatar worker={selectedWorker} size={56} className="bg-white shadow-sm" />
-                                <div className="absolute -bottom-1 w-full text-center text-[8px] bg-white/90 text-gray-600 rounded-full border border-gray-200 shadow-sm">{selectedWorker.age}岁</div>
-                            </div>
-
-                            {/* Info */}
-                            <div className="flex-1 min-w-0 flex flex-col gap-1">
-                                <div className="flex items-center gap-2">
-                                    {isEditingName ? (
-                                        <div className="flex items-center gap-2 animate-in fade-in slide-in-from-left-2">
-                                            <input 
-                                                autoFocus 
-                                                type="text" 
-                                                value={editNameValue} 
-                                                onChange={(e) => setEditNameValue(e.target.value)} 
-                                                onKeyDown={(e) => { if(e.key === 'Enter') saveName(); if(e.key === 'Escape') setIsEditingName(false); }} 
-                                                className="text-sm font-bold border-b-2 border-blue-500 focus:outline-none bg-transparent w-24" 
-                                            />
-                                            <button onClick={saveName} className="p-0.5 bg-green-100 text-green-700 rounded"><CheckCircle size={12}/></button>
-                                            <button onClick={() => setIsEditingName(false)} className="p-0.5 bg-gray-100 text-gray-500 rounded"><X size={12}/></button>
-                                        </div>
-                                    ) : (
-                                        <h2 className="text-base font-bold text-gray-800 truncate flex items-center gap-1">
-                                            {selectedWorker.name}
-                                            <button onClick={startEditing} className="text-gray-400 hover:text-blue-600 p-0.5 rounded transition-colors"><Edit3 size={10} /></button>
-                                        </h2>
-                                    )}
-                                    <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold border ${selectedWorker.status === 'ACTIVE' ? 'bg-green-100 text-green-700 border-green-200' : 'bg-red-100 text-red-700 border-red-200'}`}>
-                                        {selectedWorker.status === 'ACTIVE' ? '健康' : (selectedWorker.status === 'SICK' ? '生病' : '重症')}
-                                    </span>
-                                </div>
-                                <div className="flex items-center gap-2 text-[10px] text-gray-500">
-                                    <span>{selectedWorker.gender}</span>
-                                    <span>{selectedWorker.personality}</span>
-                                    {selectedWorker.traits && selectedWorker.traits.map((tid: string) => {
-                                        const t = TRAITS[tid];
-                                        return t ? <span key={tid} className={`px-1 rounded border ${t.color} cursor-help`} title={getTraitTooltip(t)}>{t.name}</span> : null;
-                                    })}
-                                </div>
-                                
-                                {/* Preferences */}
-                                <div className="flex flex-wrap gap-1 mt-1 text-[9px] items-center">
-                                    <span className="text-gray-400 mr-1">偏好:</span>
-                                    {selectedWorker.favoriteFood && ITEMS[selectedWorker.favoriteFood] && (
-                                       <div className="flex items-center gap-1 bg-yellow-50 px-1.5 py-0.5 rounded border border-yellow-100 text-yellow-700" title="最爱食物">
-                                           <Heart size={8} className="fill-yellow-500 text-yellow-500"/>
-                                           {ITEMS[selectedWorker.favoriteFood].name}
-                                       </div>
-                                    )}
-                                    {selectedWorker.likedTags && selectedWorker.likedTags.map((t: string) => (
-                                        <span key={t} className="px-1 py-0.5 bg-green-50 text-green-700 border border-green-100 rounded">
-                                            {FOOD_TAGS[t]?.name || t}
-                                        </span>
-                                    ))}
-                                    {selectedWorker.dislikedTags && selectedWorker.dislikedTags.map((t: string) => (
-                                        <span key={t} className="px-1 py-0.5 bg-red-50 text-red-700 border border-red-100 rounded line-through decoration-red-300">
-                                            {FOOD_TAGS[t]?.name || t}
-                                        </span>
-                                    ))}
-                                </div>
-                            </div>
-                            
-                            {/* Action Buttons */}
-                            <div className="flex flex-col items-end gap-2">
-                                <button 
-                                    onClick={() => setShowDiaryModal(true)} 
-                                    className="px-3 py-1.5 bg-white border border-gray-300 rounded text-xs font-bold text-gray-600 hover:bg-gray-50 flex items-center gap-2 shadow-sm"
-                                >
-                                    <BookOpen size={14} className="text-blue-500"/> 员工日记
-                                </button>
-                                
-                                <div className="flex items-center gap-1">
-                                    <button onClick={() => onPraiseWorker(selectedWorker.id)} className="p-1.5 bg-yellow-50 text-yellow-700 border border-yellow-200 rounded hover:bg-yellow-100 transition-colors" title="夸奖"><Smile size={14}/></button>
-                                    <button onClick={() => setShowFireConfirm(true)} className="p-1.5 bg-white text-red-600 border border-red-200 rounded hover:bg-red-50 transition-colors" title="解雇"><UserX size={14}/></button>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* 3. STATS ROW */}
-                        <div id="staff-stats-panel" className="flex border-b border-gray-200 bg-gray-50/50 p-2 gap-4 flex-shrink-0 text-[10px] items-center">
-                            <div className="flex-1">
-                                <div className="flex justify-between mb-0.5"><span className="font-bold text-gray-500">健康</span><span>{selectedWorker.health.toFixed(0)}</span></div>
-                                <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden"><div className={`h-full ${getBarColor(selectedWorker.health, selectedWorker.maxHealth||100)}`} style={{width: `${(selectedWorker.health/(selectedWorker.maxHealth||100))*100}%`}}></div></div>
-                            </div>
-                            <div className="flex-1">
-                                <div className="flex justify-between mb-0.5"><span className="font-bold text-gray-500">饱食</span><span>{selectedWorker.satiety.toFixed(1)}</span></div>
-                                <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden"><div className={`h-full ${getBarColor(selectedWorker.satiety, selectedWorker.maxSatiety)}`} style={{width: `${(selectedWorker.satiety/selectedWorker.maxSatiety)*100}%`}}></div></div>
-                            </div>
-                            <div className="flex-1">
-                                <div className="flex justify-between mb-0.5"><span className="font-bold text-gray-500">心情</span><span>{selectedWorker.mood.toFixed(0)}</span></div>
-                                <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden"><div className="h-full bg-purple-500" style={{width: `${selectedWorker.mood}%`}}></div></div>
-                            </div>
-                        </div>
-
-                        {/* 4. MAIN CONTENT (RPG STATS & EQUIPMENT - Permanent) */}
-                        <div className="flex-1 overflow-y-auto custom-scrollbar p-4 flex gap-6 bg-white">
-                            {/* Left: Paper Doll & Base Stats */}
-                            <div className="w-[200px] flex-shrink-0 flex flex-col gap-4">
-                                {/* Paper Doll */}
-                                <div className="relative w-full aspect-[3/4] bg-gray-50 border border-gray-200 rounded-lg flex flex-col items-center justify-center p-2 gap-2 shadow-inner">
-                                    <div className="text-[10px] font-bold text-gray-400 absolute top-1 left-2">Lv.{currentRPG.level} {currentRPG.jobId === 'NOVICE' ? '新手' : currentRPG.jobId}</div>
-                                    <div className="grid grid-cols-2 gap-3 w-full px-2 mt-4">
-                                        <div className="col-span-2 flex justify-center">
-                                            <button onClick={() => setSelectedSlot('head')} className={`w-10 h-10 border rounded flex items-center justify-center ${selectedSlot === 'head' ? 'border-blue-500 bg-blue-50' : 'border-gray-300 bg-white hover:bg-gray-50'}`}>
-                                                {currentRPG.equipment.head ? <DynamicIcon name={EQUIPMENT_DEFS[currentRPG.equipment.head.defId].iconName} size={20}/> : getSlotIcon('head')}
-                                            </button>
-                                        </div>
-                                        <button onClick={() => setSelectedSlot('mainHand')} className={`w-10 h-10 border rounded flex items-center justify-center ${selectedSlot === 'mainHand' ? 'border-blue-500 bg-blue-50' : 'border-gray-300 bg-white hover:bg-gray-50'}`}>
-                                            {currentRPG.equipment.mainHand ? <DynamicIcon name={EQUIPMENT_DEFS[currentRPG.equipment.mainHand.defId].iconName} size={20}/> : getSlotIcon('mainHand')}
-                                        </button>
-                                        <button onClick={() => setSelectedSlot('offHand')} className={`w-10 h-10 border rounded flex items-center justify-center ${selectedSlot === 'offHand' ? 'border-blue-500 bg-blue-50' : 'border-gray-300 bg-white hover:bg-gray-50'}`}>
-                                            {currentRPG.equipment.offHand ? <DynamicIcon name={EQUIPMENT_DEFS[currentRPG.equipment.offHand.defId].iconName} size={20}/> : getSlotIcon('offHand')}
-                                        </button>
-                                        <div className="col-span-2 flex justify-center">
-                                            <button onClick={() => setSelectedSlot('body')} className={`w-10 h-10 border rounded flex items-center justify-center ${selectedSlot === 'body' ? 'border-blue-500 bg-blue-50' : 'border-gray-300 bg-white hover:bg-gray-50'}`}>
-                                                {currentRPG.equipment.body ? <DynamicIcon name={EQUIPMENT_DEFS[currentRPG.equipment.body.defId].iconName} size={20}/> : getSlotIcon('body')}
-                                            </button>
-                                        </div>
-                                        <button onClick={() => setSelectedSlot('accessory1')} className={`w-10 h-10 border rounded flex items-center justify-center ${selectedSlot === 'accessory1' ? 'border-blue-500 bg-blue-50' : 'border-gray-300 bg-white hover:bg-gray-50'}`}>
-                                            {currentRPG.equipment.accessory1 ? <DynamicIcon name={EQUIPMENT_DEFS[currentRPG.equipment.accessory1.defId].iconName} size={20}/> : getSlotIcon('accessory1')}
-                                        </button>
-                                        <button onClick={() => setSelectedSlot('accessory2')} className={`w-10 h-10 border rounded flex items-center justify-center ${selectedSlot === 'accessory2' ? 'border-blue-500 bg-blue-50' : 'border-gray-300 bg-white hover:bg-gray-50'}`}>
-                                            {currentRPG.equipment.accessory2 ? <DynamicIcon name={EQUIPMENT_DEFS[currentRPG.equipment.accessory2.defId].iconName} size={20}/> : getSlotIcon('accessory2')}
-                                        </button>
-                                    </div>
-                                </div>
-
-                                {/* Attributes */}
-                                <div className="bg-white border border-gray-200 rounded p-2 text-[10px]">
-                                    <div className="font-bold text-gray-500 mb-2 border-b pb-1">基础属性</div>
-                                    <div className="grid grid-cols-2 gap-x-2 gap-y-1">
-                                        <div className="flex justify-between"><span className="text-gray-600">力量</span> <span className="font-mono font-bold">{currentStats.attributes.str}</span></div>
-                                        <div className="flex justify-between"><span className="text-gray-600">体质</span> <span className="font-mono font-bold">{currentStats.attributes.vit}</span></div>
-                                        <div className="flex justify-between"><span className="text-gray-600">灵巧</span> <span className="font-mono font-bold">{currentStats.attributes.dex}</span></div>
-                                        <div className="flex justify-between"><span className="text-gray-600">敏捷</span> <span className="font-mono font-bold">{currentStats.attributes.agi}</span></div>
-                                        <div className="flex justify-between"><span className="text-gray-600">智力</span> <span className="font-mono font-bold">{currentStats.attributes.int}</span></div>
-                                        <div className="flex justify-between"><span className="text-gray-600">幸运</span> <span className="font-mono font-bold">{currentStats.attributes.luk}</span></div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Center: Stats & Equipment Selector & Skills */}
-                            <div className="flex-1 flex flex-col gap-4">
-                                <div className="bg-gray-50 border border-gray-200 rounded p-3 text-[10px]">
-                                    <div className="font-bold text-gray-500 mb-2 border-b pb-1">战斗面板</div>
-                                    <div className="grid grid-cols-2 gap-2">
-                                        <div className="bg-white p-2 rounded border flex justify-between items-center"><span className="text-gray-600 font-bold">生命</span> <span className="font-mono text-green-600 text-sm font-bold">{currentStats.hp}/{currentStats.maxHp}</span></div>
-                                        <div className="bg-white p-2 rounded border flex justify-between items-center"><span className="text-gray-600 font-bold">技力</span> <span className="font-mono text-blue-600 text-sm font-bold">100/100</span></div>
-                                        <div className="bg-white p-2 rounded border flex justify-between items-center"><span className="text-gray-600 font-bold">攻击</span> <span className="font-mono text-red-600 font-bold">{currentStats.atk}</span></div>
-                                        <div className="bg-white p-2 rounded border flex justify-between items-center"><span className="text-gray-600 font-bold">防御</span> <span className="font-mono text-blue-600 font-bold">{currentStats.def}</span></div>
-                                        <div className="bg-white p-2 rounded border flex justify-between items-center"><span className="text-gray-600 font-bold">魔攻</span> <span className="font-mono text-purple-600 font-bold">{currentStats.matk}</span></div>
-                                        <div className="bg-white p-2 rounded border flex justify-between items-center"><span className="text-gray-600 font-bold">魔防</span> <span className="font-mono text-indigo-600 font-bold">{currentStats.mdef}</span></div>
-                                        <div className="bg-white p-2 rounded border flex justify-between items-center"><span className="text-gray-600 font-bold">速度</span> <span className="font-mono text-yellow-600 font-bold">{currentStats.spd}</span></div>
-                                        <div className="bg-white p-2 rounded border flex justify-between items-center"><span className="text-gray-600 font-bold">暴击</span> <span className="font-mono text-orange-600 font-bold">{currentStats.critRate}%</span></div>
-                                    </div>
-                                </div>
-
-                                {/* Skills Section (NEW) */}
-                                <div className="bg-indigo-50 border border-indigo-200 rounded p-3 text-[10px]">
-                                    <div className="font-bold text-indigo-800 mb-2 border-b border-indigo-200 pb-1 flex justify-between">
-                                        <span>已习得技能</span>
-                                        <span>{currentRPG.activeSkills.length}/4</span>
-                                    </div>
-                                    <div className="flex gap-2 flex-wrap">
-                                        {currentRPG.activeSkills.length > 0 ? (
-                                            currentRPG.activeSkills.map(skillId => {
-                                                const skill = SKILLS[skillId];
-                                                return (
-                                                    <div key={skillId} className="group relative">
-                                                        <div className="px-2 py-1 bg-white border border-indigo-200 rounded flex items-center gap-1 cursor-help hover:border-indigo-400 transition-colors">
-                                                            <div className="p-0.5 bg-indigo-100 rounded text-indigo-600"><Zap size={10}/></div>
-                                                            <span className="font-bold text-indigo-900">{skill ? skill.name : skillId}</span>
-                                                        </div>
-                                                        {/* Tooltip */}
-                                                        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-48 bg-gray-900 text-white p-2 rounded text-[10px] opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-50">
-                                                            <div className="font-bold mb-1 border-b border-gray-700 pb-1">{skill ? skill.name : skillId}</div>
-                                                            <div className="text-gray-300 mb-1">{skill?.description}</div>
-                                                            <div className="flex gap-2 font-mono text-blue-300">
-                                                                <span>消耗: {skill?.cost} TP</span>
-                                                                {skill?.cooldown && <span>CD: {skill.cooldown}</span>}
-                                                            </div>
-                                                        </div>
+                    <>
+                        {/* 资产装备页 */}
+                        {opsTab === 'EQUIP' && (
+                            <div className="space-y-6 animate-in fade-in slide-in-from-right-2">
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div className="flex flex-col gap-3">
+                                        {[
+                                            { s: 'head', l: '头部' },
+                                            { s: 'mainHand', l: '主手' },
+                                            { s: 'offHand', l: '副手' },
+                                            { s: 'body', l: '身体' },
+                                            { s: 'accessory1', l: '饰品一' },
+                                            { s: 'accessory2', l: '饰品二' }
+                                        ].map(slot => {
+                                            const item = currentRPG.equipment[slot.s as keyof WorkerEquipment];
+                                            const isSelected = selectedSlot === slot.s;
+                                            return (
+                                                <button 
+                                                    key={slot.s} 
+                                                    onClick={() => setSelectedSlot(slot.s as any)}
+                                                    className={`p-2 rounded-xl border flex items-center gap-3 transition-all text-left
+                                                        ${isSelected ? 'bg-indigo-50 border-indigo-400 ring-2 ring-indigo-100 shadow-sm' : 'bg-white border-slate-200 hover:border-slate-300'}
+                                                    `}
+                                                >
+                                                    <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 border ${item ? 'bg-white border-slate-200 shadow-sm' : 'bg-slate-50 border-slate-100 border-dashed'}`}>
+                                                        {item ? <DynamicIcon name={EQUIPMENT_DEFS[item.defId].iconName} size={20}/> : <Plus size={16} className="text-slate-300"/>}
                                                     </div>
-                                                );
-                                            })
-                                        ) : (
-                                            <div className="text-gray-400 italic">暂无技能，请前往训练场学习。</div>
-                                        )}
+                                                    <div className="min-w-0">
+                                                        <div className="text-[9px] text-slate-400 font-black uppercase tracking-tighter">{slot.l}</div>
+                                                        <div className="text-[11px] font-bold text-slate-700 truncate">{item ? EQUIPMENT_DEFS[item.defId].name : '未装备'}</div>
+                                                    </div>
+                                                </button>
+                                            );
+                                        })}
                                     </div>
-                                </div>
 
-                                <div className="flex-1 flex flex-col border border-gray-200 rounded-lg bg-white overflow-hidden">
-                                    <div className="p-2 bg-gray-100 border-b border-gray-200 font-bold text-xs text-gray-600 flex justify-between items-center">
-                                        <span>{selectedSlot ? `更换装备: ${getSlotName(selectedSlot)}` : '请点击左侧装备槽位'}</span>
-                                        {selectedSlot && currentRPG.equipment[selectedSlot] && (
-                                            <button onClick={() => handleUnequip(selectedSlot!)} className="text-[10px] text-red-500 hover:underline">卸下</button>
-                                        )}
-                                    </div>
-                                    <div className="flex-1 overflow-y-auto p-2 space-y-2 custom-scrollbar">
-                                        {selectedSlot ? (
-                                            <>
-                                                {filterVaultForSlot(selectedSlot).length > 0 ? (
+                                    <div className="flex flex-col border border-slate-200 rounded-xl bg-slate-50/50 overflow-hidden min-h-[400px]">
+                                        <div className="p-3 border-b border-slate-200 bg-white font-bold text-[10px] text-slate-500 flex justify-between items-center">
+                                            <span>更换列表</span>
+                                            {selectedSlot && currentRPG.equipment[selectedSlot] && <button onClick={() => onUnequipItem(selectedWorker.id, selectedSlot)} className="text-rose-500 hover:underline">卸下</button>}
+                                        </div>
+                                        <div className="flex-1 overflow-y-auto p-2 space-y-2 custom-scrollbar">
+                                            {selectedSlot ? (
+                                                filterVaultForSlot(selectedSlot).length > 0 ? (
                                                     filterVaultForSlot(selectedSlot).map(item => {
                                                         const def = EQUIPMENT_DEFS[item.defId];
                                                         return (
-                                                            <button 
-                                                                key={item.uid} 
-                                                                onClick={() => handleEquip(item.uid)}
-                                                                className="w-full flex items-center gap-3 p-2 bg-white border border-gray-200 rounded hover:border-blue-400 hover:shadow-sm transition-all text-left group"
-                                                            >
-                                                                <div className={`w-8 h-8 rounded flex-shrink-0 flex items-center justify-center bg-gray-50 border border-gray-100`}>
-                                                                    <DynamicIcon name={def.iconName} size={16} />
+                                                            <button key={item.uid} onClick={() => onEquipItem(selectedWorker.id, item.uid, selectedSlot)} className="w-full p-2 bg-white border border-slate-200 rounded-lg hover:border-indigo-400 transition-all text-left shadow-sm group">
+                                                                <div className="flex items-center gap-2 mb-1">
+                                                                    <div className="w-6 h-6 bg-slate-50 rounded flex items-center justify-center"><DynamicIcon name={def.iconName} size={14}/></div>
+                                                                    <span className="text-[10px] font-bold text-slate-700 truncate">{def.name}</span>
                                                                 </div>
-                                                                <div className="flex-1 min-w-0">
-                                                                    <div className="font-bold text-xs text-gray-800 flex justify-between">
-                                                                        <span>{def.name}</span>
-                                                                        {def.rarity !== 'COMMON' && <span className="text-[8px] px-1 rounded bg-yellow-100 text-yellow-700">{getRarityName(def.rarity)}</span>}
-                                                                    </div>
-                                                                    <div className="text-[9px] text-gray-500 flex gap-2 mt-0.5 flex-wrap">
-                                                                        {def.baseStats.atk ? <span className="text-red-500">攻+{def.baseStats.atk}</span> : ''}
-                                                                        {def.baseStats.def ? <span className="text-blue-500">防+{def.baseStats.def}</span> : ''}
-                                                                        {def.baseStats.matk ? <span className="text-purple-500">魔攻+{def.baseStats.matk}</span> : ''}
-                                                                        {def.baseStats.mdef ? <span className="text-indigo-500">魔防+{def.baseStats.mdef}</span> : ''}
-                                                                        {def.baseStats.spd ? <span className="text-yellow-600">速+{def.baseStats.spd}</span> : ''}
-                                                                        
-                                                                        {def.bonusStats?.str ? <span className="text-gray-600 font-bold">力+{def.bonusStats.str}</span> : ''}
-                                                                        {def.bonusStats?.vit ? <span className="text-gray-600 font-bold">体+{def.bonusStats.vit}</span> : ''}
-                                                                        {def.bonusStats?.dex ? <span className="text-gray-600 font-bold">灵+{def.bonusStats.dex}</span> : ''}
-                                                                        {def.bonusStats?.agi ? <span className="text-gray-600 font-bold">敏+{def.bonusStats.agi}</span> : ''}
-                                                                        {def.bonusStats?.int ? <span className="text-gray-600 font-bold">智+{def.bonusStats.int}</span> : ''}
-                                                                        {def.bonusStats?.luk ? <span className="text-gray-600 font-bold">运+{def.bonusStats.luk}</span> : ''}
-                                                                    </div>
+                                                                <div className="flex flex-wrap gap-1">
+                                                                    {Object.entries(def.baseStats).map(([stat, val]) => {
+                                                                        if (typeof val !== 'number') return null;
+                                                                        return (
+                                                                            <span key={stat} className="text-[8px] px-1 bg-slate-100 text-slate-500 rounded">{ATTR_NAME_CN[stat] || stat}:{val}</span>
+                                                                        );
+                                                                    })}
+                                                                    {def.bonusStats && Object.entries(def.bonusStats).map(([stat, val]) => (
+                                                                        <span key={stat} className="text-[8px] px-1 bg-indigo-50 text-indigo-500 rounded">{ATTR_NAME_CN[stat] || stat}+{val}</span>
+                                                                    ))}
                                                                 </div>
                                                             </button>
                                                         );
                                                     })
-                                                ) : (
-                                                    <div className="text-center text-gray-400 text-xs py-10">
-                                                        <Backpack size={24} className="mx-auto mb-2 opacity-20"/>
-                                                        库存中没有适合该槽位的装备
-                                                    </div>
-                                                )}
-                                            </>
-                                        ) : (
-                                            <div className="text-center text-gray-400 text-xs py-10">
-                                                <Sword size={24} className="mx-auto mb-2 opacity-20"/>
-                                                点击左侧装备栏位进行更换
-                                            </div>
-                                        )}
+                                                ) : <div className="text-center py-20 text-[10px] text-slate-300 italic px-4">装备库中没有适合此槽位的资产</div>
+                                            ) : <div className="text-center py-20 text-[10px] text-slate-300 italic px-4">请点击左侧槽位进行更换</div>}
+                                        </div>
                                     </div>
                                 </div>
                             </div>
-                        </div>
-                    </div>
+                        )}
+
+                        {/* 补给管理页 */}
+                        {opsTab === 'SUPPLY' && (
+                            <div className="space-y-6 animate-in fade-in slide-in-from-right-2">
+                                <div className="flex items-center bg-slate-100 rounded-lg p-1">
+                                    <button id="staff-mode-policy" onClick={() => setActionMode('POLICY')} className={`flex-1 py-2 rounded-md text-[10px] font-bold flex items-center justify-center gap-1 transition-all ${actionMode === 'POLICY' ? 'bg-white shadow text-slate-800' : 'text-slate-500 hover:text-slate-700'}`}><Ban size={12}/> 配给政策</button>
+                                    <button id="staff-mode-feed" onClick={() => setActionMode('FEED')} className={`flex-1 py-2 rounded-md text-[10px] font-bold flex items-center justify-center gap-1 transition-all ${actionMode === 'FEED' ? 'bg-indigo-600 shadow text-white' : 'text-slate-500 hover:text-slate-700'}`}><Utensils size={12}/> 手动投喂</button>
+                                </div>
+
+                                <div>
+                                    <div className="flex justify-between items-center mb-3">
+                                        <span className="text-[10px] font-black text-slate-400 uppercase">库存补给清单</span>
+                                        <div className="flex gap-1">
+                                            {['全部','食材','料理','药品'].map((t:any) => (
+                                                <button key={t} onClick={() => setFoodTab(t)} className={`px-2 py-0.5 rounded text-[9px] font-bold border ${foodTab === t ? 'bg-indigo-50 border-indigo-200 text-indigo-600' : 'bg-white border-slate-200 text-slate-400 hover:border-slate-300'}`}>{t}</button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        {displayItems.map(item => {
+                                            const isAllowed = resources.foodAllowList[item.type] !== false;
+                                            const count = resources.inventory[item.type] || 0;
+                                            const isMed = item.category === ItemCategory.MEDICINE;
+                                            return (
+                                                <button 
+                                                    key={item.type} 
+                                                    id={`staff-item-${item.type}`}
+                                                    onClick={() => handleFoodClick(item.type)}
+                                                    className={`group p-2 rounded-lg border text-left transition-all relative overflow-hidden
+                                                        ${actionMode === 'POLICY' ? (isAllowed ? 'bg-white border-slate-200' : 'bg-rose-50 border-rose-100 opacity-60') : 'bg-white border-slate-200 hover:border-indigo-400 hover:shadow-sm'}
+                                                    `}
+                                                >
+                                                    <div className="flex items-center gap-2">
+                                                        <div className={`p-1 rounded ${isMed ? 'bg-rose-100 text-rose-600' : 'bg-slate-100 text-slate-600'}`}><DynamicIcon name={item.iconName} size={14}/></div>
+                                                        <div className="min-w-0 flex-1">
+                                                            <div className={`text-[10px] font-bold truncate ${!isAllowed && actionMode === 'POLICY' ? 'text-rose-700 line-through' : 'text-slate-700'}`}>{item.name}</div>
+                                                            <div className="text-[9px] text-slate-400 font-mono">数量:{count}</div>
+                                                        </div>
+                                                    </div>
+                                                    {actionMode === 'POLICY' && !isAllowed && <X size={10} className="absolute top-1 right-1 text-rose-500"/>}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* 变动履历页 */}
+                        {opsTab === 'LOGS' && (
+                            <div className="space-y-4 animate-in fade-in slide-in-from-right-2">
+                                {/* Sub-Tabs Switcher */}
+                                <div className="flex p-1 bg-slate-100 rounded-lg">
+                                    <button 
+                                        onClick={() => setLogsSubTab('ATTR')} 
+                                        className={`flex-1 py-1.5 rounded-md text-[10px] font-bold transition-all ${logsSubTab === 'ATTR' ? 'bg-white shadow text-slate-800' : 'text-slate-500 hover:text-slate-700'}`}
+                                    >
+                                        <Activity size={12} className="inline mr-1"/> 属性变动
+                                    </button>
+                                    <button 
+                                        onClick={() => setLogsSubTab('DIARY')} 
+                                        className={`flex-1 py-1.5 rounded-md text-[10px] font-bold transition-all ${logsSubTab === 'DIARY' ? 'bg-white shadow text-slate-800' : 'text-slate-500 hover:text-slate-700'}`}
+                                    >
+                                        <MessageSquare size={12} className="inline mr-1"/> 管理日志
+                                    </button>
+                                </div>
+
+                                <div className="space-y-3 h-[450px] overflow-y-auto custom-scrollbar pr-1">
+                                    {logsSubTab === 'ATTR' ? (
+                                        <>
+                                            {mockAttributeLogs.map((log, idx) => (
+                                                <div key={idx} className="p-3 bg-slate-50 border border-slate-100 rounded-xl relative overflow-hidden">
+                                                    <div className={`absolute left-0 top-0 bottom-0 w-1 ${log.type === 'POSITIVE' ? 'bg-green-500' : (log.type === 'NEGATIVE' ? 'bg-red-500' : 'bg-blue-500')}`}></div>
+                                                    <div className="flex justify-between items-start mb-1">
+                                                        <span className="text-[10px] font-black text-slate-400 uppercase font-mono">{log.day}</span>
+                                                        <span className={`text-[9px] font-bold px-1.5 rounded-full ${log.type === 'POSITIVE' ? 'bg-green-100 text-green-700' : (log.type === 'NEGATIVE' ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700')}`}>
+                                                            {log.type === 'EQUIP' ? '资产变动' : (log.type === 'POSITIVE' ? '增益' : '损耗')}
+                                                        </span>
+                                                    </div>
+                                                    <div className="text-xs font-bold text-slate-700">{log.msg}</div>
+                                                    <div className="text-[10px] text-slate-500 mt-1 leading-relaxed italic">“{log.detail}”</div>
+                                                </div>
+                                            ))}
+                                            {mockAttributeLogs.length === 0 && (
+                                                <div className="text-center py-20 text-slate-300 italic text-xs">尚无显著属性变动记录</div>
+                                            )}
+                                        </>
+                                    ) : (
+                                        <>
+                                            {selectedWorker.diaryHistory.length > 0 ? (
+                                                selectedWorker.diaryHistory.map((entry: any, idx: number) => (
+                                                    <div key={idx} className="relative pl-6 pb-6 last:pb-0 group">
+                                                        <div className="absolute left-0 top-0 bottom-0 w-px bg-slate-200 group-last:bg-transparent"></div>
+                                                        <div className="absolute left-[-3px] top-1.5 w-1.5 h-1.5 rounded-full bg-indigo-400 ring-2 ring-white"></div>
+                                                        <div className="text-[9px] font-black text-slate-400 mb-1 font-mono">第 {entry.day} 天</div>
+                                                        <div className="bg-slate-50 p-3 rounded-lg border border-slate-100 text-xs text-slate-600 leading-relaxed shadow-sm italic relative">
+                                                            <div className="absolute left-[-5px] top-2.5 w-2.5 h-2.5 bg-slate-50 border-b border-l border-slate-100 transform rotate-45"></div>
+                                                            “{entry.content}”
+                                                        </div>
+                                                    </div>
+                                                ))
+                                            ) : (
+                                                <div className="text-center text-slate-300 italic py-20 text-xs">暂无日志记录</div>
+                                            )}
+                                        </>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+                    </>
                 ) : (
-                    <div className="flex-1 flex flex-col items-center justify-center text-gray-400 p-10 text-center">
-                        <User size={48} className="text-gray-200 mb-4 mx-auto"/>
-                        <p>请在左侧列表中选择一名员工查看详情</p>
+                    <div className="h-full flex flex-col items-center justify-center text-slate-300 p-8 text-center">
+                        <Settings2 size={48} strokeWidth={1} className="mb-4 opacity-20"/>
+                        <p className="text-xs font-medium leading-relaxed">请选择员工以进行高级配置</p>
                     </div>
                 )}
-            
-                {/* 5. BOTTOM: ACTION AREA (Reduced tabs, filtered view) */}
-                <div className="border-t border-gray-300 bg-gray-50 p-3 flex flex-col relative flex-shrink-0" style={{ height: bottomPanelHeight }}>
-                    <div className="absolute -top-1.5 left-0 w-full h-3 cursor-row-resize hover:bg-blue-400/20 z-10 flex justify-center items-center group" onMouseDown={(e) => { e.preventDefault(); setIsResizingBottom(true); }}>
-                        <div className="w-10 h-1 bg-gray-300 rounded-full group-hover:bg-blue-400 transition-colors"></div>
-                    </div>
-                    
-                    <div className="flex justify-between items-center mb-2">
-                        <div className="flex items-center bg-gray-200 rounded-full p-0.5 shadow-inner">
-                            <button onClick={() => setActionMode('POLICY')} className={`px-3 py-1 rounded-full text-[10px] font-bold flex items-center gap-1 transition-all ${actionMode === 'POLICY' ? 'bg-white shadow text-gray-800' : 'text-gray-500 hover:text-gray-700'}`}><Ban size={10}/> 配给政策</button>
-                            <button onClick={() => setActionMode('FEED')} disabled={!selectedWorker} className={`px-3 py-1 rounded-full text-[10px] font-bold flex items-center gap-1 transition-all ${actionMode === 'FEED' ? 'bg-blue-600 shadow text-white' : 'text-gray-500 hover:text-gray-700 disabled:opacity-30'}`}><Utensils size={10}/> 投喂/治疗</button>
-                        </div>
-                        
-                        <div className="flex gap-1">
-                            {[{ id: 'ALL', label: '全部' }, { id: 'RAW', label: '生鲜' }, { id: 'DISH', label: '料理' }, { id: 'MED', label: '医药' }].map(tab => (
-                                <button key={tab.id} onClick={() => setFoodTab(tab.id as FoodTab)} className={`text-[9px] px-3 py-1 rounded border transition-colors ${foodTab === tab.id ? 'bg-white border-blue-300 text-blue-700 font-bold shadow-sm' : 'bg-transparent border-transparent text-gray-500 hover:bg-gray-200'}`}>
-                                    {tab.label}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-
-                    <>
-                        <div className="text-[10px] text-gray-400 italic mb-2 px-1 flex justify-between">
-                            <span>{actionMode === 'POLICY' ? "点击物资以全局禁用/启用自动消耗" : (selectedWorker ? `正在为 ${selectedWorker.name} 挑选补给` : "请先选择员工")}</span>
-                            <span className="flex items-center gap-1"><Filter size={10}/> 过滤: {foodTab}</span>
-                        </div>
-                        <div className={`flex-1 overflow-y-auto custom-scrollbar border rounded bg-white p-2 shadow-inner transition-all ${actionMode === 'FEED' ? 'border-blue-300 ring-2 ring-blue-100' : 'border-gray-200'}`}>
-                            {displayItems.length > 0 ? (
-                                <div className="grid grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2">
-                                    {displayItems.map(food => {
-                                        const isAllowed = resources.foodAllowList[food.type] !== false;
-                                        const count = resources.inventory[food.type] || 0;
-                                        const isFav = selectedWorker && selectedWorker.favoriteFood === food.type;
-                                        let tagMatchScore = 0;
-                                        if (selectedWorker && food.tags) {
-                                            food.tags.forEach(t => {
-                                                if (selectedWorker.likedTags?.includes(t)) tagMatchScore += 1;
-                                                if (selectedWorker.dislikedTags?.includes(t)) tagMatchScore -= 1;
-                                            });
-                                        }
-                                        const isMed = food.category === ItemCategory.MEDICINE;
-                                        const bgClass = isMed 
-                                            ? (actionMode === 'FEED' ? 'bg-red-50 border-red-200 hover:bg-red-100' : 'bg-white border-red-100') 
-                                            : (actionMode === 'POLICY' 
-                                                ? (isAllowed ? 'bg-white border-green-200' : 'bg-red-50 border-red-200 grayscale opacity-70') 
-                                                : (tagMatchScore > 0 ? 'bg-green-50 border-green-300' : (tagMatchScore < 0 ? 'bg-gray-100 border-gray-300 opacity-80' : 'bg-white border-blue-200')));
-
-                                        return (
-                                            <button key={food.type} onClick={() => handleFoodClick(food.type)} className={`flex items-center gap-2 p-1.5 rounded border transition-all relative hover:scale-[1.02] active:scale-95 ${bgClass}`}>
-                                                <div className={`w-6 h-6 rounded flex items-center justify-center shadow-inner ${isMed ? 'bg-white border border-red-100' : 'bg-gray-100'}`}><DynamicIcon name={food.iconName} size={14} className={isMed ? "text-red-500" : ""} /></div>
-                                                <div className="min-w-0 flex-1 text-left">
-                                                    <div className={`text-[10px] font-bold truncate ${!isAllowed && actionMode === 'POLICY' ? 'text-red-700 line-through' : 'text-gray-700'}`}>{food.name}</div>
-                                                    <div className="text-[9px] text-gray-500 font-mono flex justify-between"><span>x{count}</span>{actionMode === 'FEED' && (<span className={tagMatchScore > 0 ? "text-green-600 font-bold" : "text-gray-400"}>{tagMatchScore > 0 ? "推荐" : ""}</span>)}</div>
-                                                </div>
-                                                {isFav && <Heart size={8} className="absolute top-1 right-1 text-red-500 fill-red-500 animate-pulse"/>}
-                                                {actionMode === 'POLICY' && !isAllowed && <X size={10} className="absolute top-0.5 right-0.5 text-red-600"/>}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            ) : (
-                                <div className="flex h-full items-center justify-center text-gray-400 text-xs italic">
-                                    没有符合条件的库存物品。
-                                </div>
-                            )}
-                        </div>
-                    </>
-                </div>
             </div>
         </div>
 
-        {/* --- DIARY MODAL (NEW) --- */}
-        {showDiaryModal && selectedWorker && (
-            <div className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center animate-in fade-in duration-200" onClick={() => setShowDiaryModal(false)}>
-                <div className="bg-white w-[500px] max-h-[70vh] rounded-lg shadow-2xl flex flex-col animate-in zoom-in-95 border-2 border-gray-300" onClick={(e) => e.stopPropagation()}>
-                    <div className="p-4 border-b border-gray-200 flex justify-between items-center bg-gray-50 rounded-t-lg">
-                        <div className="flex items-center gap-3">
-                            <Avatar worker={selectedWorker} size={40} className="bg-white border-2 border-white shadow-sm"/>
-                            <div>
-                                <h3 className="font-bold text-gray-800">{selectedWorker.name}的日记</h3>
-                                <div className="text-[10px] text-gray-500 italic">"每一天都是新的挑战..."</div>
-                            </div>
-                        </div>
-                        <button onClick={() => setShowDiaryModal(false)}><X size={20} className="text-gray-400 hover:text-red-500"/></button>
-                    </div>
-                    <div className="flex-1 overflow-y-auto p-4 custom-scrollbar bg-[#fcfbf9]">
-                        {selectedWorker.diaryHistory.length > 0 ? (
-                            selectedWorker.diaryHistory.map((entry: any, idx: number) => (
-                                <div key={idx} className="relative pl-6 pb-6 border-l-2 border-gray-200 last:border-0 last:pb-0">
-                                    <div className="absolute -left-[5px] top-0 w-2.5 h-2.5 rounded-full bg-blue-400 ring-4 ring-white"></div>
-                                    <div className="text-xs font-bold text-gray-400 mb-1 font-mono">Day {entry.day}</div>
-                                    <div className="bg-white p-3 rounded-lg border border-gray-200 shadow-sm text-sm text-gray-700 italic relative">
-                                        <div className="absolute -left-1 top-3 w-2 h-2 bg-white border-b border-l border-gray-200 transform rotate-45"></div>
-                                        "{entry.content}"
-                                    </div>
-                                </div>
-                            ))
-                        ) : (
-                            <div className="text-center text-gray-400 italic py-10">暂无日记记录。</div>
-                        )}
-                    </div>
-                </div>
-            </div>
-        )}
-
+        {/* --- 浮层与模态框 --- */}
         {showFireConfirm && selectedWorker && (
-            <div className="fixed inset-0 z-[100] bg-black/50 flex items-center justify-center backdrop-blur-sm animate-in fade-in duration-200">
-                <div className="bg-white p-6 rounded-lg shadow-2xl border-2 border-red-100 max-w-sm w-full mx-4 text-center transform animate-in zoom-in-95">
-                    <div className="p-3 bg-red-100 rounded-full text-red-600 mb-4 w-fit mx-auto shadow-inner"><AlertTriangle size={32} /></div>
-                    <h3 className="text-lg font-bold mb-2 text-gray-800">确认解雇?</h3>
-                    <p className="text-sm text-gray-600 mb-6 leading-relaxed">确定要解雇 <span className="font-bold text-gray-900 border-b border-red-300">{selectedWorker.name}</span> 吗？</p>
+            <div className="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center animate-in fade-in">
+                <div className="bg-white p-8 rounded-2xl shadow-2xl border border-rose-100 max-w-sm w-full mx-4 text-center transform animate-in zoom-in-95">
+                    <div className="p-4 bg-rose-50 rounded-2xl text-rose-500 mb-6 w-fit mx-auto shadow-inner"><AlertTriangle size={40} /></div>
+                    <h3 className="text-xl font-black mb-2 text-slate-800">解聘确认</h3>
+                    <p className="text-sm text-slate-500 mb-8 leading-relaxed">确定要终止与员工 <span className="font-black text-rose-600 border-b-2 border-rose-100">{selectedWorker.name}</span> 的聘用关系吗？<br/><span className="text-[10px] opacity-60">此操作不可撤销。</span></p>
                     <div className="flex gap-3">
-                        <button onClick={() => setShowFireConfirm(false)} className="flex-1 py-2.5 bg-gray-100 text-gray-700 rounded-md font-bold hover:bg-gray-200 transition-colors">取消</button>
-                        <button onClick={confirmFire} className="flex-1 py-2.5 bg-red-600 text-white rounded-md font-bold hover:bg-red-700 shadow-md active:scale-95 transition-all">确认解除劳动合同</button>
+                        <button onClick={() => setShowFireConfirm(false)} className="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl font-bold hover:bg-slate-200 transition-colors">保留职位</button>
+                        <button onClick={confirmFire} className="flex-1 py-3 bg-rose-600 text-white rounded-xl font-bold hover:bg-rose-700 shadow-lg shadow-rose-200 active:scale-95 transition-all">执行解聘</button>
                     </div>
                 </div>
             </div>
         )}
 
-        {tooltip && (
-            <div className="fixed z-[120] bg-gray-900/95 text-white text-[11px] p-2.5 rounded-md shadow-2xl pointer-events-none whitespace-pre-wrap border border-gray-700 animate-in fade-in slide-in-from-top-1" style={{ top: tooltip.y + 12, left: tooltip.x + 12, maxWidth: '220px' }}>{tooltip.text}</div>
-        )}
     </div>
   );
 };

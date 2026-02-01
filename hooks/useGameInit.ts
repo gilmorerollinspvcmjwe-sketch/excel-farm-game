@@ -115,7 +115,8 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
     hasBase: false,
     selectedTool: ToolType.CURSOR,
     selectedSeed: ItemType.WHEAT_SEED,
-    selectedBuilding: null, 
+    selectedBuilding: null,
+    movingSourceId: null, // NEW
     activeMods: [], 
     environment: {
         currentWeather: WeatherType.SUNNY,
