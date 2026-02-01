@@ -1,8 +1,8 @@
 
-import React from 'react';
+import React, { useState } from 'react';
 import { WorkerData, ResourceState, WorkerRarity } from '../../../types';
 import { TRAITS, PERSONALITY_DEFS } from '../../../data/traits';
-import { Beer, User, UserPlus, ArrowUpCircle, Coins, Move, Trash2, Sparkles, Star } from 'lucide-react';
+import { Beer, User, UserPlus, ArrowUpCircle, Coins, Move, Trash2, Sparkles, Star, Search, Quote, FileText, Briefcase, Lock, Key } from 'lucide-react';
 import { calculateWorkerSalary } from '../../../systems/workers/utils';
 import { TAVERN_RATES } from '../../../systems/workers/workerManager';
 
@@ -10,6 +10,7 @@ interface SidebarTavernProps {
     candidates: WorkerData[];
     resources: ResourceState;
     onHireWorker?: (id: string) => void;
+    onInvestigateCandidate?: (id: string) => void; // NEW PROP
     onUpgrade?: () => void;
     tavernLevel?: number;
     upgradeCost?: { gold: number, wood: number };
@@ -50,10 +51,19 @@ const getRarityStyles = (rarity: WorkerRarity) => {
     }
 };
 
-export const SidebarTavern: React.FC<SidebarTavernProps> = ({ candidates, resources, onHireWorker, onUpgrade, tavernLevel = 1, upgradeCost, onDemolish, onRelocate }) => {
+export const SidebarTavern: React.FC<SidebarTavernProps> = ({ candidates, resources, onHireWorker, onInvestigateCandidate, onUpgrade, tavernLevel = 1, upgradeCost, onDemolish, onRelocate }) => {
+    const [viewingResumeId, setViewingResumeId] = useState<string | null>(null);
     
     const rates = TAVERN_RATES[tavernLevel] || TAVERN_RATES[1];
     const isMaxLevel = tavernLevel >= 3;
+
+    const toggleResume = (id: string) => {
+        if (viewingResumeId === id) {
+            setViewingResumeId(null);
+        } else {
+            setViewingResumeId(id);
+        }
+    };
 
     return (
         <div className="flex flex-col h-full bg-amber-50">
@@ -85,9 +95,11 @@ export const SidebarTavern: React.FC<SidebarTavernProps> = ({ candidates, resour
                         candidates.map((candidate, idx) => {
                             const styles = getRarityStyles(candidate.rarity);
                             const isHighTier = candidate.rarity === 'SSR' || candidate.rarity === 'UR';
+                            const isExpanded = viewingResumeId === candidate.id;
+                            const hasBio = !!candidate.profile?.bio;
 
                             return (
-                                <div key={candidate.id} className={`p-3 rounded-lg relative group ${styles.container}`}>
+                                <div key={candidate.id} className={`p-3 rounded-lg relative group ${styles.container} transition-all`}>
                                     {/* Special Effects Layer */}
                                     {isHighTier && (
                                         <>
@@ -115,13 +127,18 @@ export const SidebarTavern: React.FC<SidebarTavernProps> = ({ candidates, resour
                                                         <span className={`text-[9px] px-1.5 py-0.5 rounded font-mono font-black ${styles.badge}`}>
                                                             {candidate.rarity}
                                                         </span>
+                                                        {/* Age & Gender Display */}
+                                                        <span className="text-[9px] text-gray-400 font-normal ml-1">
+                                                            {candidate.gender} · {candidate.age}岁
+                                                        </span>
                                                     </div>
                                                     <div className="text-[10px] text-gray-500 flex items-center gap-1 mt-0.5">
-                                                        <span>{candidate.age}岁</span>
+                                                        {/* MBTI Badge */}
+                                                        {candidate.profile?.mbti && (
+                                                            <span className="font-bold text-indigo-600 bg-indigo-50 px-1 rounded border border-indigo-100">{candidate.profile.mbti}</span>
+                                                        )}
                                                         <span className="opacity-50">|</span>
                                                         <span className="truncate max-w-[60px] font-bold text-gray-700">{PERSONALITY_DEFS[candidate.personality]?.name || candidate.personality}</span>
-                                                        <span className="opacity-50">|</span>
-                                                        <span className="text-blue-600 font-bold">Lv.{candidate.rpg?.level || 1}</span>
                                                     </div>
                                                 </div>
                                             </div>
@@ -135,30 +152,91 @@ export const SidebarTavern: React.FC<SidebarTavernProps> = ({ candidates, resour
                                             </div>
                                         </div>
                                         
-                                        {candidate.traits && candidate.traits.length > 0 && (
-                                            <div className="flex gap-1 flex-wrap mb-3 pl-1">
-                                                {candidate.traits.map(tid => {
-                                                    const t = TRAITS[tid];
-                                                    return t ? <span key={tid} className={`text-[9px] px-1.5 py-0.5 rounded border ${t.color}`}>{t.name}</span> : null;
-                                                })}
+                                        {/* Traits Display */}
+                                        <div className="flex gap-1 flex-wrap mb-2 pl-1">
+                                            {candidate.traits && candidate.traits.map(tid => {
+                                                const t = TRAITS[tid];
+                                                return t ? <span key={tid} className={`text-[9px] px-1.5 py-0.5 rounded border ${t.color}`}>{t.name}</span> : null;
+                                            })}
+                                        </div>
+
+                                        {/* EXPANDABLE RESUME (NO SECRETS) */}
+                                        {isExpanded && (
+                                            <div className="mb-3 mt-2 bg-white/80 p-3 rounded border border-gray-200 text-xs animate-in fade-in slide-in-from-top-1">
+                                                {hasBio ? (
+                                                    <div className="space-y-4">
+                                                        {/* Quote */}
+                                                        <div className="italic text-gray-500 border-l-2 border-amber-300 pl-2">
+                                                            <Quote size={10} className="inline mr-1 -mt-1 text-amber-400"/>
+                                                            {candidate.profile?.bio?.motto}
+                                                        </div>
+                                                        
+                                                        {/* Past Jobs */}
+                                                        <div>
+                                                            <div className="font-bold text-gray-700 flex items-center gap-1 mb-2 border-b border-gray-100 pb-1">
+                                                                <Briefcase size={10}/> 过往履历
+                                                            </div>
+                                                            <div className="space-y-2 pl-1">
+                                                                {candidate.profile?.bio?.pastJobs.map((job, jIdx) => (
+                                                                    <div key={jIdx} className="relative pl-3 border-l border-gray-200">
+                                                                        <div className="absolute -left-[3px] top-1 w-1.5 h-1.5 bg-gray-300 rounded-full"></div>
+                                                                        <div className="flex justify-between items-start text-[10px]">
+                                                                            <span className="font-bold text-gray-800">{job.company}</span>
+                                                                            <span className="text-gray-400">{job.duration}</span>
+                                                                        </div>
+                                                                        <div className="text-[10px] text-indigo-600 font-bold mb-0.5">{job.title}</div>
+                                                                        <div className="text-[9px] text-gray-500 leading-tight mt-0.5">{job.desc}</div>
+                                                                    </div>
+                                                                ))}
+                                                            </div>
+                                                        </div>
+
+                                                        {/* Reasons */}
+                                                        <div>
+                                                            <div className="font-bold text-gray-700 flex items-center gap-1 mb-1"><FileText size={10}/> 离职原因</div>
+                                                            <div className="text-gray-600 leading-relaxed text-[10px] bg-gray-50 p-1.5 rounded">
+                                                                {candidate.profile?.bio?.leaveReason}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                ) : (
+                                                    <div className="text-center py-4">
+                                                        <div className="text-gray-400 mb-2 italic">“我的过去...说来话长...”</div>
+                                                        <button 
+                                                            onClick={(e) => { e.stopPropagation(); onInvestigateCandidate && onInvestigateCandidate(candidate.id); }}
+                                                            className="px-4 py-1.5 bg-indigo-50 text-indigo-600 border border-indigo-200 rounded hover:bg-indigo-100 transition-colors flex items-center gap-1 mx-auto font-bold shadow-sm"
+                                                        >
+                                                            <Search size={12}/> 支付调查费 (AI 生成)
+                                                        </button>
+                                                    </div>
+                                                )}
                                             </div>
                                         )}
 
-                                        <button
-                                            id={`sidebar-hire-btn-${idx}`}
-                                            onClick={() => onHireWorker && onHireWorker(candidate.id)}
-                                            disabled={resources.gold < candidate.recruitCost || resources.population >= resources.maxPopulation}
-                                            className={`w-full py-2 text-white rounded-md text-xs font-bold flex items-center justify-center gap-1 shadow-sm transition-all active:scale-95
-                                                ${resources.gold < candidate.recruitCost || resources.population >= resources.maxPopulation ? 'bg-gray-300 cursor-not-allowed' : (
-                                                    candidate.rarity === 'UR' ? 'bg-red-600 hover:bg-red-700 shadow-red-200' :
-                                                    candidate.rarity === 'SSR' ? 'bg-amber-500 hover:bg-amber-600 shadow-amber-200' :
-                                                    'bg-indigo-600 hover:bg-indigo-700'
-                                                )}
-                                            `}
-                                        >
-                                            {isHighTier ? <Sparkles size={12} className="animate-pulse"/> : <UserPlus size={12}/>} 
-                                            {resources.population >= resources.maxPopulation ? '住房已满' : (resources.gold < candidate.recruitCost ? '资金不足' : '雇佣')}
-                                        </button>
+                                        <div className="flex gap-2">
+                                            <button 
+                                                onClick={() => toggleResume(candidate.id)}
+                                                className="flex-1 py-1.5 border border-gray-300 text-gray-600 rounded text-[10px] font-bold hover:bg-gray-50 transition-colors"
+                                            >
+                                                {isExpanded ? '收起档案' : '查看简历'}
+                                            </button>
+                                            
+                                            <button
+                                                id={`sidebar-hire-btn-${idx}`}
+                                                onClick={() => onHireWorker && onHireWorker(candidate.id)}
+                                                disabled={resources.gold < candidate.recruitCost || resources.population >= resources.maxPopulation}
+                                                className={`flex-[2] py-1.5 text-white rounded text-[10px] font-bold flex items-center justify-center gap-1 shadow-sm transition-all active:scale-95
+                                                    ${resources.gold < candidate.recruitCost || resources.population >= resources.maxPopulation ? 'bg-gray-300 cursor-not-allowed' : (
+                                                        candidate.rarity === 'UR' ? 'bg-red-600 hover:bg-red-700 shadow-red-200' :
+                                                        candidate.rarity === 'SSR' ? 'bg-amber-500 hover:bg-amber-600 shadow-amber-200' :
+                                                        'bg-indigo-600 hover:bg-indigo-700'
+                                                    )}
+                                                `}
+                                            >
+                                                {isHighTier ? <Sparkles size={10} className="animate-pulse"/> : <UserPlus size={10}/>} 
+                                                {resources.population >= resources.maxPopulation ? '住房已满' : (resources.gold < candidate.recruitCost ? '资金不足' : '雇佣')}
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
                             );

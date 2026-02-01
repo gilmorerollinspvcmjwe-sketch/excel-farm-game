@@ -288,6 +288,59 @@ export const generateWorkerDialogue = async (name: string, personality: string =
     return text.trim() || "干活干活...";
 };
 
+// NEW: Resume Generation
+export const generateWorkerResume = async (worker: WorkerData, provider: AIProvider = AIProvider.DEEPSEEK) => {
+    // Calculate logical job count based on age: (Age - 16) / 5, roughly
+    const maxJobs = Math.max(1, Math.min(5, Math.floor((worker.age - 16) / 5)));
+    
+    // Determine secret count based on rarity
+    const secretCount = { 'R': 1, 'SR': 2, 'SSR': 3, 'UR': 4 }[worker.rarity] || 1;
+
+    const prompt = `
+    你是一个擅长写人物小传的 RPG 游戏设计师。
+    请为一名 ${worker.age} 岁的${worker.gender}性角色生成一份有趣的履历。
+    
+    角色属性：
+    - 职业倾向：${worker.rpg.jobId} (例如 Farmer, Warrior, Novice)
+    - 性格：${worker.personality}
+    - 特质：${worker.traits.join(',')}
+    - MBTI: ${worker.profile?.mbti || '未知'}
+    - 稀有度: ${worker.rarity}
+    
+    请生成 JSON 格式，包含以下字段（使用中文，幽默、真实、带一点点奇幻色彩）：
+    1. 'pastJobs' (Array): 生成 1 到 ${maxJobs} 段过往经历。每段包含：
+       - 'company': 公司/组织名称 (比如"史莱姆保护协会", "地精科技无限公司", "勇者后勤部", "皇家第七农场")
+       - 'title': 职位 (结合性格，比如"首席发呆师", "巨龙铲屎官", "PPT美化专员")
+       - 'duration': 时长 (如"3个月", "5年")
+       - 'desc': 简短描述做了什么或遭遇了什么趣事。
+    2. 'leaveReason' (string): 来到这个农场求职的离职原因。要通俗易懂但好玩 (不要全是黑话)。
+    3. 'motto' (string): 座右铭/口头禅。
+    4. 'secrets' (Array<string>): 生成 ${secretCount} 个不为人知的小秘密或奇怪的癖好 (例如："睡觉必须睁着眼", "极其讨厌香菜", "其实是魔王的远房亲戚")。
+    
+    JSON 示例结构：
+    {
+        "pastJobs": [
+            {"company": "哥布林物流", "title": "快递员", "duration": "1年", "desc": "因为总是把快递送到火山口而被投诉。"}
+        ],
+        "leaveReason": "上一家公司倒闭了，老板带着小姨子跑了。",
+        "motto": "混吃等死。",
+        "secrets": ["晚上睡觉会磨牙，声音像电钻。", "偷偷给路边的野猫起名字。"]
+    }
+    `;
+    
+    const text = await generateContent(prompt, provider, true);
+    try {
+        return JSON.parse(text);
+    } catch(e) {
+        return {
+            pastJobs: [],
+            leaveReason: "想换个环境",
+            motto: "...",
+            secrets: ["暂无秘密"]
+        };
+    }
+};
+
 export const generateNewspaperContent = async (
     season: SeasonType, 
     day: number, 

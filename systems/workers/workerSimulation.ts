@@ -45,6 +45,9 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
         let isOutdoors = false;
         let buildingName = "岗位";
         
+        // NEW: Increment Tenure
+        w.daysEmployed = (w.daysEmployed || 0) + 1;
+
         const pDef = PERSONALITY_DEFS[w.personality];
 
         // --- 1. 岗位逻辑与环境检查 (对应截图1) ---

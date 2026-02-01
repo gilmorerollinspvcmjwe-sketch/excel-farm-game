@@ -6,6 +6,7 @@ import * as NetworkSystem from '../systems/networkSystem';
 import * as QuestSystem from '../systems/questSystem';
 import { equipItem, unequipItem } from '../systems/rpg/equipmentSystem';
 import { learnSkill } from '../systems/rpg/trainingSystem';
+import { generateWorkerResume } from '../services/geminiService';
 
 export function useWorkerManager(
     state: GameState,
@@ -28,6 +29,69 @@ export function useWorkerManager(
             addLog(`资金不足，刷新酒馆需要 $${REFRESH_COST}。`, { severity: 'warning' });
         }
     }, [state.resources.gold, state.day, setState, addLog]);
+
+    const handleInvestigateCandidate = useCallback(async (candidateId: string) => {
+        const candidate = state.candidates.find(c => c.id === candidateId);
+        if (!candidate) return;
+        
+        addLog(`正在对 ${candidate.name} 进行背景调查...`, { type: 'system' });
+        
+        const resume = await generateWorkerResume(candidate, state.aiProvider);
+        
+        if (resume) {
+            setState(prev => {
+                const newCandidates = prev.candidates.map(c => {
+                    if (c.id === candidateId) {
+                        return { 
+                            ...c, 
+                            profile: { 
+                                ...c.profile!, 
+                                bio: resume 
+                            }
+                        };
+                    }
+                    return c;
+                });
+                return { ...prev, candidates: newCandidates };
+            });
+            addLog(`调查完成！已更新 ${candidate.name} 的简历。`, { severity: 'success' });
+        }
+    }, [state.candidates, state.aiProvider, setState, addLog]);
+
+    // NEW: Handle investigation for already hired workers
+    const handleInvestigateWorker = useCallback(async (workerId: string) => {
+        const worker = state.workers.find(w => w.id === workerId);
+        if (!worker) return;
+        
+        // Check if bio already exists to avoid double cost/generation, though caller might force update
+        if (worker.profile?.bio) return;
+
+        addLog(`正在调取 ${worker.name} 的详细档案...`, { type: 'system' });
+        
+        const resume = await generateWorkerResume(worker, state.aiProvider);
+        
+        if (resume) {
+            setState(prev => {
+                const newWorkers = prev.workers.map(w => {
+                    if (w.id === workerId) {
+                        const updatedWorker = { 
+                            ...w, 
+                            profile: { 
+                                ...w.profile!, 
+                                bio: resume 
+                            }
+                        };
+                        // Sync update
+                        if (syncNetworkWorker) syncNetworkWorker(updatedWorker);
+                        return updatedWorker;
+                    }
+                    return w;
+                });
+                return { ...prev, workers: newWorkers };
+            });
+            addLog(`档案更新完毕。`, { severity: 'success' });
+        }
+    }, [state.workers, state.aiProvider, setState, addLog, syncNetworkWorker]);
 
     const handleHireWorker = useCallback((id: string) => {
         const result = WorkerSystem.hireWorker(state, id);
@@ -275,8 +339,10 @@ export function useWorkerManager(
     return {
         handleRecruitWorker,
         handleHireWorker,
+        handleInvestigateCandidate,
+        handleInvestigateWorker, // NEW EXPORT
         handleAssignWorker,
-        handleRemoveWorker, // Export
+        handleRemoveWorker, 
         handleAssignResident,
         handleEvictResident,
         handleFireWorker,

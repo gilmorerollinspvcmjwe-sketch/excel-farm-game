@@ -69,7 +69,8 @@ const mapPersonality = (row: any): PersonalityDef => ({
     id: row.id,
     name: row.name,
     description: row.description,
-    behaviorFlags: row.behavior_flags || {}
+    behaviorFlags: row.behavior_flags || {},
+    mbtiOptions: row.mbti_options || [] // Map MBTI options from DB
 });
 
 const mapRecipe = (row: any): RecipeDef => ({

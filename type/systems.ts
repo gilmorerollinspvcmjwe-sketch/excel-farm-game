@@ -91,6 +91,7 @@ export interface PersonalityDef {
     id: string;
     name: string;
     description: string;
+    mbtiOptions?: string[]; // DB Loaded MBTI options
     // 行为逻辑标记，用于 AI 决策树
     behaviorFlags?: {
         staminaThreshold?: number; // 休息阈值 (默认 20%)
@@ -102,6 +103,23 @@ export interface PersonalityDef {
 }
 
 export type WorkerRarity = 'R' | 'SR' | 'SSR' | 'UR';
+
+export interface ResumeJob {
+    company: string;   // e.g. "皇家史莱姆养殖场"
+    title: string;     // e.g. "粘液收集员"
+    duration: string;  // e.g. "2年"
+    desc: string;      // e.g. "因为试图喝掉产品而被开除"
+}
+
+export interface WorkerProfile {
+    mbti: string;           // e.g. "INTJ"
+    bio?: {                 // AI Generated Resume
+        pastJobs: ResumeJob[]; // History based on age
+        leaveReason: string;   // Why they left the last job / came here
+        motto: string;         // Personal quote
+        secrets: string[];     // Changed from single secret to array
+    };
+}
 
 export interface WorkerData {
   id: string;
@@ -120,6 +138,8 @@ export interface WorkerData {
   recruitCost: number; 
   avatarRef: number; 
   
+  profile?: WorkerProfile; // NEW: Social Profile
+
   // Stamina System (Stamina 2.0)
   stamina: number;      // 新增：当前体力
   maxStamina: number;   // 新增：体力上限
@@ -133,7 +153,9 @@ export interface WorkerData {
   health: number; 
   maxHealth: number; 
   mood: number; 
-  consecutiveWorkDays: number;
+  consecutiveWorkDays: number; // Current streak (resets on rest)
+  daysEmployed: number;        // NEW: Total days employed (Cumulative)
+  
   status: 'ACTIVE' | 'SICK' | 'HOSPITALIZED' | 'UNPAID'; // 新增 UNPAID 状态
 
   favoriteFood: ItemType; 

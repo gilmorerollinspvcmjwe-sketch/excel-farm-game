@@ -29,6 +29,7 @@ interface SidebarProps {
   onRemoveWorker?: (workerId: string) => void; 
   onRecruitWorker?: () => void;
   onHireWorker?: (id: string) => void;
+  onInvestigateCandidate?: (id: string) => void; // NEW PROP
   onBuyItem: (item: ItemType, amount: number) => void;
   onSellItem: (item: ItemType, amount: number) => void;
   onExplore?: (x: number, y: number) => void;
@@ -61,7 +62,7 @@ interface SidebarProps {
 
 export const Sidebar: React.FC<SidebarProps> = ({ 
     selectedCell, selectedCells, grid, resources, workers, candidates = [], playerId, environment,
-    onAssignWorker, onHireWorker, onBuyItem, onSellItem, onExplore, onDemolish, zones,
+    onAssignWorker, onHireWorker, onInvestigateCandidate, onBuyItem, onSellItem, onExplore, onDemolish, zones,
     onMergeBuildings, onBuyLand, onBatchBuyLand, onSetPreferredSeed, onCraft, onCreateZone, onUpdateZonePolicy, onSplit, onRenameAnimal, onTrainWorker,
     onAssignResident, onEvictResident, onRelocateStart, onUpgrade, onAssist, onOpenView, onRemoveWorker,
     onlinePlayers = [], selectedTool
@@ -206,6 +207,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   candidates={candidates} 
                   resources={resources} 
                   onHireWorker={onHireWorker} 
+                  onInvestigateCandidate={onInvestigateCandidate}
                   onUpgrade={() => onUpgrade && onUpgrade(cell.id)}
                   tavernLevel={level}
                   upgradeCost={nextCost}

@@ -88,7 +88,9 @@ export function useGameState() {
         handleRecruitWorker, handleHireWorker, handleAssignWorker, handleFireWorker, 
         handleRenameWorker, handleManualFeed, handlePraiseWorker,
         handleEquipItem, handleUnequipItem, handleTrainWorker,
-        handleAssignResident, handleEvictResident, handleAllocateAttribute
+        handleAssignResident, handleEvictResident, handleAllocateAttribute,
+        handleInvestigateCandidate, // Add this
+        handleInvestigateWorker // Add this
     } = useWorkerManager(state, setState, addLog, syncNetworkWorker, syncNetworkCell);
 
     const { handleDemolish, handleRelocateStart, handleUpgrade, handleAssist } = useBuildingManager(state, setState, addLog, syncNetworkCell, syncNetworkWorker);
@@ -327,6 +329,8 @@ export function useGameState() {
         handleRenameWorker, handleFireWorker, handleManualFeed, handleHireWorker, 
         handlePraiseWorker, handleEquipItem, handleUnequipItem, handleTrainWorker, 
         handleAllocateAttribute,
+        handleInvestigateCandidate, 
+        handleInvestigateWorker, // Add this
         handleJumpToCell: (id: any) => {
              const element = document.getElementById(`cell-${id}`);
              if (element) element.scrollIntoView({ behavior: 'smooth', block: 'center' });

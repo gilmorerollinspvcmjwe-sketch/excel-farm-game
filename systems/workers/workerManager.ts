@@ -1,7 +1,7 @@
 
-import { GameState, WorkerData, ItemType, CellType, ItemCategory, FoodTag, WorkerRarity } from '../../types';
+import { GameState, WorkerData, ItemType, CellType, ItemCategory, FoodTag, WorkerRarity, WorkerProfile } from '../../types';
 import { ITEMS } from '../../data/items';
-import { BIO_DATA, getRandomTrait } from '../../data/traits';
+import { BIO_DATA, getRandomTrait, PERSONALITY_DEFS } from '../../data/traits';
 import { calculateMaxSatiety, getRandomPersonality, getRandomFood, calculateWorkerSalary } from './utils';
 import { createInitialRPGData } from '../rpg/rpgSystem';
 import { BUILDINGS } from '../../data/gameData';
@@ -32,6 +32,24 @@ const RARITY_CONFIG: Record<WorkerRarity, { maxTraits: number, maxStartLevel: nu
     'SR':  { maxTraits: 2, maxStartLevel: 3,  color: 'purple' },
     'SSR': { maxTraits: 3, maxStartLevel: 5,  color: 'gold' },
     'UR':  { maxTraits: 4, maxStartLevel: 10, color: 'red' }
+};
+
+// --- PROFILE GENERATION HELPERS ---
+
+const pickRandom = <T>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
+
+const generateLocalProfile = (personality: string, traits: string[], rpg: any): WorkerProfile => {
+    // 1. MBTI from DB Definition or Fallback
+    const def = PERSONALITY_DEFS[personality];
+    const options = def?.mbtiOptions && def.mbtiOptions.length > 0 
+        ? def.mbtiOptions 
+        : ['ISTJ', 'ISFJ', 'ESTJ', 'ESFJ']; // Fallback if DB data missing
+    
+    const mbti = pickRandom(options) + (Math.random() > 0.5 ? '-A' : '-T');
+
+    return {
+        mbti
+    };
 };
 
 export const generateCandidates = (count: number, day: number, tavernLevel: number = 1): WorkerData[] => {
@@ -95,13 +113,17 @@ export const generateCandidates = (count: number, day: number, tavernLevel: numb
         // Grant attribute points for higher starting levels (2 points per level gained)
         rpgData.pendingPoints = (startLevel - 1) * 2;
 
+        const personality = getRandomPersonality();
+        const profile = generateLocalProfile(personality, traits, rpgData);
+
         candidates.push({
             id: `WK-${Date.now()}-${i}`,
             name: `${lastName}${firstName}`,
             assignedCellId: null,
             homeCellId: null,
-            personality: getRandomPersonality(),
-            rarity, // New
+            personality,
+            rarity,
+            profile, // NEW: Profile with MBTI
             gender,
             age,
             height,
@@ -119,6 +141,7 @@ export const generateCandidates = (count: number, day: number, tavernLevel: numb
             maxHealth: 100,
             mood: 80,
             consecutiveWorkDays: 0,
+            daysEmployed: 0, // NEW: Init tenure
             status: 'ACTIVE',
             favoriteFood: getRandomFood(),
             likedTags,
@@ -151,6 +174,7 @@ export const hireWorker = (state: GameState, candidateId: string): { success: bo
     const newWorker = { 
         ...candidate, 
         id: `WK-${Date.now().toString().slice(-6)}`, 
+        daysEmployed: 0, // Ensure it is initialized
         diaryHistory: [{ day: state.day, content: "入职第一天。希望能吃饱饭。" }] 
     };
 

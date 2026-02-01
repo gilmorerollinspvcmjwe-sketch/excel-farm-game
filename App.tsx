@@ -67,6 +67,8 @@ export default function App() {
     handleFireWorker, 
     handleManualFeed,
     handleHireWorker,
+    handleInvestigateCandidate, // NEW
+    handleInvestigateWorker, // NEW EXPORT for existing workers
     handlePraiseWorker,
     handleEquipItem, 
     handleUnequipItem, 
@@ -464,6 +466,7 @@ export default function App() {
               onAssignWorker={handleAssignWorker}
               onRecruitWorker={handleRecruitWorker}
               onHireWorker={handleHireWorker}
+              onInvestigateCandidate={handleInvestigateCandidate} 
               onBuyItem={handleBuyItem}
               onSellItem={handleSellItem}
               onExplore={handleExplore}
@@ -482,8 +485,8 @@ export default function App() {
               onEvictResident={handleEvictResident}
               onRelocateStart={handleRelocateStart}
               onUpgrade={handleUpgrade}
-              onAssist={handleAssist} // NEW
-              onOpenView={(view) => setActiveView(view as any)} // NEW
+              onAssist={handleAssist} 
+              onOpenView={(view) => setActiveView(view as any)} 
               playerId={state.playerId}
               environment={state.environment}
               onlinePlayers={state.network.activePlayers} 
@@ -545,6 +548,7 @@ export default function App() {
                 onEquipItem={handleEquipItem}
                 onUnequipItem={handleUnequipItem}
                 onAllocateAttribute={handleAllocateAttribute}
+                onInvestigateWorker={handleInvestigateWorker} // Pass new handler
                 onJumpToCell={(id: string) => {
                     setPendingJumpId(id);
                     setActiveView('MAP');

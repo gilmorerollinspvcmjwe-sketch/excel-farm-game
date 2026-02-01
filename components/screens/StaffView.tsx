@@ -11,7 +11,8 @@ import {
     User, Users, Plus, Heart, BookOpen, Ban, CheckCircle, Utensils, Smile, UserX, Edit3, X, 
     AlertTriangle, Filter, Sword, Shield, Crown, Shirt, Star, Backpack, Zap, 
     Trophy, Briefcase, Home, Navigation, ChevronRight, BarChart3, Package, Settings2,
-    Dna, Swords, History, TrendingUp, Activity, PlusCircle, Coins, MapPin, Tag, MessageSquare
+    Dna, Swords, History, TrendingUp, Activity, PlusCircle, Coins, MapPin, Tag, MessageSquare,
+    FileText, Quote, Key, Search, Loader2, Lock
 } from 'lucide-react';
 import { DynamicIcon } from '../Icons';
 import { Avatar } from '../ui/Avatar'; 
@@ -19,7 +20,7 @@ import { calculateCombatStats, createInitialRPGData } from '../../systems/rpg/rp
 import { getNextLevelXp } from '../../systems/rpg/levelingSystem';
 import { calculateWorkerSalary } from '../../systems/workers/utils';
 
-type OpsTab = 'SUPPLY' | 'EQUIP' | 'LOGS';
+type OpsTab = 'SUPPLY' | 'EQUIP' | 'LOGS' | 'RESUME';
 type LogsSubTab = 'ATTR' | 'DIARY';
 type FoodTab = '全部' | '食材' | '料理' | '药品';
 
@@ -48,7 +49,7 @@ const RARITY_COLORS: Record<WorkerRarity, string> = {
 export const StaffView: React.FC<any> = ({ 
     workers = [], resources, grid, 
     onToggleFoodPolicy, onRenameWorker, onFireWorker, onManualFeed, onPraiseWorker, onJumpToCell,
-    onEquipItem, onUnequipItem, onAllocateAttribute
+    onEquipItem, onUnequipItem, onAllocateAttribute, onInvestigateWorker
 }) => {
   const [selectedWorkerId, setSelectedWorkerId] = useState<string | null>(workers.length > 0 ? workers[0].id : null);
   const [opsTab, setOpsTab] = useState<OpsTab>('EQUIP'); 
@@ -60,6 +61,9 @@ export const StaffView: React.FC<any> = ({
   const [editNameValue, setEditNameValue] = useState("");
   const [showFireConfirm, setShowFireConfirm] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState<keyof WorkerEquipment | null>(null);
+  
+  // Loading state for resume generation
+  const [isLoadingResume, setIsLoadingResume] = useState(false);
 
   useEffect(() => {
       if (!selectedWorkerId && workers.length > 0) {
@@ -72,6 +76,21 @@ export const StaffView: React.FC<any> = ({
   }, [workers, selectedWorkerId]);
 
   const selectedWorker = workers.find((w: WorkerData) => w.id === selectedWorkerId);
+
+  // Auto-load resume when tab is selected and no bio exists
+  useEffect(() => {
+      if (opsTab === 'RESUME' && selectedWorker && !selectedWorker.profile?.bio && !isLoadingResume) {
+          setIsLoadingResume(true);
+          onInvestigateWorker(selectedWorker.id).then(() => {
+              setIsLoadingResume(false);
+          });
+      }
+  }, [opsTab, selectedWorkerId, selectedWorker?.profile?.bio]);
+
+  // Reset loading when worker changes
+  useEffect(() => {
+      setIsLoadingResume(false);
+  }, [selectedWorkerId]);
 
   const startEditing = () => { if (selectedWorker) { setEditNameValue(selectedWorker.name); setIsEditingName(true); } };
   const saveName = () => { if (selectedWorker && editNameValue.trim()) { onRenameWorker(selectedWorker.id, editNameValue.trim()); } setIsEditingName(false); };
@@ -265,7 +284,12 @@ export const StaffView: React.FC<any> = ({
                                         {selectedWorker.rarity && (
                                             <span className={`text-[9px] px-1.5 py-0.5 rounded border font-mono font-bold shadow-sm ${RARITY_COLORS[selectedWorker.rarity]}`}>{selectedWorker.rarity}</span>
                                         )}
-                                        <span className="bg-slate-800 text-white px-1.5 py-0.5 rounded text-[9px] font-bold shadow-sm">Lv.{currentRPG.level}</span>
+                                        {/* REPLACED Level with MBTI */}
+                                        {selectedWorker.profile?.mbti && (
+                                            <span className="bg-indigo-600 text-white px-1.5 py-0.5 rounded text-[9px] font-bold shadow-sm font-mono tracking-wider">
+                                                {selectedWorker.profile.mbti}
+                                            </span>
+                                        )}
                                     </div>
 
                                     {/* Action Buttons (Moved Here) */}
@@ -305,7 +329,7 @@ export const StaffView: React.FC<any> = ({
                                     </div>
                                     <div className="flex justify-between items-center text-xs">
                                         <span className="text-slate-500">已工作时长</span>
-                                        <span className="font-bold text-slate-700">{selectedWorker.consecutiveWorkDays} 天</span>
+                                        <span className="font-bold text-slate-700">{selectedWorker.daysEmployed || 0} 天</span>
                                     </div>
                                 </div>
                             </div>
@@ -543,6 +567,7 @@ export const StaffView: React.FC<any> = ({
                 <button onClick={() => setOpsTab('EQUIP')} className={`flex-1 py-4 text-[11px] font-bold transition-all border-b-2 ${opsTab === 'EQUIP' ? 'bg-white text-indigo-600 border-indigo-600' : 'bg-slate-50 text-slate-400 border-transparent hover:text-slate-600'}`}>资产装备</button>
                 <button onClick={() => setOpsTab('SUPPLY')} className={`flex-1 py-4 text-[11px] font-bold transition-all border-b-2 ${opsTab === 'SUPPLY' ? 'bg-white text-indigo-600 border-indigo-600' : 'bg-slate-50 text-slate-400 border-transparent hover:text-slate-600'}`}>补给管理</button>
                 <button onClick={() => setOpsTab('LOGS')} className={`flex-1 py-4 text-[11px] font-bold transition-all border-b-2 ${opsTab === 'LOGS' ? 'bg-white text-indigo-600 border-indigo-600' : 'bg-slate-50 text-slate-400 border-transparent hover:text-slate-600'}`}>状态溯源</button>
+                <button onClick={() => setOpsTab('RESUME')} className={`flex-1 py-4 text-[11px] font-bold transition-all border-b-2 ${opsTab === 'RESUME' ? 'bg-white text-indigo-600 border-indigo-600' : 'bg-slate-50 text-slate-400 border-transparent hover:text-slate-600'}`}>履历档案</button>
             </div>
 
             <div className="flex-1 overflow-y-auto custom-scrollbar p-5">
@@ -727,6 +752,94 @@ export const StaffView: React.FC<any> = ({
                                         </>
                                     )}
                                 </div>
+                            </div>
+                        )}
+
+                        {/* 履历档案页 (Resume) */}
+                        {opsTab === 'RESUME' && (
+                            <div className="space-y-6 animate-in fade-in slide-in-from-right-2 p-1 relative min-h-[300px]">
+                                {isLoadingResume ? (
+                                    <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/80 z-10 text-slate-400">
+                                        <Loader2 size={32} className="animate-spin mb-2 text-indigo-400"/>
+                                        <div className="text-xs font-medium">正在调取背调档案...</div>
+                                    </div>
+                                ) : selectedWorker.profile?.bio ? (
+                                    <>
+                                        {/* Motto */}
+                                        <div className="italic text-slate-500 border-l-2 border-indigo-300 pl-3 py-1 text-xs">
+                                            <Quote size={12} className="inline mr-1 -mt-1 text-indigo-400"/>
+                                            {selectedWorker.profile.bio.motto}
+                                        </div>
+
+                                        {/* Jobs */}
+                                        <div>
+                                            <h3 className="text-[10px] font-bold text-slate-400 uppercase mb-2 flex items-center gap-1"><Briefcase size={12}/> 过往履历</h3>
+                                            <div className="space-y-3 relative border-l border-slate-200 ml-1 pl-3">
+                                                {selectedWorker.profile.bio.pastJobs.map((job, idx) => (
+                                                    <div key={idx} className="relative">
+                                                        <div className="absolute -left-[17px] top-1 w-2 h-2 rounded-full bg-slate-300 border-2 border-white"></div>
+                                                        <div className="flex justify-between items-start">
+                                                            <span className="text-xs font-bold text-slate-700">{job.company}</span>
+                                                            <span className="text-[10px] text-slate-400 bg-slate-100 px-1 rounded">{job.duration}</span>
+                                                        </div>
+                                                        <div className="text-[10px] text-indigo-600 font-bold mb-0.5">{job.title}</div>
+                                                        <div className="text-[10px] text-slate-500 leading-tight">{job.desc}</div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+
+                                        {/* Leave Reason */}
+                                        <div>
+                                            <h3 className="text-[10px] font-bold text-slate-400 uppercase mb-1 flex items-center gap-1"><FileText size={12}/> 离职原因</h3>
+                                            <p className="text-xs text-slate-600 bg-slate-50 p-2 rounded border border-slate-100">{selectedWorker.profile.bio.leaveReason}</p>
+                                        </div>
+
+                                        {/* Secrets with Lock Mechanic */}
+                                        <div>
+                                            <h3 className="text-[10px] font-bold text-slate-400 uppercase mb-2 flex items-center gap-1"><Key size={12}/> 小秘密</h3>
+                                            <div className="space-y-2">
+                                                {selectedWorker.profile.bio.secrets && selectedWorker.profile.bio.secrets.map((secret, sIdx) => {
+                                                    // Unlock logic: 1 secret per 10 days of employment. 
+                                                    // Day 0-9: Locked. Day 10: 1st unlocked.
+                                                    // Actually let's make 1st one unlock at day 10? Or maybe 1st one is free? 
+                                                    // Prompt: "work every 10 days... unlock one secret" -> implies gradual unlock.
+                                                    // Let's assume unlocking starts at 10 days for the first one.
+                                                    // Or maybe index 0 unlocks at day 10, index 1 at day 20.
+                                                    const requiredDays = (sIdx + 1) * 10;
+                                                    const isUnlocked = (selectedWorker.daysEmployed || 0) >= requiredDays;
+                                                    
+                                                    return (
+                                                        <div key={sIdx} className={`p-2 rounded border relative overflow-hidden ${isUnlocked ? 'bg-purple-50 border-purple-100' : 'bg-gray-50 border-gray-200'}`}>
+                                                            {isUnlocked ? (
+                                                                <p className="text-xs text-slate-700 leading-relaxed">{secret}</p>
+                                                            ) : (
+                                                                <div className="flex items-center justify-between text-gray-400">
+                                                                    <div className="flex items-center gap-2 text-[10px]">
+                                                                        <Lock size={10}/>
+                                                                        <span>需工作满 {requiredDays} 天解锁</span>
+                                                                    </div>
+                                                                    <div className="h-1.5 w-16 bg-gray-200 rounded-full overflow-hidden">
+                                                                        <div className="h-full bg-purple-400" style={{width: `${Math.min(100, ((selectedWorker.daysEmployed || 0) / requiredDays) * 100)}%`}}></div>
+                                                                    </div>
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    );
+                                                })}
+                                                {(!selectedWorker.profile.bio.secrets || selectedWorker.profile.bio.secrets.length === 0) && (
+                                                    <div className="text-xs text-gray-400 italic">暂无秘密</div>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </>
+                                ) : (
+                                    <div className="text-center py-10 text-slate-300 flex flex-col items-center">
+                                        <Search size={32} className="mb-2 opacity-20"/>
+                                        <p className="text-xs">暂无详细简历数据</p>
+                                        <p className="text-[10px] mt-1">系统正在自动调取...</p>
+                                    </div>
+                                )}
                             </div>
                         )}
                     </>
