@@ -3,6 +3,7 @@ import { WeatherType, SeasonType, ItemType, FoodTag } from './enums';
 import { ResourceState, ItemDef } from './items';
 import { BuildingDef } from './buildings';
 import { WorkerRPGData } from './rpg';
+import { WorkerNarrativeState } from './narrative'; // Import new type
 
 export interface LootEntry {
     itemId: string;
@@ -118,6 +119,7 @@ export interface WorkerProfile {
         leaveReason: string;   // Why they left the last job / came here
         motto: string;         // Personal quote
         secrets: string[];     // Changed from single secret to array
+        backstory?: string[];  // NEW: Hidden plot fragments based on rarity
     };
 }
 
@@ -139,6 +141,7 @@ export interface WorkerData {
   avatarRef: number; 
   
   profile?: WorkerProfile; // NEW: Social Profile
+  narrative?: WorkerNarrativeState; // NEW: Narrative Engine State
 
   // Stamina System (Stamina 2.0)
   stamina: number;      // 新增：当前体力

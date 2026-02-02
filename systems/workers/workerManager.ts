@@ -5,6 +5,7 @@ import { BIO_DATA, getRandomTrait, PERSONALITY_DEFS } from '../../data/traits';
 import { calculateMaxSatiety, getRandomPersonality, getRandomFood, calculateWorkerSalary } from './utils';
 import { createInitialRPGData } from '../rpg/rpgSystem';
 import { BUILDINGS } from '../../data/gameData';
+import { DIALECTS, LIFE_GOALS } from '../../data/narrativeData';
 
 const getRandomTags = (count: number, exclude: FoodTag[] = []): FoodTag[] => {
     const allTags = Object.values(FoodTag);
@@ -55,6 +56,9 @@ const generateLocalProfile = (personality: string, traits: string[], rpg: any): 
 export const generateCandidates = (count: number, day: number, tavernLevel: number = 1): WorkerData[] => {
     const candidates: WorkerData[] = [];
     const rates = TAVERN_RATES[tavernLevel] || TAVERN_RATES[1];
+
+    const dialectKeys = Object.keys(DIALECTS);
+    const goalKeys = Object.keys(LIFE_GOALS);
 
     for (let i = 0; i < count; i++) {
         // 1. Roll Rarity
@@ -116,6 +120,10 @@ export const generateCandidates = (count: number, day: number, tavernLevel: numb
         const personality = getRandomPersonality();
         const profile = generateLocalProfile(personality, traits, rpgData);
 
+        // Narrative Init
+        const styleId = dialectKeys[Math.floor(Math.random() * dialectKeys.length)];
+        const lifeGoalId = goalKeys[Math.floor(Math.random() * goalKeys.length)];
+
         candidates.push({
             id: `WK-${Date.now()}-${i}`,
             name: `${lastName}${firstName}`,
@@ -147,7 +155,21 @@ export const generateCandidates = (count: number, day: number, tavernLevel: numb
             likedTags,
             dislikedTags,
             diaryHistory: [{ day: day, content: "在酒馆等待工作机会。" }],
-            rpg: rpgData
+            rpg: rpgData,
+            narrative: {
+                styleId,
+                lifeGoalId,
+                unlockedFragments: [],
+                triggerHistory: [],
+                relationships: {},
+                lifeGoalProgress: 0,
+                tastedFoods: [],
+                stats: {
+                    buildingsBuilt: 0,
+                    expeditionsCompleted: 0,
+                    artifactsFound: 0
+                }
+            }
         });
     }
     return candidates;
@@ -307,11 +329,9 @@ export const praiseWorker = (state: GameState, workerId: string): { success: boo
     return { success: true, newState: { ...state, resources: { ...state.resources, stamina: state.resources.stamina - 5 }, workers: newWorkers }, message: `夸奖成功，心情 +${moodGain}。${msgSuffix}` };
 };
 
-/**
- * Assigns an IDLE worker to a cell if capacity allows.
- * Used by "Add Worker" button.
- */
+// ... assign/remove functions ...
 export const assignWorkerToCell = (state: GameState, cellId: string): { success: boolean; newState: GameState; message: string } => {
+    // ... existing impl ...
     let cell = null;
     let cellX = -1, cellY = -1;
     for(let r=0; r<state.grid.length; r++) {
@@ -321,7 +341,6 @@ export const assignWorkerToCell = (state: GameState, cellId: string): { success:
     }
     if (!cell) return { success: false, newState: state, message: "地块错误。" };
 
-    // 1. Calculate Capacity
     const def = BUILDINGS[cell.type];
     const baseCap = def ? def.workerCapacity : 0;
     const mergeSize = cell.mergeData ? (cell.mergeData.width * cell.mergeData.height) : 1;
@@ -329,13 +348,11 @@ export const assignWorkerToCell = (state: GameState, cellId: string): { success:
 
     if (maxCapacity === 0) return { success: false, newState: state, message: "该建筑无法分配员工。" };
 
-    // 2. Check current occupancy
     const currentWorkers = cell.workerIds || (cell.workerId ? [cell.workerId] : []);
     if (currentWorkers.length >= maxCapacity) {
         return { success: false, newState: state, message: `该建筑人员已满 (${maxCapacity}/${maxCapacity})。` };
     }
 
-    // 3. Find Idle Worker
     const idleWorkerIndex = state.workers.findIndex(w => w.assignedCellId === null);
     if (idleWorkerIndex === -1) return { success: false, newState: state, message: "没有空闲员工。" };
     
@@ -344,17 +361,15 @@ export const assignWorkerToCell = (state: GameState, cellId: string): { success:
     if (cell.type !== CellType.CLINIC && (worker.health <= 30 || worker.status === 'HOSPITALIZED')) return { success: false, newState: state, message: "该员工病重，无法从事该工作！" };
     if (worker.satiety <= 0) return { success: false, newState: state, message: "该员工因极度饥饿无法工作！" };
 
-    // 4. Update Worker
     const newWorkers = [...state.workers];
     newWorkers[idleWorkerIndex] = { ...worker, assignedCellId: cellId };
 
-    // 5. Update Cell
     const newGrid = state.grid.map(row => row.map(c => ({...c})));
     const newWorkerList = [...currentWorkers, worker.id];
     newGrid[cellY][cellX] = { 
         ...cell, 
         workerIds: newWorkerList, 
-        workerId: newWorkerList[0] // Primary worker for legacy UI
+        workerId: newWorkerList[0]
     };
 
     return { 
@@ -364,9 +379,6 @@ export const assignWorkerToCell = (state: GameState, cellId: string): { success:
     };
 };
 
-/**
- * Removes a specific worker from their assigned cell.
- */
 export const removeWorkerFromCell = (state: GameState, workerId: string): { success: boolean; newState: GameState; message: string } => {
     const workerIndex = state.workers.findIndex(w => w.id === workerId);
     if (workerIndex === -1) return { success: false, newState: state, message: "员工不存在。" };
@@ -376,7 +388,6 @@ export const removeWorkerFromCell = (state: GameState, workerId: string): { succ
     
     if (!cellId) return { success: false, newState: state, message: "该员工当前没有工作。" };
 
-    // 1. Find Cell
     let cellX = -1, cellY = -1;
     for(let r=0; r<state.grid.length; r++) {
         for(let c=0; c<state.grid[0].length; c++) {
@@ -384,11 +395,9 @@ export const removeWorkerFromCell = (state: GameState, workerId: string): { succ
         }
     }
 
-    // 2. Update Worker
     const newWorkers = [...state.workers];
     newWorkers[workerIndex] = { ...worker, assignedCellId: null, consecutiveWorkDays: 0 };
 
-    // 3. Update Cell
     const newGrid = state.grid.map(row => row.map(c => ({...c})));
     if (cellX !== -1 && cellY !== -1) {
         const cell = newGrid[cellY][cellX];
@@ -409,12 +418,7 @@ export const removeWorkerFromCell = (state: GameState, workerId: string): { succ
     };
 };
 
-/**
- * Legacy wrapper: Tries to add an idle worker. If already has 1 worker (and capacity=1), removes them.
- * Smart wrapper for single-click assignment.
- */
 export const toggleWorkerAssignment = (state: GameState, cellId: string): { success: boolean; newState: GameState; message: string } => {
-    // Check cell capacity
     let cell = null;
     for(let r=0; r<state.grid.length; r++) {
         for(let c=0; c<state.grid[0].length; c++) {
@@ -428,15 +432,6 @@ export const toggleWorkerAssignment = (state: GameState, cellId: string): { succ
     const maxCapacity = (def?.workerCapacity || 0) * mergeSize;
     const currentWorkers = cell.workerIds || (cell.workerId ? [cell.workerId] : []);
 
-    // Logic: 
-    // 1. If empty, add one.
-    // 2. If has people but < capacity, add one.
-    // 3. If full, remove the LAST added one (or first? last seems safer for stack feel).
-    // Wait, "Toggle" implies on/off. But for multi-slot, it's ambiguous.
-    // Let's keep it simple: If full, remove all? No, that's destructive.
-    // New Logic: Always try to ADD until full. If Full, warn user to use Inspector to manage.
-    
-    // BUT, for single capacity buildings (most common), it should still toggle off.
     if (maxCapacity === 1 && currentWorkers.length === 1) {
         return removeWorkerFromCell(state, currentWorkers[0]);
     }

@@ -1,6 +1,7 @@
 
 import { GoogleGenAI } from "@google/genai";
 import { ItemType, CellType, TerrainType, BiomeType, DiscoveryType, AIModPack, AIProvider, SeasonType, SeasonalStats, WorkerData } from '../types';
+import { DIALECTS } from '../data/narrativeData';
 
 // SAFE ENVIRONMENT VARIABLE ACCESS
 const getEnvVar = (key: string): string => {
@@ -271,12 +272,18 @@ export const generateModPack = async (userPrompt: string, provider: AIProvider =
     }
 };
 
-export const generateWorkerDialogue = async (name: string, personality: string = "普通", context: string = "", provider: AIProvider = AIProvider.DEEPSEEK): Promise<string> => {
+export const generateWorkerDialogue = async (name: string, personality: string = "普通", context: string = "", provider: AIProvider = AIProvider.DEEPSEEK, styleId?: string): Promise<string> => {
+    let stylePrompt = "";
+    if (styleId && DIALECTS[styleId]) {
+        stylePrompt = `说话风格要求必须严格遵守此设定：${DIALECTS[styleId].promptSnippet}`;
+    }
+
     const prompt = `
             你是一个RPG游戏中的NPC工人。
             名字：${name}
             性格：${personality}
             当前情况：${context || "正在工作"}
+            ${stylePrompt}
             
             请用中文写一句简短的（15字以内）、符合你性格的吐槽或自言自语。
             例如如果是“摸鱼大师”，可能会说“老板不在，休息一下。”
@@ -294,49 +301,57 @@ export const generateWorkerResume = async (worker: WorkerData, provider: AIProvi
     const maxJobs = Math.max(1, Math.min(5, Math.floor((worker.age - 16) / 5)));
     
     // Determine secret count based on rarity
-    const secretCount = { 'R': 1, 'SR': 2, 'SSR': 3, 'UR': 4 }[worker.rarity] || 1;
+    const rarityMap = { 'R': 1, 'SR': 2, 'SSR': 3, 'UR': 4 };
+    const fragmentCount = rarityMap[worker.rarity] || 1;
 
     const prompt = `
     你是一个擅长写人物小传的 RPG 游戏设计师。
     请为一名 ${worker.age} 岁的${worker.gender}性角色生成一份有趣的履历。
     
     角色属性：
-    - 职业倾向：${worker.rpg.jobId} (例如 Farmer, Warrior, Novice)
+    - 职业倾向：${worker.rpg?.jobId || 'Novice'}
     - 性格：${worker.personality}
-    - 特质：${worker.traits.join(',')}
-    - MBTI: ${worker.profile?.mbti || '未知'}
     - 稀有度: ${worker.rarity}
     
-    请生成 JSON 格式，包含以下字段（使用中文，幽默、真实、带一点点奇幻色彩）：
-    1. 'pastJobs' (Array): 生成 1 到 ${maxJobs} 段过往经历。每段包含：
-       - 'company': 公司/组织名称 (比如"史莱姆保护协会", "地精科技无限公司", "勇者后勤部", "皇家第七农场")
-       - 'title': 职位 (结合性格，比如"首席发呆师", "巨龙铲屎官", "PPT美化专员")
-       - 'duration': 时长 (如"3个月", "5年")
-       - 'desc': 简短描述做了什么或遭遇了什么趣事。
-    2. 'leaveReason' (string): 来到这个农场求职的离职原因。要通俗易懂但好玩 (不要全是黑话)。
+    请生成 JSON 格式，包含以下字段（使用中文）：
+    1. 'pastJobs' (Array): 生成 1 到 ${maxJobs} 段过往经历。
+       - 'company': 公司/组织名称
+       - 'title': 职位
+       - 'duration': 时长
+       - 'desc': 简短描述。
+    2. 'leaveReason' (string): 离职/来到农场的原因 (幽默、真实)。
     3. 'motto' (string): 座右铭/口头禅。
-    4. 'secrets' (Array<string>): 生成 ${secretCount} 个不为人知的小秘密或奇怪的癖好 (例如："睡觉必须睁着眼", "极其讨厌香菜", "其实是魔王的远房亲戚")。
+    4. 'secrets' (Array<string>): 生成 ${fragmentCount} 个小秘密。
+    5. 'backstory' (Array<string>): 生成 ${fragmentCount} 段关于该角色不为人知的“隐藏身世”或“黑暗过去”。
+       - 内容应逐渐深入，第一段比较浅显，最后一段揭示某种反转或深刻背景。
+       - 风格：可以是奇幻、科幻或职场惊悚。
+       - 例如：R级可能只是“小时候被鹅追过”，UR级可能是“前世是魔王军干部”。
     
-    JSON 示例结构：
+    JSON 示例：
     {
-        "pastJobs": [
-            {"company": "哥布林物流", "title": "快递员", "duration": "1年", "desc": "因为总是把快递送到火山口而被投诉。"}
-        ],
-        "leaveReason": "上一家公司倒闭了，老板带着小姨子跑了。",
-        "motto": "混吃等死。",
-        "secrets": ["晚上睡觉会磨牙，声音像电钻。", "偷偷给路边的野猫起名字。"]
+        "pastJobs": [{"company": "A", "title": "B", "duration": "1y", "desc": "C"}],
+        "leaveReason": "...",
+        "motto": "...",
+        "secrets": ["...", "..."],
+        "backstory": ["...", "..."]
     }
     `;
     
     const text = await generateContent(prompt, provider, true);
     try {
-        return JSON.parse(text);
+        const res = JSON.parse(text);
+        // Fallback for missing backstory
+        if (!res.backstory || !Array.isArray(res.backstory)) {
+            res.backstory = ["这段记忆似乎模糊不清..."];
+        }
+        return res;
     } catch(e) {
         return {
             pastJobs: [],
             leaveReason: "想换个环境",
             motto: "...",
-            secrets: ["暂无秘密"]
+            secrets: ["暂无秘密"],
+            backstory: ["一片空白..."]
         };
     }
 };
@@ -364,7 +379,8 @@ export const generateNewspaperContent = async (
     if (workersSample.length > 0) {
         workersContext = workersSample.map(w => {
             const diaries = w.diaryHistory.slice(0, 10).map(d => d.content).join(" ");
-            return `员工[${w.name}](${w.personality}): "${diaries}"`;
+            const narrativeStr = w.narrative ? `Style: ${w.narrative.styleId}` : "";
+            return `员工[${w.name}](${w.personality}, ${narrativeStr}): "${diaries}"`;
         }).join("\n");
     }
 
@@ -428,4 +444,30 @@ export const generateShareCopy = async (
     `;
     const text = await generateContent(prompt, provider);
     return text.trim() || `第 ${day} 天，资产 ${gold}。摸鱼快乐！`;
+};
+// NEW: Generate Narrative Text
+export const generateNarrativeText = async (
+    workerName: string, 
+    triggerName: string, 
+    context: string, // e.g. "AI Context: EXCITED"
+    styleId: string,
+    provider: AIProvider = AIProvider.DEEPSEEK
+): Promise<string> => {
+    let stylePrompt = "";
+    if (styleId && DIALECTS[styleId]) {
+        stylePrompt = `说话风格要求：${DIALECTS[styleId].promptSnippet}`;
+    }
+
+    const prompt = `
+        你是一个游戏叙事AI。
+        角色名：${workerName}
+        触发事件：${triggerName}
+        上下文提示：${context}
+        ${stylePrompt}
+
+        请以第一人称（角色视角）写一段简短的内心独白或日记（30字以内），表达此刻的感受。
+    `;
+
+    const text = await generateContent(prompt, provider);
+    return text.trim() || "...";
 };

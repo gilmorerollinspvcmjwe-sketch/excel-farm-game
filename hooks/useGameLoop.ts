@@ -9,6 +9,8 @@ import * as QuestSystem from '../systems/questSystem';
 import * as SaveService from '../services/saveService';
 import { processDailyExpeditions } from '../systems/rpg/expeditionSystem';
 import { generateNewspaperContent } from '../services/geminiService';
+import { evaluateWorkerTriggers, processSocialNetwork } from '../systems/narrativeSystem';
+import { createEffect } from '../systems/actions/utils';
 
 export function useGameLoop(
     state: GameState,
@@ -29,13 +31,76 @@ export function useGameLoop(
             const { newGrid, newResources, structuredLogs, updatedWorkers, effects, statsUpdate } = FarmingSystem.processDayCycle(
                 prev.grid, prev.resources, environmentState, prev.zones, prev.workers, prev.playerId, hasAuthority 
             );
+            
+            let currentRes = { ...newResources };
+
+            // NEW: Social Network Emergence (Before Triggers)
+            // Updated: processSocialNetwork now returns an object with updated workers and logs
+            const socialResult = processSocialNetwork({ ...prev, grid: newGrid }, updatedWorkers);
+            const workersWithSocials = socialResult.updatedWorkers;
+            const socialLogs = socialResult.logs;
+
+            // NEW: Narrative Processing
+            let narrativeLogs: LogEntry[] = [];
+            
+            // Add Social Logs
+            socialLogs.forEach(msg => {
+                 narrativeLogs.push({
+                     id: `social-${Date.now()}-${Math.random()}`,
+                     timestamp: `第 ${nextDay} 天`,
+                     message: msg,
+                     type: 'event',
+                     severity: 'normal'
+                 });
+            });
+
+            const workersAfterNarrative = workersWithSocials.map(w => {
+                // Pass intermediate state to evaluator
+                const intermediateState = { ...prev, grid: newGrid, resources: currentRes, day: nextDay };
+                const { updatedWorker, triggeredEvents } = evaluateWorkerTriggers(intermediateState, w);
+                
+                triggeredEvents.forEach(evt => {
+                    if (evt.outcome.showBubble) {
+                         effects.push(createEffect(updatedWorker.assignedCellId || 'camp', evt.outcome.showBubble, 'CHAT'));
+                    }
+                    if (evt.triggerName) {
+                         narrativeLogs.push({
+                             id: `narrative-${Date.now()}-${Math.random()}`,
+                             timestamp: `第 ${nextDay} 天`,
+                             message: `${updatedWorker.name} 触发了剧情: ${evt.triggerName}`,
+                             type: 'event', // You might want to define 'story' type in types
+                             workerId: updatedWorker.id,
+                             severity: 'success'
+                         });
+                    }
+                    // Handle stat mods
+                    if (evt.outcome.modifyStat) {
+                        const { key, value } = evt.outcome.modifyStat;
+                        if (key === 'mood') updatedWorker.mood = Math.min(100, Math.max(0, updatedWorker.mood + value));
+                        if (key === 'health') updatedWorker.health = Math.min(updatedWorker.maxHealth, Math.max(0, updatedWorker.health + value));
+                    }
+                    // Handle Gold Reward (Life Goals)
+                    if (evt.outcome.rewardGold) {
+                        currentRes.gold += evt.outcome.rewardGold;
+                        narrativeLogs.push({
+                             id: `reward-${Date.now()}-${Math.random()}`,
+                             timestamp: `第 ${nextDay} 天`,
+                             message: `${updatedWorker.name} 达成目标，获得奖励 $${evt.outcome.rewardGold}！`,
+                             type: 'system',
+                             severity: 'success'
+                         });
+                    }
+                });
+                
+                return updatedWorker;
+            });
 
             // 2. Process RPG Expeditions
             let nextState: GameState = {
                 ...prev,
                 grid: newGrid,
-                resources: { ...newResources, stamina: newResources.maxStamina }, // Reset Stamina
-                workers: updatedWorkers,
+                resources: { ...currentRes, stamina: currentRes.maxStamina }, // Reset Stamina
+                workers: workersAfterNarrative, // Use narrative processed workers
                 environment: environmentState,
                 activeEffects: [...prev.activeEffects, ...effects],
                 logs: prev.logs, 
@@ -66,6 +131,9 @@ export function useGameLoop(
                 workerId: log.workerId,
                 cellId: log.cellId
             }));
+            
+            // Add narrative logs
+            newDayLogs.push(...narrativeLogs);
             
             // 5. Tavern Refresh Logic
             let newCandidates = prev.candidates;
@@ -140,7 +208,7 @@ export function useGameLoop(
                     seasonProfit, 
                     finishedSeasonStats, 
                     prev.aiProvider,
-                    updatedWorkers 
+                    workersAfterNarrative // Use updated workers
                 ).then(report => {
                     setState(s => ({ 
                         ...s, 

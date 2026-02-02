@@ -201,6 +201,13 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
                 w.satiety = Math.min(w.maxSatiety, w.satiety + nutrition);
                 w.starvationDays = 0;
 
+                // NARRATIVE TRACKING: Tasted Foods (For GOURMET Goal)
+                if (w.narrative) {
+                     if (!w.narrative.tastedFoods.includes(chosenFood)) {
+                         w.narrative.tastedFoods.push(chosenFood);
+                     }
+                }
+
                 if (chosenFood === w.favoriteFood) {
                     diaryEntries.push(`晚饭吃到了最爱的 ${ITEMS[chosenFood].name}，太幸福了！`);
                     moodChange += 10;

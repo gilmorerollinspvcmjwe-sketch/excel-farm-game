@@ -431,6 +431,13 @@ export const processDailyExpeditions = (state: GameState): GameState => {
                                 const worker = updatedWorkersMap[u.id];
                                 if (worker) {
                                     const { newWorker, leveledUp } = gainExperience(worker, xpPer);
+                                    
+                                    // NEW: Increment Expedition Counter for Life Goal
+                                    if (!newWorker.narrative) newWorker.narrative = { styleId: 'NORMAL', lifeGoalId: 'WEALTH', unlockedFragments: [], triggerHistory: [], relationships: {}, tastedFoods: [], stats: { buildingsBuilt: 0, expeditionsCompleted: 0, artifactsFound: 0 } };
+                                    if (newWorker.narrative.stats) {
+                                        newWorker.narrative.stats.expeditionsCompleted = (newWorker.narrative.stats.expeditionsCompleted || 0) + 1;
+                                    }
+
                                     updatedWorkersMap[u.id] = newWorker;
                                     if (leveledUp) {
                                         nextExp.logs.push({ tick: 0, stageIndex: currentStageIdx, day: currentExpDay, message: `${u.name} 升级到了 Lv.${newWorker.rpg.level}！`, type: 'SYSTEM' });
