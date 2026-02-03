@@ -20,7 +20,7 @@ import { FacilityManager } from './components/screens/FacilityManager';
 import { StaffView } from './components/screens/StaffView';
 import { ExplorationView } from './components/screens/ExplorationView';
 import { SmithyView } from './components/screens/SmithyView'; 
-import { SocialMediaView } from './components/screens/SocialMediaView'; // NEW
+import { SocialMediaView } from './components/screens/SocialMediaView'; 
 import { SeasonalReport } from './components/ui/SeasonalReport'; 
 import { QuestLog } from './components/ui/QuestLog'; 
 import { BossModeOverlay } from './components/ui/BossModeOverlay'; 
@@ -69,7 +69,9 @@ export default function App() {
     handleManualFeed,
     handleHireWorker,
     handleInvestigateCandidate, 
-    handleInvestigateWorker, 
+    handleInvestigateWorker,
+    handleGenerateAllResumes, // New prop
+    loadingWorkerIds, // New prop
     handlePraiseWorker,
     handleEquipItem, 
     handleUnequipItem, 
@@ -103,8 +105,12 @@ export default function App() {
     handleLikePost, 
     handleReadPosts, 
     handlePostComment, 
-    handleToggleFollow, // New Hook
-    handlePlayerPost, // New Hook
+    handleToggleFollow, 
+    handlePlayerPost, 
+    handleVote, 
+    handleJoinGroupBuy, 
+    handleReplyComment, 
+    handleLikeComment,
     setOverlayMode,
     addLog, 
     setState,
@@ -551,7 +557,9 @@ export default function App() {
                 onEquipItem={handleEquipItem}
                 onUnequipItem={handleUnequipItem}
                 onAllocateAttribute={handleAllocateAttribute}
-                onInvestigateWorker={handleInvestigateWorker} 
+                onInvestigateWorker={handleInvestigateWorker}
+                onGenerateAllResumes={handleGenerateAllResumes} // New prop
+                loadingWorkerIds={loadingWorkerIds} // New prop
                 onJumpToCell={(id: string) => {
                     setPendingJumpId(id);
                     setActiveView('MAP');
@@ -585,6 +593,10 @@ export default function App() {
                 onCommentPost={handlePostComment}
                 onToggleFollow={handleToggleFollow}
                 onPlayerPost={handlePlayerPost}
+                onVote={handleVote}
+                onJoinGroupBuy={handleJoinGroupBuy}
+                onReplyComment={handleReplyComment}
+                onLikeComment={handleLikeComment}
             />
         </div>
         

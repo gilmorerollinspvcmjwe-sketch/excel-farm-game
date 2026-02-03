@@ -13,7 +13,8 @@ import {
     AlertTriangle, Filter, Sword, Shield, Crown, Shirt, Star, Backpack, Zap, 
     Trophy, Briefcase, Home, Navigation, ChevronRight, BarChart3, Package, Settings2,
     Dna, Swords, History, TrendingUp, Activity, PlusCircle, Coins, MapPin, Tag, MessageSquare,
-    FileText, Quote, Key, Search, Loader2, Lock, Sparkles, MessageCircle, Flag, ScrollText, HeartHandshake
+    FileText, Quote, Key, Search, Loader2, Lock, Sparkles, MessageCircle, Flag, ScrollText, HeartHandshake,
+    Wand2
 } from 'lucide-react';
 import { DynamicIcon } from '../Icons';
 import { Avatar } from '../ui/Avatar'; 
@@ -51,7 +52,8 @@ const RARITY_COLORS: Record<WorkerRarity, string> = {
 export const StaffView: React.FC<any> = ({ 
     workers = [], resources, grid, 
     onToggleFoodPolicy, onRenameWorker, onFireWorker, onManualFeed, onPraiseWorker, onJumpToCell,
-    onEquipItem, onUnequipItem, onAllocateAttribute, onInvestigateWorker
+    onEquipItem, onUnequipItem, onAllocateAttribute, onInvestigateWorker,
+    onGenerateAllResumes, loadingWorkerIds = new Set() // NEW PROPS
 }) => {
   const [selectedWorkerId, setSelectedWorkerId] = useState<string | null>(workers.length > 0 ? workers[0].id : null);
   const [opsTab, setOpsTab] = useState<OpsTab>('ARCHIVE');
@@ -191,6 +193,10 @@ export const StaffView: React.FC<any> = ({
     return logs;
   }, [selectedWorker, currentRPG]);
 
+  // Determine global loading state
+  const isGlobalLoading = loadingWorkerIds.size > 0;
+  const missingBioCount = workers.filter((w: WorkerData) => !w.profile?.bio).length;
+
   return (
     <div className="flex h-full bg-slate-50 font-sans text-slate-800 overflow-hidden" id="staff-view-container">
         
@@ -200,47 +206,75 @@ export const StaffView: React.FC<any> = ({
                 <h2 className="font-bold text-slate-700 flex items-center gap-2 text-sm">
                     <Briefcase size={16} className="text-indigo-600"/> 员工目录
                 </h2>
-                <span className="text-[10px] bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-full font-bold">{workers.length}</span>
+                <div className="flex gap-2 items-center">
+                    {missingBioCount > 0 && !isGlobalLoading && (
+                        <button 
+                            onClick={onGenerateAllResumes}
+                            className="bg-indigo-50 hover:bg-indigo-100 text-indigo-600 p-1.5 rounded-full transition-colors flex items-center justify-center border border-indigo-200"
+                            title={`一键补全 ${missingBioCount} 份缺失的履历`}
+                        >
+                            <Wand2 size={12}/>
+                        </button>
+                    )}
+                    <span className="text-[10px] bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-full font-bold">{workers.length}</span>
+                </div>
             </div>
+            
             <div className="flex-1 overflow-y-auto custom-scrollbar">
-                {workers.map((w: WorkerData) => (
-                    <button 
-                        key={w.id}
-                        id={`staff-list-item-${w.id === selectedWorkerId ? '0' : w.id}`}
-                        onClick={() => { setSelectedWorkerId(w.id); setIsEditingName(false); setSelectedSlot(null); }}
-                        className={`w-full p-4 flex items-center gap-4 transition-all border-b border-slate-50 relative
-                            ${selectedWorkerId === w.id ? 'bg-indigo-50/50 after:absolute after:left-0 after:top-0 after:bottom-0 after:w-1 after:bg-indigo-600' : 'hover:bg-slate-50'}
-                        `}
-                    >
-                        <div className="relative">
-                            <Avatar worker={w} size={42} className="rounded-full border border-slate-200 bg-white" />
-                            <div className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white ${getStatusLight(w)}`}></div>
-                        </div>
-                        <div className="min-w-0 flex-1 text-left">
-                            <div className="font-bold text-sm truncate text-slate-800 flex items-center gap-1">
-                                {w.name}
-                                {w.rarity && <span className={`text-[8px] px-1 rounded border font-mono ${RARITY_COLORS[w.rarity] || 'bg-gray-100 text-gray-500 border-gray-200'}`}>{w.rarity}</span>}
+                {workers.map((w: WorkerData) => {
+                    const isLoading = loadingWorkerIds.has(w.id);
+                    return (
+                        <button 
+                            key={w.id}
+                            id={`staff-list-item-${w.id === selectedWorkerId ? '0' : w.id}`}
+                            onClick={() => { setSelectedWorkerId(w.id); setIsEditingName(false); setSelectedSlot(null); }}
+                            className={`w-full p-4 flex items-center gap-4 transition-all border-b border-slate-50 relative
+                                ${selectedWorkerId === w.id ? 'bg-indigo-50/50 after:absolute after:left-0 after:top-0 after:bottom-0 after:w-1 after:bg-indigo-600' : 'hover:bg-slate-50'}
+                            `}
+                        >
+                            <div className="relative">
+                                {isLoading ? (
+                                    <div className="w-[42px] h-[42px] rounded-full border-2 border-dashed border-indigo-300 flex items-center justify-center bg-white animate-spin-slow">
+                                        <Loader2 size={20} className="text-indigo-400 animate-spin"/>
+                                    </div>
+                                ) : (
+                                    <Avatar worker={w} size={42} className="rounded-full border border-slate-200 bg-white" />
+                                )}
+                                {!isLoading && (
+                                    <div className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white ${getStatusLight(w)}`}></div>
+                                )}
                             </div>
-                            <div className="text-[10px] text-slate-400 font-medium flex items-center gap-2 mt-0.5">
-                                <span className="bg-slate-100 px-1 rounded">Lv.{w.rpg?.level || 1}</span>
-                                <span className="truncate opacity-80">{getJobName(w)}</span>
+                            <div className="min-w-0 flex-1 text-left">
+                                <div className="font-bold text-sm truncate text-slate-800 flex items-center gap-1">
+                                    {w.name}
+                                    {w.rarity && <span className={`text-[8px] px-1 rounded border font-mono ${RARITY_COLORS[w.rarity] || 'bg-gray-100 text-gray-500 border-gray-200'}`}>{w.rarity}</span>}
+                                    {!w.profile?.bio && !isLoading && (
+                                        <div className="w-1.5 h-1.5 rounded-full bg-gray-300 ml-1" title="档案缺失"></div>
+                                    )}
+                                </div>
+                                <div className="text-[10px] text-slate-400 font-medium flex items-center gap-2 mt-0.5">
+                                    <span className="bg-slate-100 px-1 rounded">Lv.{w.rpg?.level || 1}</span>
+                                    <span className="truncate opacity-80">{isLoading ? '数据同步中...' : getJobName(w)}</span>
+                                </div>
                             </div>
-                        </div>
-                        {selectedWorkerId === w.id && <ChevronRight size={14} className="text-indigo-400" />}
-                    </button>
-                ))}
+                            {selectedWorkerId === w.id && <ChevronRight size={14} className="text-indigo-400" />}
+                        </button>
+                    );
+                })}
             </div>
         </div>
 
+        {/* ... (Rest of the component remains largely the same, passing down isGenerating to NarrativeTab) ... */}
+        
         {/* --- 第二栏：核心指标控制台 --- */}
         <div className="flex-1 flex flex-col min-w-0 bg-slate-50/30 overflow-y-auto custom-scrollbar p-6 space-y-4">
-            {selectedWorker && currentRPG && currentStats ? (
+             {/* ... (Existing Content Omitted for brevity, no changes needed here logic-wise) ... */}
+             {selectedWorker && currentRPG && currentStats ? (
                 <>
                     {/* 重新设计的员工档案卡 */}
                     <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                        
-                        {/* Split Grid Layout */}
-                        <div className="p-6 grid grid-cols-1 lg:grid-cols-4 gap-6">
+                         {/* ... (Same layout as before) ... */}
+                         <div className="p-6 grid grid-cols-1 lg:grid-cols-4 gap-6">
                             
                             {/* 1. IDENTITY COLUMN */}
                             <div className="flex gap-4 items-start lg:border-r lg:border-slate-100 lg:pr-6">
@@ -274,7 +308,7 @@ export const StaffView: React.FC<any> = ({
                                             </span>
                                         )}
                                     </div>
-
+                                    
                                     {/* Action Buttons */}
                                     <div className="flex gap-2 mt-1">
                                         <button 
@@ -295,8 +329,8 @@ export const StaffView: React.FC<any> = ({
                                     </div>
                                 </div>
                             </div>
-
-                            {/* 2. BASIC INFO */}
+                            
+                            {/* ... (Rest of panel same) ... */}
                             <div className="space-y-4">
                                 <h4 className="text-[10px] uppercase font-bold text-slate-400 tracking-widest flex items-center gap-1.5 border-b border-slate-100 pb-2">
                                     <User size={12}/> 基础档案
@@ -316,8 +350,8 @@ export const StaffView: React.FC<any> = ({
                                     </div>
                                 </div>
                             </div>
-
-                            {/* 3. ASSIGNMENT */}
+                            
+                            {/* ... (Rest of columns) ... */}
                             <div className="space-y-4">
                                 <h4 className="text-[10px] uppercase font-bold text-slate-400 tracking-widest flex items-center gap-1.5 border-b border-slate-100 pb-2">
                                     <MapPin size={12}/> 编制与定位
@@ -340,7 +374,6 @@ export const StaffView: React.FC<any> = ({
                                 </div>
                             </div>
 
-                            {/* 4. TRAITS */}
                             <div className="space-y-4">
                                 <h4 className="text-[10px] uppercase font-bold text-slate-400 tracking-widest flex items-center gap-1.5 border-b border-slate-100 pb-2">
                                     <Tag size={12}/> 特征与特质
@@ -376,9 +409,10 @@ export const StaffView: React.FC<any> = ({
 
                         </div>
                     </div>
-
-                    {/* 生存与情绪面板 */}
+                    
+                    {/* ... (Stats panels same as before) ... */}
                     <div className="grid grid-cols-2 gap-4" id="staff-stats-panel">
+                        {/* ... Stats panels ... */}
                         <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
                             <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3 flex items-center gap-2"><Heart size={12} className="text-rose-500"/> 生存与健康</h3>
                             <div className="space-y-3">
@@ -407,9 +441,10 @@ export const StaffView: React.FC<any> = ({
                             </div>
                         </div>
                     </div>
-
-                    {/* RPG 能力矩阵 */}
+                    
+                    {/* ... (RPG Stats & Habits same) ... */}
                     <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-4">
+                        {/* ... */}
                         <div className="flex justify-between items-center border-b border-slate-100 pb-2">
                             <div className="flex items-center gap-3">
                                 <div className="text-sm font-black text-slate-800">等级 {currentRPG.level}</div>
@@ -458,13 +493,10 @@ export const StaffView: React.FC<any> = ({
                                 <h4 className="text-[10px] font-black text-rose-600 uppercase flex items-center gap-1.5 mb-1 opacity-70">
                                     <Swords size={10}/> 战斗评估
                                 </h4>
-                                {/* HP Row */}
                                 <div className="flex justify-between text-[11px] py-1 border-b border-slate-50">
                                     <span className="text-slate-500 font-bold">生命上限</span>
                                     <span className="font-bold text-green-600 font-mono">{currentStats.maxHp}</span>
                                 </div>
-
-                                {/* Atk Row */}
                                 <div className="flex justify-between text-[11px] py-1 border-b border-slate-50">
                                     <span className="text-slate-500 font-bold">物理/魔法攻击</span>
                                     <div className="font-mono text-right">
@@ -473,8 +505,6 @@ export const StaffView: React.FC<any> = ({
                                         <span className="font-bold text-purple-600">{currentStats.matk}</span>
                                     </div>
                                 </div>
-
-                                {/* Def Row */}
                                 <div className="flex justify-between text-[11px] py-1 border-b border-slate-50">
                                     <span className="text-slate-500 font-bold">物理/魔法防御</span>
                                     <div className="font-mono text-right">
@@ -483,8 +513,6 @@ export const StaffView: React.FC<any> = ({
                                         <span className="font-bold text-cyan-600">{currentStats.mdef}</span>
                                     </div>
                                 </div>
-
-                                {/* Hit/Dodge Row */}
                                 <div className="flex justify-between text-[11px] py-1 border-b border-slate-50">
                                     <span className="text-slate-500 font-bold">命中/闪避</span>
                                     <div className="font-mono text-right">
@@ -493,8 +521,6 @@ export const StaffView: React.FC<any> = ({
                                         <span className="font-bold text-indigo-500">{currentStats.dodgeRate}%</span>
                                     </div>
                                 </div>
-
-                                {/* Crit/Spd Row */}
                                 <div className="flex justify-between text-[11px] py-1 border-b border-slate-50 last:border-0">
                                     <span className="text-slate-500 font-bold">暴击/速度</span>
                                     <div className="font-mono text-right">
@@ -506,8 +532,8 @@ export const StaffView: React.FC<any> = ({
                             </div>
                         </div>
                     </div>
-
-                    {/* 行为特征与偏好报告 */}
+                    
+                    {/* ... (Habits) ... */}
                     <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
                         <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3">行为特征与偏好报告</h3>
                         <div className="grid grid-cols-3 gap-4">
@@ -532,6 +558,7 @@ export const StaffView: React.FC<any> = ({
                             </div>
                         </div>
                     </div>
+
                 </>
             ) : (
                 <div className="flex-1 flex flex-col items-center justify-center text-slate-300">
@@ -559,11 +586,13 @@ export const StaffView: React.FC<any> = ({
                                 worker={selectedWorker} 
                                 allWorkers={workers}
                                 onInvestigateWorker={onInvestigateWorker}
+                                isGlobalLoading={loadingWorkerIds.has(selectedWorker.id)} // Pass global state
                             />
                         )}
 
                         {/* 资产装备页 */}
                         {opsTab === 'EQUIP' && (
+                            // ... (Existing Equip Tab)
                             <div className="space-y-6 animate-in fade-in slide-in-from-right-2">
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="flex flex-col gap-3">
@@ -637,7 +666,8 @@ export const StaffView: React.FC<any> = ({
 
                         {/* 补给管理页 */}
                         {opsTab === 'SUPPLY' && (
-                            <div className="space-y-6 animate-in fade-in slide-in-from-right-2">
+                           // ... (Existing Supply Tab)
+                           <div className="space-y-6 animate-in fade-in slide-in-from-right-2">
                                 <div className="flex items-center bg-slate-100 rounded-lg p-1">
                                     <button id="staff-mode-policy" onClick={() => setActionMode('POLICY')} className={`flex-1 py-2 rounded-md text-[10px] font-bold flex items-center justify-center gap-1 transition-all ${actionMode === 'POLICY' ? 'bg-white shadow text-slate-800' : 'text-slate-500 hover:text-slate-700'}`}><Ban size={12}/> 配给政策</button>
                                     <button id="staff-mode-feed" onClick={() => setActionMode('FEED')} className={`flex-1 py-2 rounded-md text-[10px] font-bold flex items-center justify-center gap-1 transition-all ${actionMode === 'FEED' ? 'bg-indigo-600 shadow text-white' : 'text-slate-500 hover:text-slate-700'}`}><Utensils size={12}/> 手动投喂</button>
@@ -684,6 +714,7 @@ export const StaffView: React.FC<any> = ({
 
                         {/* 变动履历页 */}
                         {opsTab === 'LOGS' && (
+                            // ... (Existing Logs Tab)
                             <div className="space-y-4 animate-in fade-in slide-in-from-right-2">
                                 {/* Sub-Tabs Switcher */}
                                 <div className="flex p-1 bg-slate-100 rounded-lg">

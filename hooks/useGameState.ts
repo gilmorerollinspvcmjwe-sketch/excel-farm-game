@@ -74,7 +74,7 @@ export function useGameState() {
     useAIEvents(state, setState);
 
     // 4. Social System (Moyu Circle) - NEW
-    const { handleLikePost, handleReadPosts, handlePostComment } = useMoyuManager(state, setState, addLog);
+    const { handleLikePost, handleReadPosts, handlePostComment, handleToggleFollow, handlePlayerPost, handleVote, handleJoinGroupBuy, handleReplyComment, handleLikeComment } = useMoyuManager(state, setState, addLog);
 
     // 5. Multiplayer Actions (Join/Create)
     const { handleCreateRoom, handleJoinRoom, handleHoverCell, handleLeaveRoom, fetchRooms, publicRooms, lastSession } = useMultiplayer(
@@ -93,8 +93,10 @@ export function useGameState() {
         handleRenameWorker, handleManualFeed, handlePraiseWorker,
         handleEquipItem, handleUnequipItem, handleTrainWorker,
         handleAssignResident, handleEvictResident, handleAllocateAttribute,
-        handleInvestigateCandidate, // Add this
-        handleInvestigateWorker // Add this
+        handleInvestigateCandidate, 
+        handleInvestigateWorker,
+        handleGenerateAllResumes, // NEW
+        loadingWorkerIds // NEW
     } = useWorkerManager(state, setState, addLog, syncNetworkWorker, syncNetworkCell);
 
     const { handleDemolish, handleRelocateStart, handleUpgrade, handleAssist } = useBuildingManager(state, setState, addLog, syncNetworkCell, syncNetworkWorker);
@@ -202,7 +204,7 @@ export function useGameState() {
     }, [setState, addLog]);
 
     // Handle Craft (Operation Mode)
-    const handleCraft = (recipeId: string) => {
+    const handleCraft = useCallback((recipeId: string) => {
         setState(prev => {
             const selectedPos = prev.selectedCells[prev.selectedCells.length - 1];
             if (!selectedPos) {
@@ -271,7 +273,7 @@ export function useGameState() {
                 resources: newRes
             };
         });
-    };
+    }, [setState, addLog]);
 
     const { handleCellClick, handleSpawnSelect, handleExplore, handleBoxSelect } = useGridInteraction(
         state, 
@@ -334,10 +336,18 @@ export function useGameState() {
         handlePraiseWorker, handleEquipItem, handleUnequipItem, handleTrainWorker, 
         handleAllocateAttribute,
         handleInvestigateCandidate, 
-        handleInvestigateWorker, // Add this
-        handleLikePost, // Social
-        handleReadPosts, // Social
-        handlePostComment, // Social Export
+        handleInvestigateWorker,
+        handleGenerateAllResumes, // Export
+        loadingWorkerIds, // Export
+        handleLikePost, 
+        handleReadPosts, 
+        handlePostComment,
+        handleToggleFollow, 
+        handlePlayerPost, 
+        handleVote, // Export
+        handleJoinGroupBuy, // Export
+        handleReplyComment, // Export
+        handleLikeComment, // Export
         handleJumpToCell: (id: any) => {
              const element = document.getElementById(`cell-${id}`);
              if (element) element.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -365,7 +375,7 @@ export function useGameState() {
         handleEvictResident,
         handleRelocateStart, 
         handleUpgrade,
-        handleAssist, // Export
+        handleAssist, 
         setAIProvider, handleCreateRoom, handleJoinRoom, handleLeaveRoom, 
         handleHoverCell, fetchRooms, publicRooms, lastSession,
         handlePlaceOrder, handleFillOrder, handleCancelOrder, handleClaimEarnings,
@@ -374,7 +384,7 @@ export function useGameState() {
         addLog, 
         setState,
         transitionStage,
-        handleCopy, // Export Clipboard
-        handlePaste // Export Clipboard
+        handleCopy, 
+        handlePaste 
     };
 }

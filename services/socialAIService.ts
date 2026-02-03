@@ -21,6 +21,13 @@ const buildWorkerContext = (worker: WorkerData, gameState: GameState, intent: Po
         ? recentPosts.slice(0, 3).map(p => `- ${p.authorName}: ${p.content.slice(0, 30)}...`).join("\n")
         : "暂无热门话题";
 
+    // Extract OWN previous posts (Memory)
+    const myHistory = gameState.social.posts
+        .filter(p => p.authorId === worker.id)
+        .slice(0, 5)
+        .map(p => `"${p.content.slice(0, 20)}..."`)
+        .join(", ");
+
     const financialStatus = gameState.resources.gold > 5000 ? "公司很有钱" : (gameState.resources.gold < 100 ? "公司快破产了" : "公司运营正常");
     const moodDesc = worker.mood > 80 ? "非常开心" : (worker.mood < 30 ? "极度愤怒" : "平静");
     const healthDesc = worker.health < 50 ? "身体抱恙" : "健康";
@@ -48,6 +55,9 @@ const buildWorkerContext = (worker: WorkerData, gameState: GameState, intent: Po
     说话风格: ${dialect ? dialect.name + " (" + dialect.promptSnippet + ")" : "普通"}
     当前状态: 心情${moodDesc}, ${healthDesc}。
     ${resumeContext}
+    
+    【记忆 (不要重复以下内容)】
+    你最近发过: ${myHistory || "无"}
     
     【公司环境】
     当前第 ${gameState.day} 天。${financialStatus}。
@@ -92,16 +102,18 @@ export const generateMoyuPost = async (
        - 'TWEET': 普通短文 (默认)。
     
     3. 根据 type 提供相应的 'payload':
-       - VOTE: { "options": ["选项1", "选项2", "选项3"] }
-       - GROUP_BUY: { "targetItem": "奶茶", "cost": 15, "currentParticipants": 1, "maxParticipants": 5 }
+       - VOTE: { "options": ["选项1", "选项2", "..."] } (必须生成 2 到 6 个有趣的选项)
+       - GROUP_BUY: { "targetItem": "奶茶", "cost": 15, "minParticipants": 3, "maxParticipants": 10 }
        - HELP: { "reward": 50 } (金币悬赏)
-       - ARTICLE: 必须包含 'title' 字段。
+       - ARTICLE: 必须包含 'title' 字段 (吸引眼球的标题)。
        - GOSSIP: 设置 "isAnonymous": true.
 
     4. 内容(content)风格:
        - 必须口语化，严禁 AI 腔。
        - 长文(ARTICLE)要有起承转合，要有干货或情感煽动。
        - 匿名爆料(GOSSIP)要神秘兮兮，不要指名道姓但暗示性强。
+       - 拼单(GROUP_BUY)要说明为什么要拼（例如：第二杯半价、满减）。
+       - **绝对不要重复【记忆】中列出的最近发过的内容。**
 
     请直接返回 JSON。
     `;
@@ -111,7 +123,7 @@ export const generateMoyuPost = async (
     try {
         const data = JSON.parse(response);
         return {
-            title: data.title || "",
+            title: data.title || (data.type === 'ARTICLE' ? "无题" : ""),
             content: data.content || "...",
             type: data.type || "TWEET",
             tags: data.tags || [],

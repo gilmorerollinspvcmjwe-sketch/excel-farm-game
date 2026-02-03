@@ -10,6 +10,7 @@ interface StaffNarrativeTabProps {
     worker: WorkerData;
     allWorkers: WorkerData[]; // Needed to look up relationship targets
     onInvestigateWorker: (id: string) => Promise<void>;
+    isGlobalLoading?: boolean; // NEW PROP
 }
 
 const SoulFragmentCard: React.FC<{
@@ -45,19 +46,21 @@ const SoulFragmentCard: React.FC<{
     );
 };
 
-export const StaffNarrativeTab: React.FC<StaffNarrativeTabProps> = ({ worker, allWorkers, onInvestigateWorker }) => {
-    const [isLoading, setIsLoading] = useState(false);
+export const StaffNarrativeTab: React.FC<StaffNarrativeTabProps> = ({ worker, allWorkers, onInvestigateWorker, isGlobalLoading = false }) => {
+    const [isLocalLoading, setIsLocalLoading] = useState(false);
 
     // Auto-trigger resume generation if missing
+    // Condition: Missing Bio AND Not loading locally AND Not loading globally
     useEffect(() => {
-        if (!worker.profile?.bio && !isLoading) {
-            setIsLoading(true);
-            onInvestigateWorker(worker.id).finally(() => setIsLoading(false));
+        if (!worker.profile?.bio && !isLocalLoading && !isGlobalLoading) {
+            setIsLocalLoading(true);
+            onInvestigateWorker(worker.id).finally(() => setIsLocalLoading(false));
         }
-    }, [worker.id, worker.profile?.bio]);
+    }, [worker.id, worker.profile?.bio, isGlobalLoading]); // Add global loading to dep
 
     const hasBio = !!worker.profile?.bio;
     const daysEmployed = worker.daysEmployed || 0;
+    const showLoading = isLocalLoading || isGlobalLoading;
 
     return (
         <div className="space-y-6 animate-in fade-in slide-in-from-right-2 pb-10">
@@ -113,7 +116,7 @@ export const StaffNarrativeTab: React.FC<StaffNarrativeTabProps> = ({ worker, al
                     <BrainCircuit size={12}/> 灵魂档案
                 </div>
 
-                {isLoading ? (
+                {showLoading ? (
                     <div className="flex flex-col items-center justify-center py-12 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-slate-400">
                         <Loader2 size={24} className="animate-spin mb-3 text-indigo-400"/>
                         <span className="text-xs font-mono">正在重构记忆碎片...</span>

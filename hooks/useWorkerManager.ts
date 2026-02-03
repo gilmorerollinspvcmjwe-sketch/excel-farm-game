@@ -1,5 +1,5 @@
 
-import React, { useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import { GameState, ItemType, LogEntry, WorkerData, CellData, WorkerEquipment, BaseStats } from '../types';
 import * as WorkerSystem from '../systems/workerSystem';
 import * as NetworkSystem from '../systems/networkSystem';
@@ -15,6 +15,8 @@ export function useWorkerManager(
     syncNetworkWorker: (worker: WorkerData) => void,
     syncNetworkCell: (cell: CellData) => void
 ) {
+    const [loadingWorkerIds, setLoadingWorkerIds] = useState<Set<string>>(new Set());
+
     const handleRecruitWorker = useCallback(() => {
         const REFRESH_COST = 50;
         if (state.resources.gold >= REFRESH_COST) {
@@ -63,34 +65,110 @@ export function useWorkerManager(
         const worker = state.workers.find(w => w.id === workerId);
         if (!worker) return;
         
-        // Check if bio already exists to avoid double cost/generation, though caller might force update
-        if (worker.profile?.bio) return;
+        // If already loading, skip
+        if (loadingWorkerIds.has(workerId)) return;
 
+        setLoadingWorkerIds(prev => new Set(prev).add(workerId));
         addLog(`正在调取 ${worker.name} 的详细档案...`, { type: 'system' });
         
-        const resume = await generateWorkerResume(worker, state.aiProvider);
-        
-        if (resume) {
-            setState(prev => {
-                const newWorkers = prev.workers.map(w => {
-                    if (w.id === workerId) {
-                        const updatedWorker = { 
-                            ...w, 
-                            profile: { 
-                                ...w.profile!, 
-                                bio: resume 
-                            }
-                        };
-                        // Sync update
-                        if (syncNetworkWorker) syncNetworkWorker(updatedWorker);
-                        return updatedWorker;
-                    }
-                    return w;
+        try {
+            const resume = await generateWorkerResume(worker, state.aiProvider);
+            
+            if (resume) {
+                setState(prev => {
+                    const newWorkers = prev.workers.map(w => {
+                        if (w.id === workerId) {
+                            const updatedWorker = { 
+                                ...w, 
+                                profile: { 
+                                    ...w.profile!, 
+                                    bio: resume 
+                                }
+                            };
+                            // Sync update
+                            if (syncNetworkWorker) syncNetworkWorker(updatedWorker);
+                            return updatedWorker;
+                        }
+                        return w;
+                    });
+                    return { ...prev, workers: newWorkers };
                 });
-                return { ...prev, workers: newWorkers };
+                addLog(`档案更新完毕。`, { severity: 'success' });
+            }
+        } catch (error) {
+            console.error(error);
+            addLog(`档案生成失败，请重试。`, { severity: 'warning' });
+        } finally {
+            setLoadingWorkerIds(prev => {
+                const next = new Set(prev);
+                next.delete(workerId);
+                return next;
             });
-            addLog(`档案更新完毕。`, { severity: 'success' });
         }
+    }, [state.workers, state.aiProvider, setState, addLog, syncNetworkWorker, loadingWorkerIds]);
+
+    // NEW: Bulk Generate Resumes
+    const handleGenerateAllResumes = useCallback(async () => {
+        const targets = state.workers.filter(w => !w.profile?.bio);
+        if (targets.length === 0) {
+            addLog("所有员工已有完整档案。", { type: 'system' });
+            return;
+        }
+
+        addLog(`启动批量调查：正在为 ${targets.length} 名员工生成档案...`, { type: 'system' });
+        
+        // Mark all as loading
+        setLoadingWorkerIds(prev => {
+            const next = new Set(prev);
+            targets.forEach(t => next.add(t.id));
+            return next;
+        });
+
+        const CONCURRENCY = 3;
+        let index = 0;
+
+        const processBatch = async () => {
+            if (index >= targets.length) {
+                addLog("批量档案调查完成。", { severity: 'success' });
+                return;
+            }
+
+            const batch = targets.slice(index, index + CONCURRENCY);
+            index += CONCURRENCY;
+
+            await Promise.all(batch.map(async (worker) => {
+                try {
+                    const resume = await generateWorkerResume(worker, state.aiProvider);
+                    if (resume) {
+                         setState(prev => {
+                            const newWorkers = prev.workers.map(w => {
+                                if (w.id === worker.id) {
+                                    const updated = { ...w, profile: { ...w.profile!, bio: resume } };
+                                    if (syncNetworkWorker) syncNetworkWorker(updated);
+                                    return updated;
+                                }
+                                return w;
+                            });
+                            return { ...prev, workers: newWorkers };
+                        });
+                    }
+                } catch (e) {
+                    console.error(`Failed to generate for ${worker.id}`, e);
+                } finally {
+                    setLoadingWorkerIds(prev => {
+                        const next = new Set(prev);
+                        next.delete(worker.id);
+                        return next;
+                    });
+                }
+            }));
+            
+            // Continue to next batch
+            await processBatch();
+        };
+
+        processBatch();
+
     }, [state.workers, state.aiProvider, setState, addLog, syncNetworkWorker]);
 
     const handleHireWorker = useCallback((id: string) => {
@@ -337,10 +415,12 @@ export function useWorkerManager(
     }, [setState, syncNetworkWorker]);
 
     return {
+        loadingWorkerIds, // EXPORT STATE
         handleRecruitWorker,
         handleHireWorker,
         handleInvestigateCandidate,
-        handleInvestigateWorker, // NEW EXPORT
+        handleInvestigateWorker,
+        handleGenerateAllResumes, // EXPORT ACTION
         handleAssignWorker,
         handleRemoveWorker, 
         handleAssignResident,

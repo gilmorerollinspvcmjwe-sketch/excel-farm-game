@@ -105,18 +105,31 @@ export const createPost = async (
         comments: [],
         timestamp: state.day,
         tags,
-        sentiment: 'NEUTRAL' 
+        sentiment: 'NEUTRAL',
+        hasTriggeredHerd: false // Init
     };
 
     // Fix payload for forced types if AI didn't generate it correctly
-    if (forcedType === 'VOTE' && !post.payload?.options) {
+    if (forcedType === 'VOTE' && (!post.payload?.options || post.payload.options.length < 2)) {
         post.payload = { options: ["赞成", "反对"] };
         post.content = post.content || "大家怎么看？";
     }
+    // Initialize vote counts if VOTE
+    if (post.type === 'VOTE' && post.payload?.options) {
+        post.payload.voteCounts = new Array(post.payload.options.length).fill(0);
+    }
+
     if (forcedType === 'GROUP_BUY' && !post.payload?.targetItem) {
         post.payload = { targetItem: "奶茶", cost: 15, currentParticipants: 1, maxParticipants: 10 };
         post.content = post.content || "下午茶拼单，有人来吗？";
     }
+    // Initialize participants for GROUP_BUY
+    if (post.type === 'GROUP_BUY' && post.payload) {
+        if (!post.payload.currentParticipants) post.payload.currentParticipants = 1;
+        if (!post.payload.maxParticipants) post.payload.maxParticipants = 10;
+        if (!post.payload.minParticipants) post.payload.minParticipants = 3;
+    }
+
     if (forcedType === 'HELP' && !post.payload?.reward) {
         post.payload = { reward: 50 };
         post.content = post.content || "江湖救急！";
@@ -150,15 +163,15 @@ const processInteractions = async (
     let updatedPosts = [...posts];
     
     // 1. Process New Posts specifically for HERD BEHAVIOR (SSR/UR)
-    // We iterate over the *new* posts (which are at the start of the array)
-    // To identify new posts, we can pass them in, but here we assume the top `potentialPosters.length` are candidates.
-    // Let's just check the top 5 recent posts for simplicity.
-    
     const recentSlice = updatedPosts.slice(0, 5);
     
     for (let i = 0; i < recentSlice.length; i++) {
         const post = recentSlice[i];
         
+        // Skip if already processed or anonymous
+        // FIX: Anonymous posts should not trigger herd behavior
+        if (post.hasTriggeredHerd || post.isAnonymous) continue;
+
         // Find author
         const author = state.workers.find(w => w.id === post.authorId);
         if (!author) continue;
@@ -177,7 +190,8 @@ const processInteractions = async (
                 authorName: f.name,
                 content: HERD_RESPONSES[Math.floor(Math.random() * HERD_RESPONSES.length)],
                 timestamp: state.day,
-                likes: Math.floor(Math.random() * 5)
+                likes: Math.floor(Math.random() * 5),
+                replies: []
             }));
 
             // Boost likes for SSR/UR posts
@@ -187,26 +201,24 @@ const processInteractions = async (
                 ...post,
                 comments: [...herdComments, ...post.comments],
                 likes: post.likes + extraLikes,
-                views: post.views + (herdSize * 10)
+                views: post.views + (herdSize * 10),
+                hasTriggeredHerd: true // Mark as processed
             };
         }
     }
 
     // 2. Standard Interaction (Lurkers on random posts)
-    // Select 1-2 workers who DID NOT post today to be "active lurkers"
     const lurkers = state.workers.filter(w => !potentialPosters.find(p => p.id === w.id));
     if (lurkers.length === 0) return updatedPosts;
 
     const activeLurkers = lurkers.sort(() => 0.5 - Math.random()).slice(0, 2);
 
     for (const worker of activeLurkers) {
-        // Pick a target post (recent ones preferred)
         const targetPostIdx = Math.floor(Math.random() * Math.min(10, updatedPosts.length));
         const targetPost = updatedPosts[targetPostIdx];
 
         if (!targetPost || targetPost.authorId === worker.id) continue;
 
-        // Interaction Check: 30% Comment, 50% Like, 20% Ignore
         const roll = Math.random();
         
         if (roll < 0.3) {
@@ -218,7 +230,8 @@ const processInteractions = async (
                     authorName: worker.name,
                     content: text,
                     timestamp: state.day,
-                    likes: 0
+                    likes: 0,
+                    replies: []
                 };
                 
                 updatedPosts[targetPostIdx] = {
@@ -267,12 +280,11 @@ export const processDailySocial = async (state: GameState, aiProvider: AIProvide
         }
     }
 
-    // 3. Generate Random Wildcard Post (One random type per day from a non-poster)
+    // 3. Generate Random Wildcard Post
     const wildCardWorker = activeWorkers.find(w => !potentialPosters.find(p => p.id === w.id));
     if (wildCardWorker) {
         const randomTypes: PostType[] = ['VOTE', 'GROUP_BUY', 'HELP', 'GOSSIP'];
         const forcedType = randomTypes[Math.floor(Math.random() * randomTypes.length)];
-        // Intent is somewhat irrelevant if forced type, use CONNECT
         try {
             const wildPost = await createPost(wildCardWorker, state, 'CONNECT', aiProvider, forcedType);
             newPosts.push(wildPost);
@@ -281,10 +293,8 @@ export const processDailySocial = async (state: GameState, aiProvider: AIProvide
         }
     }
 
-    // 4. Merge Posts & Process Interactions (Including Herd Behavior)
+    // 4. Merge Posts & Process Interactions
     let allPosts = [...newPosts, ...social.posts].slice(0, 200); 
-    
-    // Process Interactions
     allPosts = await processInteractions(state, potentialPosters, allPosts, aiProvider);
 
     const newUnread = social.unreadCount + newPosts.length;
@@ -319,7 +329,6 @@ export const processDailySocial = async (state: GameState, aiProvider: AIProvide
         }
     }
 
-    // Preserve followingIds
     return {
         ...social,
         posts: allPosts,
@@ -335,7 +344,13 @@ export const processDailySocial = async (state: GameState, aiProvider: AIProvide
 export const likePost = (social: SocialState, postId: string): SocialState => {
     const posts = social.posts.map(p => {
         if (p.id === postId) {
-            return { ...p, likes: p.likes + 1 };
+            // Toggle like
+            const liked = p.likedByPlayer;
+            return { 
+                ...p, 
+                likes: Math.max(0, p.likes + (liked ? -1 : 1)),
+                likedByPlayer: !liked
+            };
         }
         return p;
     });
@@ -351,7 +366,8 @@ export const addPlayerComment = (social: SocialState, postId: string, content: s
                 content: content,
                 isPlayer: true,
                 timestamp: Date.now(),
-                likes: 0
+                likes: 0,
+                replies: []
             };
             return { 
                 ...p, 
@@ -363,6 +379,90 @@ export const addPlayerComment = (social: SocialState, postId: string, content: s
     });
     return { ...social, posts };
 };
+
+export const replyToComment = (social: SocialState, postId: string, commentId: string, content: string, playerName: string): SocialState => {
+    const posts = social.posts.map(p => {
+        if (p.id === postId) {
+            const newComments = p.comments.map(c => {
+                if (c.id === commentId) {
+                    const reply: MoyuComment = {
+                        id: `reply-pl-${Date.now()}`,
+                        authorName: playerName,
+                        content: content,
+                        isPlayer: true,
+                        timestamp: Date.now(),
+                        likes: 0
+                    };
+                    return { ...c, replies: [...(c.replies || []), reply] };
+                }
+                return c;
+            });
+            return { ...p, comments: newComments };
+        }
+        return p;
+    });
+    return { ...social, posts };
+};
+
+export const likeComment = (social: SocialState, postId: string, commentId: string): SocialState => {
+    const posts = social.posts.map(p => {
+        if (p.id === postId) {
+            const newComments = p.comments.map(c => {
+                if (c.id === commentId) {
+                    return { ...c, likes: c.likes + 1 };
+                }
+                return c;
+            });
+            return { ...p, comments: newComments };
+        }
+        return p;
+    });
+    return { ...social, posts };
+};
+
+export const castVote = (social: SocialState, postId: string, optionIndex: number): SocialState => {
+    const posts = social.posts.map(p => {
+        if (p.id === postId && p.type === 'VOTE' && p.payload && p.payload.voteCounts) {
+            if (p.payload.userVotedIndex !== undefined) return p; // Already voted
+
+            const newCounts = [...p.payload.voteCounts];
+            if (newCounts[optionIndex] !== undefined) {
+                newCounts[optionIndex]++;
+            }
+            return {
+                ...p,
+                payload: {
+                    ...p.payload,
+                    voteCounts: newCounts,
+                    userVotedIndex: optionIndex
+                }
+            };
+        }
+        return p;
+    });
+    return { ...social, posts };
+};
+
+export const joinGroupBuy = (social: SocialState, postId: string): SocialState => {
+    const posts = social.posts.map(p => {
+        if (p.id === postId && p.type === 'GROUP_BUY' && p.payload) {
+            if (p.payload.hasJoined) return p; // Already joined
+            if ((p.payload.currentParticipants || 0) >= (p.payload.maxParticipants || 10)) return p; // Full
+
+            return {
+                ...p,
+                payload: {
+                    ...p.payload,
+                    currentParticipants: (p.payload.currentParticipants || 0) + 1,
+                    hasJoined: true
+                }
+            };
+        }
+        return p;
+    });
+    return { ...social, posts };
+};
+
 
 export const toggleFollowWorker = (social: SocialState, workerId: string): SocialState => {
     const current = social.followingIds || [];
@@ -391,10 +491,11 @@ export const createPlayerPost = (social: SocialState, content: string, playerNam
         likes: 0,
         views: 0,
         comments: [],
-        timestamp: Date.now(), // Realtimeish
+        timestamp: Date.now(), 
         tags: ['#老板发言'],
         sentiment: 'NEUTRAL',
-        isAnonymous: false
+        isAnonymous: false,
+        hasTriggeredHerd: false
     };
 
     return {

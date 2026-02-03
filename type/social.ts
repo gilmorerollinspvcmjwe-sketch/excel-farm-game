@@ -26,6 +26,7 @@ export interface MoyuComment {
   isPlayer?: boolean;
   timestamp: number; // Game Day or Tick
   likes: number;
+  replies?: MoyuComment[]; // NEW: Nested replies
 }
 
 export interface MoyuPost {
@@ -46,14 +47,20 @@ export interface MoyuPost {
   payload?: {
       // For VOTE
       options?: string[];
-      votes?: number[]; // Mock vote counts
+      voteCounts?: number[]; // Index mapped to options
+      userVotedIndex?: number; // Tracks player choice
+      
       // For GROUP_BUY
       targetItem?: string;
-      currentParticipants?: number;
-      maxParticipants?: number;
       cost?: number;
+      minParticipants?: number;
+      maxParticipants?: number;
+      currentParticipants?: number;
+      hasJoined?: boolean; // Tracks player participation
+
       // For HELP
       reward?: number;
+      isSolved?: boolean;
   };
 
   isAnonymous?: boolean; // For GOSSIP
@@ -67,6 +74,10 @@ export interface MoyuPost {
   timestamp: number;   // Game Day
   tags: string[];      // e.g. ["#WorkLife", "#Salary"]
   sentiment: 'POSITIVE' | 'NEGATIVE' | 'NEUTRAL';
+  
+  // Logic Flags
+  hasTriggeredHerd?: boolean; // Prevent repeating herd comments
+  likedByPlayer?: boolean; // NEW: Track player like status
 }
 
 export interface TrendingTopic {
