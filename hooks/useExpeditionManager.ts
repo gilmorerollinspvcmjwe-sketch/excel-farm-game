@@ -1,7 +1,7 @@
 
 import React, { useCallback } from 'react';
 import { GameState, Expedition, ExpeditionStatus, WorkerData, ItemType, DungeonDifficulty } from '../types';
-import { DUNGEONS } from '../../data/dungeons';
+import { DUNGEONS } from '../data/dungeons';
 import { createInitialRPGData } from '../systems/rpg/rpgSystem';
 import { createCombatEntityFromWorker } from '../systems/rpg/combatUtils';
 import { addToInventory, deductStamina, consumeFromInventory } from '../systems/actions/utils';
