@@ -1,9 +1,9 @@
 
 import React from 'react';
 import { NetworkState, MapOverlay } from '../../types';
-import { ChevronLeft, ChevronRight, Plus, Check, Loader2, PieChart, LayoutGrid, ArrowRightLeft, Bot, ZoomIn, ZoomOut, Minus, Map as MapIcon, Layers, Sprout, Pickaxe, Shield, Box, Compass, Anvil } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Check, Loader2, PieChart, LayoutGrid, ArrowRightLeft, Bot, ZoomIn, ZoomOut, Minus, Map as MapIcon, Layers, Sprout, Pickaxe, Shield, Box, Compass, Anvil, MessageCircle } from 'lucide-react';
 
-export type SheetView = 'DASHBOARD' | 'MAP' | 'EXCHANGE' | 'MANAGEMENT' | 'EXPLORATION' | 'SMITHY';
+export type SheetView = 'DASHBOARD' | 'MAP' | 'EXCHANGE' | 'MANAGEMENT' | 'EXPLORATION' | 'SMITHY' | 'STAFF' | 'COMMUNITY';
 
 interface SheetTabsProps {
     activeView: SheetView;
@@ -58,11 +58,12 @@ export const SheetTabs: React.FC<SheetTabsProps> = ({
             </div>
 
             <div className="flex items-end gap-1 h-full pt-1">
-                {renderTab('DASHBOARD', 'Sheet1 (报表)', <PieChart size={12} />, 'text-blue-700')}
-                {renderTab('MAP', 'Sheet2 (世界)', <LayoutGrid size={12} />, 'text-[#217346]')}
-                {renderTab('EXCHANGE', 'Sheet3 (市场)', <ArrowRightLeft size={12} />, 'text-amber-700')}
-                {renderTab('EXPLORATION', 'Sheet4 (探险)', <Compass size={12} />, 'text-purple-700')}
-                {renderTab('SMITHY', 'Sheet5 (打造)', <Anvil size={12} />, 'text-slate-700')}
+                {renderTab('DASHBOARD', ' 报表', <PieChart size={12} />, 'text-blue-700')}
+                {renderTab('MAP', '世界', <LayoutGrid size={12} />, 'text-[#217346]')}
+                {renderTab('EXCHANGE', '市场', <ArrowRightLeft size={12} />, 'text-amber-700')}
+                {renderTab('EXPLORATION', '探险', <Compass size={12} />, 'text-purple-700')}
+                {renderTab('SMITHY', '打造', <Anvil size={12} />, 'text-slate-700')}
+                {renderTab('COMMUNITY', '内网', <MessageCircle size={12} />, 'text-pink-600')}
                 
                 {networkState.isConnected && (
                     <button 

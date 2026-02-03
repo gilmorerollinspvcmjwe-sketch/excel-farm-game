@@ -110,6 +110,14 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
     // RPG System
     activeExpeditions: [],
 
+    // Social System
+    social: {
+        posts: [],
+        trending: [],
+        unreadCount: 0,
+        lastUpdateDay: 0
+    },
+
     network: NetworkSystem.initialNetworkState,
     mapConfig: config,
     hasBase: false,
@@ -326,10 +334,21 @@ export function useGameInit() {
         // Ensure equipment vault is initialized if loading old save
         const equipment = saveData.resources?.equipment || [];
 
+        // Fix: Explicitly merge social state to ensure arrays exist
+        const mergedSocial = {
+            posts: [],
+            trending: [],
+            unreadCount: 0,
+            lastUpdateDay: 0,
+            ...(base.social || {}),
+            ...(saveData.social || {})
+        };
+
         const restoredState: GameState = {
             ...base,
             ...saveData,
             resources: { ...base.resources, ...saveData.resources, equipment },
+            social: mergedSocial,
             gamePhase: GamePhase.PLAYING,
             network: preservedNetwork,
             playerId: state.playerId, 

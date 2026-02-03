@@ -20,12 +20,13 @@ import { FacilityManager } from './components/screens/FacilityManager';
 import { StaffView } from './components/screens/StaffView';
 import { ExplorationView } from './components/screens/ExplorationView';
 import { SmithyView } from './components/screens/SmithyView'; 
+import { SocialMediaView } from './components/screens/SocialMediaView'; // NEW
 import { SeasonalReport } from './components/ui/SeasonalReport'; 
 import { QuestLog } from './components/ui/QuestLog'; 
 import { BossModeOverlay } from './components/ui/BossModeOverlay'; 
 import { ShareModal } from './components/ui/ShareModal'; 
 import { TutorialOverlay } from './components/ui/TutorialOverlay'; 
-import { DayTransitionOverlay } from './components/ui/DayTransitionOverlay'; // NEW
+import { DayTransitionOverlay } from './components/ui/DayTransitionOverlay'; 
 import { loadGameConfig } from './services/configService';
 import { onAuthStateChange } from './services/authService'; 
 import { Loader2 } from 'lucide-react';
@@ -67,8 +68,8 @@ export default function App() {
     handleFireWorker, 
     handleManualFeed,
     handleHireWorker,
-    handleInvestigateCandidate, // NEW
-    handleInvestigateWorker, // NEW EXPORT for existing workers
+    handleInvestigateCandidate, 
+    handleInvestigateWorker, 
     handlePraiseWorker,
     handleEquipItem, 
     handleUnequipItem, 
@@ -97,12 +98,15 @@ export default function App() {
     handleEvictResident,
     handleRelocateStart,
     handleUpgrade,
-    handleAssist, // NEW: Manual Assist
+    handleAssist, 
     handleAllocateAttribute,
+    handleLikePost, 
+    handleReadPosts, 
+    handlePostComment, 
     setOverlayMode,
     addLog, 
     setState,
-    transitionStage // Get transition state
+    transitionStage 
   } = useGameState();
 
   const [activeView, setActiveView] = useState<SheetView | 'STAFF'>('MAP'); 
@@ -246,8 +250,6 @@ export default function App() {
 
   // WRAPPER FOR CELL CLICK
   const onMapCellClick = (x: number, y: number, isMultiSelect: boolean) => {
-      // NOTE: Automatic view switching removed to allow Sidebar to show.
-      // Sidebar now contains "Enter" buttons for Smithy/Ops.
       handleCellClick(x, y, isMultiSelect);
   }
 
@@ -269,7 +271,7 @@ export default function App() {
         <MainMenu 
             onNewGame={() => setGamePhase(GamePhase.GAME_SETUP)} 
             onLoadGame={hydrateGame}
-            version="v1.3.4 (RPG Alpha 2)" 
+            version="v1.3.5 (Social Update)" 
             aiProvider={state.aiProvider}
             setAIProvider={setAIProvider}
             onMultiplayer={() => setGamePhase(GamePhase.LOBBY)} 
@@ -406,7 +408,6 @@ export default function App() {
         hasBase={state.hasBase}
         onViewChange={(view) => setActiveView(view as any)} 
         activeView={activeView} 
-        // NEW: Handler for opening boxes
         onOpenBox={(itemId) => {
             const res = openLootBox(state, itemId);
             if (res.success) {
@@ -548,7 +549,7 @@ export default function App() {
                 onEquipItem={handleEquipItem}
                 onUnequipItem={handleUnequipItem}
                 onAllocateAttribute={handleAllocateAttribute}
-                onInvestigateWorker={handleInvestigateWorker} // Pass new handler
+                onInvestigateWorker={handleInvestigateWorker} 
                 onJumpToCell={(id: string) => {
                     setPendingJumpId(id);
                     setActiveView('MAP');
@@ -569,18 +570,33 @@ export default function App() {
                 state={state} 
                 setState={setState} 
                 addLog={addLog}
-                onCraft={handleCraft} // Pass handleCraft to Smithy
+                onCraft={handleCraft} 
+            />
+        </div>
+
+        {/* NEW: SOCIAL MEDIA VIEW */}
+        <div className={`w-full h-full ${activeView === 'COMMUNITY' ? 'block' : 'hidden'}`}>
+            <SocialMediaView 
+                social={state.social}
+                onLikePost={handleLikePost}
+                onReadPosts={handleReadPosts}
+                onCommentPost={handlePostComment}
             />
         </div>
         
-        {state.gamePhase === GamePhase.PLAYING && activeView !== 'EXPLORATION' && activeView !== 'SMITHY' && (
+        {state.gamePhase === GamePhase.PLAYING && activeView !== 'EXPLORATION' && activeView !== 'SMITHY' && activeView !== 'COMMUNITY' && (
             <ChatBox 
               logs={state.logs} 
+              social={state.social}
               onJumpToCell={(id) => {
                   setPendingJumpId(id);
                   setActiveView('MAP');
               }}
               onJumpToWorker={(id) => setActiveView('STAFF')}
+              onLikePost={handleLikePost}
+              onReadPosts={handleReadPosts}
+              onCommentPost={handlePostComment}
+              onSwitchToSocialView={() => setActiveView('COMMUNITY')}
             />
         )}
 

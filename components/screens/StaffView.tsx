@@ -20,7 +20,7 @@ import { Avatar } from '../ui/Avatar';
 import { calculateCombatStats, createInitialRPGData } from '../../systems/rpg/rpgSystem';
 import { getNextLevelXp } from '../../systems/rpg/levelingSystem';
 import { calculateWorkerSalary } from '../../systems/workers/utils';
-import { StaffNarrativeTab } from './staff/StaffNarrativeTab'; // Import new component
+import { StaffNarrativeTab } from './staff/StaffNarrativeTab'; 
 
 type OpsTab = 'SUPPLY' | 'EQUIP' | 'LOGS' | 'ARCHIVE';
 type LogsSubTab = 'ATTR' | 'DIARY';

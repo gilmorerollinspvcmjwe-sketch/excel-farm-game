@@ -36,6 +36,7 @@ import { useClipboard } from './useClipboard';
 import { useAIEvents } from './useAIEvents';
 import { useNetworkSync } from './useNetworkSync';
 import { useGameLoop } from './useGameLoop';
+import { useMoyuManager } from './useMoyuManager'; // NEW IMPORT
 
 export function useGameState() {
     const { state, setState, initializeGame, startTutorial, hydrateGame, setGamePhase, setAIProvider } = useGameInit();
@@ -72,7 +73,10 @@ export function useGameState() {
     // 3. AI Atmospheric Events
     useAIEvents(state, setState);
 
-    // 4. Multiplayer Actions (Join/Create)
+    // 4. Social System (Moyu Circle) - NEW
+    const { handleLikePost, handleReadPosts, handlePostComment } = useMoyuManager(state, setState, addLog);
+
+    // 5. Multiplayer Actions (Join/Create)
     const { handleCreateRoom, handleJoinRoom, handleHoverCell, handleLeaveRoom, fetchRooms, publicRooms, lastSession } = useMultiplayer(
         state,
         setState,
@@ -80,7 +84,7 @@ export function useGameState() {
         initializeGame
     );
 
-    // 5. Specific Managers
+    // 6. Specific Managers
     const { handleCreateZone, handleUpdateZonePolicy, handleMergeBuildings, handleSplit } = useZoneManager(state, setState, addLog, syncNetworkCell);
     const { handleBuild, handlePlant, handleHarvest, selectTool, selectSeed, handleSetHotbarSlot } = usePlayerTools(setState, addLog);
     
@@ -331,6 +335,9 @@ export function useGameState() {
         handleAllocateAttribute,
         handleInvestigateCandidate, 
         handleInvestigateWorker, // Add this
+        handleLikePost, // Social
+        handleReadPosts, // Social
+        handlePostComment, // Social Export
         handleJumpToCell: (id: any) => {
              const element = document.getElementById(`cell-${id}`);
              if (element) element.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -366,6 +373,8 @@ export function useGameState() {
         setOverlayMode: (mode: MapOverlay) => setState(prev => ({ ...prev, overlayMode: mode })),
         addLog, 
         setState,
-        transitionStage
+        transitionStage,
+        handleCopy, // Export Clipboard
+        handlePaste // Export Clipboard
     };
 }

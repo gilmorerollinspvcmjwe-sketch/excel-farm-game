@@ -100,7 +100,7 @@ const fetchOpenAICompatible = async (provider: AIProvider, prompt: string, jsonM
 };
 
 // HELPER: Unified Generation
-const generateContent = async (prompt: string, provider: AIProvider = AIProvider.DEEPSEEK, jsonMode: boolean = false): Promise<string> => {
+export const generateContent = async (prompt: string, provider: AIProvider = AIProvider.DEEPSEEK, jsonMode: boolean = false): Promise<string> => {
     // GEMINI
     if (provider === AIProvider.GEMINI) {
         // GUIDELINE: Always use const ai = new GoogleGenAI({apiKey: process.env.API_KEY});.

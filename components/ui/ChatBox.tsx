@@ -1,18 +1,22 @@
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { LogEntry } from '../../types';
-import { Bell, ChevronDown, ChevronUp, AlertTriangle, Info, Sparkles, Navigation2, GripHorizontal } from 'lucide-react';
+import { LogEntry, SocialState } from '../../types';
+import { Bell, ChevronDown, ChevronUp, AlertTriangle, Info, Sparkles, Navigation2, MessageCircle } from 'lucide-react';
 
 interface ChatBoxProps {
     logs: LogEntry[];
+    social: SocialState;
     onJumpToCell?: (cellId: string) => void;
     onJumpToWorker?: (workerId: string) => void;
+    onLikePost: (postId: string) => void;
+    onReadPosts: () => void;
+    onCommentPost?: (postId: string, content: string, alias: string) => void;
+    onSwitchToSocialView?: () => void; // New prop to switch tab
 }
 
-export const ChatBox: React.FC<ChatBoxProps> = ({ logs, onJumpToCell, onJumpToWorker }) => {
+export const ChatBox: React.FC<ChatBoxProps> = ({ logs, social, onJumpToCell, onSwitchToSocialView }) => {
     const [isCollapsed, setIsCollapsed] = useState(false);
-    // Reduced default height to approx 120px (Header 40px + ~3 lines of 24px + padding)
-    const [height, setHeight] = useState(120);
+    const [height, setHeight] = useState(300); // Shorter default
     const [isResizing, setIsResizing] = useState(false);
     
     const scrollRef = useRef<HTMLDivElement>(null);
@@ -22,8 +26,6 @@ export const ChatBox: React.FC<ChatBoxProps> = ({ logs, onJumpToCell, onJumpToWo
     useEffect(() => {
         const handleMouseMove = (e: MouseEvent) => {
             if (isResizing && containerRef.current) {
-                // Calculate new height: Window Height - Mouse Y (since it's anchored to bottom)
-                // Need to offset by container bottom relative to viewport, but since it's bottom:0 fixed, it's easier.
                 const newHeight = window.innerHeight - e.clientY;
                 if (newHeight > 100 && newHeight < 600) {
                     setHeight(newHeight);
@@ -46,7 +48,7 @@ export const ChatBox: React.FC<ChatBoxProps> = ({ logs, onJumpToCell, onJumpToWo
         };
     }, [isResizing]);
 
-    // 计算置顶日志和普通日志
+    // Logs processing
     const { stickyLogs, normalLogs } = useMemo(() => {
         const sticky = logs.filter(l => l.isSticky || l.severity === 'critical');
         const normal = logs.filter(l => !l.isSticky && l.severity !== 'critical');
@@ -55,7 +57,7 @@ export const ChatBox: React.FC<ChatBoxProps> = ({ logs, onJumpToCell, onJumpToWo
 
     const criticalCount = logs.filter(l => l.severity === 'critical').length;
 
-    // Auto scroll to bottom when new logs arrive (if not collapsed)
+    // Auto scroll logs
     useEffect(() => {
         if (scrollRef.current && !isCollapsed) {
             scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -80,14 +82,6 @@ export const ChatBox: React.FC<ChatBoxProps> = ({ logs, onJumpToCell, onJumpToWo
         }
     };
 
-    const handleLogClick = (log: LogEntry) => {
-        if (log.cellId && onJumpToCell) {
-            onJumpToCell(log.cellId);
-        } else if (log.workerId && onJumpToWorker) {
-            onJumpToWorker(log.workerId);
-        }
-    };
-
     return (
         <div 
             ref={containerRef}
@@ -108,72 +102,88 @@ export const ChatBox: React.FC<ChatBoxProps> = ({ logs, onJumpToCell, onJumpToWo
             )}
 
             {/* Header / Collapse Bar */}
-            <div 
-                className={`flex justify-between items-center px-3 py-1 cursor-pointer hover:bg-gray-200 select-none h-10 flex-shrink-0
-                    ${isCollapsed && criticalCount > 0 ? 'bg-red-500 text-white' : 'bg-gray-100'}
-                    ${!isCollapsed ? 'rounded-tr-xl' : ''}
-                `}
-                onClick={() => setIsCollapsed(!isCollapsed)}
-            >
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider">
-                    <Bell size={14} />
-                    {isCollapsed ? (criticalCount > 0 ? `警告：${criticalCount} 个待处理事项` : (logs[0]?.message || "就绪")) : "生产看板与系统日志"}
-                </div>
-                <div className="flex items-center gap-2">
-                    {criticalCount > 0 && isCollapsed && <span className="bg-white text-red-500 text-[10px] px-1.5 rounded-full font-bold">!</span>}
-                    {isCollapsed ? <ChevronUp size={16}/> : <ChevronDown size={16}/>}
-                </div>
-            </div>
-
-            {/* Content */}
-            {!isCollapsed && (
-                <div className="flex-1 overflow-hidden flex flex-col bg-gray-50 h-full">
-                    {/* Sticky / Critical Area */}
-                    {stickyLogs.length > 0 && (
-                        <div className="bg-red-50/50 border-b border-red-100 max-h-[30%] overflow-y-auto custom-scrollbar shadow-inner flex-shrink-0">
-                            <div className="px-2 py-1 text-[9px] font-bold text-red-400 uppercase tracking-tighter">待办事项 / 置顶</div>
-                            {stickyLogs.map(log => (
-                                <div 
-                                    key={log.id} 
-                                    onClick={() => handleLogClick(log)}
-                                    className={`group px-3 py-2 text-xs border-b border-red-100 cursor-pointer hover:bg-red-100 transition-colors flex items-start gap-2 ${getSeverityStyles(log.severity)}`}
-                                >
-                                    {getIcon(log.severity)}
-                                    <div className="flex-1">
-                                        <span className="text-[9px] opacity-60 font-mono mr-2">[{log.timestamp}]</span>
-                                        {log.message}
-                                    </div>
-                                    {(log.cellId || log.workerId) && <Navigation2 size={10} className="text-red-400 opacity-0 group-hover:opacity-100 transition-opacity mt-1" />}
-                                </div>
-                            ))}
+            <div className="flex flex-col h-full overflow-hidden">
+                <div 
+                    className={`flex justify-between items-center px-2 cursor-pointer hover:bg-gray-100 select-none h-10 flex-shrink-0 border-b border-gray-200 bg-gray-50
+                        ${!isCollapsed ? 'rounded-tr-xl' : ''}
+                    `}
+                    onClick={() => setIsCollapsed(!isCollapsed)}
+                >
+                    <div className="flex gap-3 items-center">
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-gray-700">
+                            <Bell size={12}/> 系统日志
+                            {criticalCount > 0 && <span className="bg-red-500 text-white text-[9px] px-1 rounded-full">{criticalCount}</span>}
                         </div>
-                    )}
-
-                    {/* Normal Scroll Area */}
-                    <div className="flex-1 overflow-y-auto p-2 space-y-1 custom-scrollbar" ref={scrollRef}>
-                        {normalLogs.length > 0 ? (
-                            [...normalLogs].reverse().map((log) => (
-                                <div 
-                                    key={log.id} 
-                                    onClick={() => handleLogClick(log)}
-                                    className={`group flex items-start gap-2 p-2 text-xs rounded transition-all border border-transparent hover:shadow-sm ${getSeverityStyles(log.severity)} ${log.cellId || log.workerId ? 'cursor-pointer hover:border-gray-300' : ''}`}
-                                >
-                                    {getIcon(log.severity)}
-                                    <div className="flex-1">
-                                        <div className="flex justify-between items-center mb-0.5 opacity-60">
-                                            <span className="text-[9px] font-mono">[{log.timestamp}]</span>
-                                            {(log.cellId || log.workerId) && <Navigation2 size={10} className="group-hover:text-blue-500" />}
-                                        </div>
-                                        <div className="leading-relaxed">{log.message}</div>
-                                    </div>
-                                </div>
-                            ))
-                        ) : (
-                            <div className="text-gray-400 text-xs italic p-4 text-center">系统运行正常，暂无消息。</div>
+                        
+                        {/* Social Notification Pill */}
+                        {social.unreadCount > 0 && (
+                            <button 
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (onSwitchToSocialView) onSwitchToSocialView();
+                                }}
+                                className="flex items-center gap-1 bg-pink-100 text-pink-600 px-2 py-0.5 rounded-full text-[9px] font-bold hover:bg-pink-200 transition-colors animate-pulse"
+                            >
+                                <MessageCircle size={10}/> {social.unreadCount} 条新动态
+                            </button>
                         )}
                     </div>
+
+                    <div className="flex items-center gap-2 pr-1 h-full">
+                        {isCollapsed ? <ChevronUp size={16} className="text-gray-500"/> : <ChevronDown size={16} className="text-gray-500"/>}
+                    </div>
                 </div>
-            )}
+
+                {/* Content Body */}
+                {!isCollapsed && (
+                    <div className="flex-1 overflow-hidden bg-gray-50 relative flex flex-col">
+                        
+                        {/* Sticky Logs */}
+                        {stickyLogs.length > 0 && (
+                            <div className="bg-red-50/50 border-b border-red-100 max-h-[30%] overflow-y-auto custom-scrollbar shadow-inner flex-shrink-0">
+                                <div className="px-2 py-1 text-[9px] font-bold text-red-400 uppercase tracking-tighter">待办事项 / 置顶</div>
+                                {stickyLogs.map(log => (
+                                    <div 
+                                        key={log.id} 
+                                        onClick={() => log.cellId && onJumpToCell && onJumpToCell(log.cellId)}
+                                        className={`group px-3 py-2 text-xs border-b border-red-100 cursor-pointer hover:bg-red-100 transition-colors flex items-start gap-2 ${getSeverityStyles(log.severity)}`}
+                                    >
+                                        {getIcon(log.severity)}
+                                        <div className="flex-1">
+                                            <span className="text-[9px] opacity-60 font-mono mr-2">[{log.timestamp}]</span>
+                                            {log.message}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
+                        {/* Normal Logs */}
+                        <div className="flex-1 overflow-y-auto p-2 space-y-1 custom-scrollbar" ref={scrollRef}>
+                            {normalLogs.length > 0 ? (
+                                [...normalLogs].reverse().map((log) => (
+                                    <div 
+                                        key={log.id} 
+                                        onClick={() => log.cellId && onJumpToCell && onJumpToCell(log.cellId)}
+                                        className={`group flex items-start gap-2 p-2 text-xs rounded transition-all border border-transparent hover:shadow-sm ${getSeverityStyles(log.severity)} ${log.cellId || log.workerId ? 'cursor-pointer hover:border-gray-300' : ''}`}
+                                    >
+                                        {getIcon(log.severity)}
+                                        <div className="flex-1">
+                                            <div className="flex justify-between items-center mb-0.5 opacity-60">
+                                                <span className="text-[9px] font-mono">[{log.timestamp}]</span>
+                                                {(log.cellId || log.workerId) && <Navigation2 size={10} className="group-hover:text-blue-500" />}
+                                            </div>
+                                            <div className="leading-relaxed">{log.message}</div>
+                                        </div>
+                                    </div>
+                                ))
+                            ) : (
+                                <div className="text-gray-400 text-xs italic p-4 text-center">系统运行正常，暂无消息。</div>
+                            )}
+                        </div>
+                    </div>
+                )}
+            </div>
         </div>
     );
 };

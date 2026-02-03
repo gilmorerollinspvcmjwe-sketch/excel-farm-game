@@ -6,6 +6,7 @@ import { LogEntry, WorkerData, NetworkState, AIModPack, EnvironmentState, Effect
 import { QuestInstance } from './quests';
 import { MapConfig } from './map';
 import { Expedition } from './rpg';
+import { SocialState } from './social';
 
 export interface ClipboardContent {
     width: number;
@@ -52,6 +53,9 @@ export interface GameState {
 
   // --- RPG SYSTEM (NEW) ---
   activeExpeditions: Expedition[];
+
+  // --- SOCIAL SYSTEM (NEW) ---
+  social: SocialState;
 
   network: NetworkState;
   activeMods: AIModPack[];
