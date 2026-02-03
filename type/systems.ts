@@ -133,6 +133,7 @@ export interface WorkerData {
   
   gender: '男' | '女';
   age: number;
+  birthday?: { season: SeasonType, day: number }; // NEW: Birthday
   height: number; 
   weight: number; 
   hairColor: string;

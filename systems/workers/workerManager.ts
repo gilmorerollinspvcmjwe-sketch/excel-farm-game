@@ -1,5 +1,5 @@
 
-import { GameState, WorkerData, ItemType, CellType, ItemCategory, FoodTag, WorkerRarity, WorkerProfile } from '../../types';
+import { GameState, WorkerData, ItemType, CellType, ItemCategory, FoodTag, WorkerRarity, WorkerProfile, SeasonType } from '../../types';
 import { ITEMS } from '../../data/items';
 import { BIO_DATA, getRandomTrait, PERSONALITY_DEFS } from '../../data/traits';
 import { calculateMaxSatiety, getRandomPersonality, getRandomFood, calculateWorkerSalary } from './utils';
@@ -59,6 +59,7 @@ export const generateCandidates = (count: number, day: number, tavernLevel: numb
 
     const dialectKeys = Object.keys(DIALECTS);
     const goalKeys = Object.keys(LIFE_GOALS);
+    const seasons: SeasonType[] = [SeasonType.SPRING, SeasonType.SUMMER, SeasonType.AUTUMN, SeasonType.WINTER];
 
     for (let i = 0; i < count; i++) {
         // 1. Roll Rarity
@@ -70,18 +71,29 @@ export const generateCandidates = (count: number, day: number, tavernLevel: numb
         
         const config = RARITY_CONFIG[rarity];
 
-        // 2. Roll Basic Info
+        // 2. Roll Basic Info (Updated Naming Logic)
         const gender = Math.random() > 0.5 ? '男' : '女';
-        const lastName = BIO_DATA.lastNames[Math.floor(Math.random() * BIO_DATA.lastNames.length)];
-        const firstName = gender === '男' 
-            ? BIO_DATA.firstNames.male[Math.floor(Math.random() * BIO_DATA.firstNames.male.length)]
-            : BIO_DATA.firstNames.female[Math.floor(Math.random() * BIO_DATA.firstNames.female.length)];
+        const surname = pickRandom(BIO_DATA.surnames);
+        
+        const isDoubleName = Math.random() > 0.5;
+        const namePool = gender === '男' 
+            ? (isDoubleName ? BIO_DATA.male.double : BIO_DATA.male.single)
+            : (isDoubleName ? BIO_DATA.female.double : BIO_DATA.female.single);
+        
+        const givenName = pickRandom(namePool);
+        const name = `${surname}${givenName}`;
         
         const age = Math.floor(Math.random() * (55 - 18) + 18);
         const height = gender === '男' ? Math.floor(Math.random() * (190 - 165) + 165) : Math.floor(Math.random() * (175 - 150) + 150);
         const weight = Math.floor((height - 100) * (Math.random() * 0.4 + 0.8));
         const hairColor = BIO_DATA.hairColors[Math.floor(Math.random() * BIO_DATA.hairColors.length)];
         
+        // Birthday Logic
+        const birthday = {
+            season: pickRandom(seasons),
+            day: Math.floor(Math.random() * 10) + 1 // Assuming 10 days per season
+        };
+
         // 3. Traits (Min to maxTraits)
         // Ensure higher rarities have minimum traits
         let minTraits = 0;
@@ -126,7 +138,7 @@ export const generateCandidates = (count: number, day: number, tavernLevel: numb
 
         candidates.push({
             id: `WK-${Date.now()}-${i}`,
-            name: `${lastName}${firstName}`,
+            name,
             assignedCellId: null,
             homeCellId: null,
             personality,
@@ -134,6 +146,7 @@ export const generateCandidates = (count: number, day: number, tavernLevel: numb
             profile, // NEW: Profile with MBTI
             gender,
             age,
+            birthday, // NEW: Birthday
             height,
             weight,
             hairColor,

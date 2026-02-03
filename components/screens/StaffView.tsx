@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { WorkerData, ResourceState, ItemType, ItemCategory, CellType, WorkerEquipment, EquipmentInstance, BaseStats, WorkerRarity } from '../../types';
+import { WorkerData, ResourceState, ItemType, ItemCategory, CellType, WorkerEquipment, EquipmentInstance, BaseStats, WorkerRarity, SeasonType } from '../../types';
 import { ITEMS } from '../../data/items';
 import { EQUIPMENT_DEFS } from '../../data/equipment';
 import { TRAITS, PERSONALITY_DEFS } from '../../data/traits';
@@ -14,7 +14,7 @@ import {
     Trophy, Briefcase, Home, Navigation, ChevronRight, BarChart3, Package, Settings2,
     Dna, Swords, History, TrendingUp, Activity, PlusCircle, Coins, MapPin, Tag, MessageSquare,
     FileText, Quote, Key, Search, Loader2, Lock, Sparkles, MessageCircle, Flag, ScrollText, HeartHandshake,
-    Wand2
+    Wand2, Cake
 } from 'lucide-react';
 import { DynamicIcon } from '../Icons';
 import { Avatar } from '../ui/Avatar'; 
@@ -22,6 +22,7 @@ import { calculateCombatStats, createInitialRPGData } from '../../systems/rpg/rp
 import { getNextLevelXp } from '../../systems/rpg/levelingSystem';
 import { calculateWorkerSalary } from '../../systems/workers/utils';
 import { StaffNarrativeTab } from './staff/StaffNarrativeTab'; 
+import { getSeasonName } from '../../systems/environmentSystem';
 
 type OpsTab = 'SUPPLY' | 'EQUIP' | 'LOGS' | 'ARCHIVE';
 type LogsSubTab = 'ATTR' | 'DIARY';
@@ -340,6 +341,14 @@ export const StaffView: React.FC<any> = ({
                                         <span className="text-slate-500">年龄 / 性别</span>
                                         <span className="font-bold text-slate-700">{selectedWorker.age}岁 · {selectedWorker.gender}</span>
                                     </div>
+                                    {selectedWorker.birthday && (
+                                        <div className="flex justify-between items-center text-xs">
+                                            <span className="text-slate-500">生日</span>
+                                            <span className="font-bold text-pink-600 flex items-center gap-1">
+                                                <Cake size={12}/> {getSeasonName(selectedWorker.birthday.season)} {selectedWorker.birthday.day}日
+                                            </span>
+                                        </div>
+                                    )}
                                     <div className="flex justify-between items-center text-xs">
                                         <span className="text-slate-500">每日薪资</span>
                                         <span className="font-bold text-amber-600 flex items-center gap-1"><Coins size={12}/> ${calculateWorkerSalary(selectedWorker)}</span>
