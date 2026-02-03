@@ -58,12 +58,12 @@ export const SheetTabs: React.FC<SheetTabsProps> = ({
             </div>
 
             <div className="flex items-end gap-1 h-full pt-1">
-                {renderTab('DASHBOARD', ' 报表', <PieChart size={12} />, 'text-blue-700')}
-                {renderTab('MAP', '世界', <LayoutGrid size={12} />, 'text-[#217346]')}
-                {renderTab('EXCHANGE', '市场', <ArrowRightLeft size={12} />, 'text-amber-700')}
-                {renderTab('EXPLORATION', '探险', <Compass size={12} />, 'text-purple-700')}
-                {renderTab('SMITHY', '打造', <Anvil size={12} />, 'text-slate-700')}
-                {renderTab('COMMUNITY', '内网', <MessageCircle size={12} />, 'text-pink-600')}
+                {renderTab('DASHBOARD', ' 数据表', <PieChart size={12} />, 'text-blue-700')}
+                {renderTab('MAP', '主世界', <LayoutGrid size={12} />, 'text-[#217346]')}
+                {renderTab('EXCHANGE', '大市场', <ArrowRightLeft size={12} />, 'text-amber-700')}
+                {renderTab('EXPLORATION', '探险队', <Compass size={12} />, 'text-purple-700')}
+                {renderTab('SMITHY', '打铁铺', <Anvil size={12} />, 'text-slate-700')}
+                {renderTab('COMMUNITY', '摸摸圈', <MessageCircle size={12} />, 'text-pink-600')}
                 
                 {networkState.isConnected && (
                     <button 
