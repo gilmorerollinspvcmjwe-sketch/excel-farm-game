@@ -115,7 +115,8 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
         posts: [],
         trending: [],
         unreadCount: 0,
-        lastUpdateDay: 0
+        lastUpdateDay: 0,
+        followingIds: []
     },
 
     network: NetworkSystem.initialNetworkState,
@@ -340,6 +341,7 @@ export function useGameInit() {
             trending: [],
             unreadCount: 0,
             lastUpdateDay: 0,
+            followingIds: [],
             ...(base.social || {}),
             ...(saveData.social || {})
         };
