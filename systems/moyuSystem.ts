@@ -135,16 +135,11 @@ export const createPost = async (
 // --- COMMENT GENERATION & HERD BEHAVIOR ---
 
 const HERD_RESPONSES = [
-    "支持大佬！",
-    "大佬说得对！",
-    "排面！",
-    "+1",
-    "顶！",
-    "前排围观",
-    "不明觉厉",
-    "太强了...",
-    "这就是强者的世界吗",
-    "学到了"
+    "支持大佬！", "大佬说得对！", "排面！", "+1", "顶！", "前排围观", "不明觉厉", "太强了...", "这就是强者的世界吗", "学到了"
+];
+
+const BIRTHDAY_RESPONSES = [
+    "生日快乐！🎂", "破壳日快乐！", "又老了一岁哈哈，生快！", "蛋糕分我一块！", "这就是今天的寿星吗？", "Happy Birthday!", "祝老板...啊不，祝你生日快乐！"
 ];
 
 const FALLBACK_COMMENTS = [
@@ -160,21 +155,59 @@ const processInteractions = async (
     if (posts.length === 0) return posts;
     let updatedPosts = [...posts];
     
-    // 1. Process New Posts specifically for HERD BEHAVIOR (SSR/UR)
+    // 1. Process New Posts specifically for HERD BEHAVIOR (SSR/UR/Birthday)
     const recentSlice = updatedPosts.slice(0, 5);
     
     for (let i = 0; i < recentSlice.length; i++) {
         const post = recentSlice[i];
         
-        // Skip if already processed or anonymous
-        if (post.hasTriggeredHerd || post.isAnonymous) continue;
+        // Skip if already processed
+        if (post.hasTriggeredHerd) continue;
 
         // Find author
         const author = state.workers.find(w => w.id === post.authorId);
-        if (!author) continue;
+        
+        // --- BIRTHDAY HERD ---
+        // Check if tags include #生日快乐 or similar
+        const isBirthday = post.tags?.some(t => t.includes("生日")) || (author?.birthday?.season === state.environment.currentSeason && author?.birthday?.day === state.environment.seasonDay);
 
-        // Check for HERD TRIGGER (SSR or UR)
-        if (author.rarity === 'SSR' || author.rarity === 'UR') {
+        if (isBirthday) {
+            const herdSize = Math.floor(Math.random() * 4) + 2; // 2 to 5 well-wishers
+            const followers = state.workers
+                .filter(w => w.id !== post.authorId)
+                .sort(() => 0.5 - Math.random())
+                .slice(0, herdSize);
+            
+            // Generate AI birthday wishes for better immersion
+            const wishes: MoyuComment[] = [];
+            for (const f of followers) {
+                 const wishText = await generateMoyuComment(f, post, aiProvider, "BIRTHDAY_WISH");
+                 wishes.push({
+                    id: `cmt-bday-${Date.now()}-${f.id}`,
+                    authorId: f.id,
+                    authorName: f.name,
+                    content: wishText || BIRTHDAY_RESPONSES[Math.floor(Math.random() * BIRTHDAY_RESPONSES.length)],
+                    timestamp: state.day,
+                    likes: Math.floor(Math.random() * 5),
+                    replies: []
+                 });
+            }
+
+            // Boost likes for Birthday
+            const extraLikes = Math.floor(Math.random() * 30) + 20;
+
+            updatedPosts[i] = {
+                ...post,
+                comments: [...wishes, ...post.comments],
+                likes: post.likes + extraLikes,
+                views: post.views + (herdSize * 50),
+                hasTriggeredHerd: true // Mark as processed
+            };
+            continue; // Skip standard herd check
+        }
+
+        // --- STANDARD SSR/UR HERD ---
+        if (author && !post.isAnonymous && (author.rarity === 'SSR' || author.rarity === 'UR')) {
             const herdSize = Math.floor(Math.random() * 8) + 3; // 3 to 10 followers
             const followers = state.workers
                 .filter(w => w.id !== post.authorId)
@@ -191,26 +224,23 @@ const processInteractions = async (
                 replies: []
             }));
 
-            // Boost likes for SSR/UR posts
             const extraLikes = Math.floor(Math.random() * 20) + 10;
-
             updatedPosts[i] = {
                 ...post,
                 comments: [...herdComments, ...post.comments],
                 likes: post.likes + extraLikes,
                 views: post.views + (herdSize * 10),
-                hasTriggeredHerd: true // Mark as processed
+                hasTriggeredHerd: true
             };
         }
     }
 
-    // 2. Standard Interaction (Lurkers on random posts)
+    // 2. Standard Interaction (Lurkers on random posts: Vote, Join, Comment, Like)
     // Filter out people who just posted so they don't comment on their own stuff immediately
     const lurkers = state.workers.filter(w => !potentialPosters.find(p => p.id === w.id));
     if (lurkers.length === 0) return updatedPosts;
 
-    // INCREASE LURKER COUNT: 5 active lurkers per turn
-    const activeLurkers = lurkers.sort(() => 0.5 - Math.random()).slice(0, 5);
+    const activeLurkers = lurkers.sort(() => 0.5 - Math.random()).slice(0, 5); // 5 active lurkers
 
     for (const worker of activeLurkers) {
         // Pick a random recent post
@@ -219,16 +249,44 @@ const processInteractions = async (
 
         if (!targetPost || targetPost.authorId === worker.id) continue;
 
+        // --- NEW: VOTE PARTICIPATION ---
+        if (targetPost.type === 'VOTE' && targetPost.payload?.voteCounts) {
+             // 50% chance to vote
+             if (Math.random() < 0.5) {
+                 const optionIdx = Math.floor(Math.random() * targetPost.payload.voteCounts.length);
+                 const newCounts = [...targetPost.payload.voteCounts];
+                 newCounts[optionIdx]++;
+                 updatedPosts[targetPostIdx] = {
+                     ...targetPost,
+                     payload: { ...targetPost.payload, voteCounts: newCounts },
+                     views: targetPost.views + 1
+                 };
+                 continue; // Vote and done
+             }
+        }
+
+        // --- NEW: GROUP BUY PARTICIPATION ---
+        if (targetPost.type === 'GROUP_BUY' && targetPost.payload) {
+             const current = targetPost.payload.currentParticipants || 1;
+             const max = targetPost.payload.maxParticipants || 10;
+             if (current < max && Math.random() < 0.3) {
+                 updatedPosts[targetPostIdx] = {
+                     ...targetPost,
+                     payload: { ...targetPost.payload, currentParticipants: current + 1 },
+                     views: targetPost.views + 1
+                 };
+                 continue; // Join and done
+             }
+        }
+
         const roll = Math.random();
         
         // 40% Chance to Comment
         if (roll < 0.4) {
             let text = "";
             try {
-                // Try AI Generation
                 text = await generateMoyuComment(worker, targetPost, aiProvider);
             } catch (e) { 
-                // Fallback if AI fails/times out
                 console.warn("Comment gen failed, using fallback"); 
             }
             
@@ -252,8 +310,7 @@ const processInteractions = async (
                 views: targetPost.views + 10
             };
         } 
-        // 50% Chance to Like (Cumulative with comment chance logic structure means this runs if comment didn't happen? No, else if)
-        // Let's make it independent or separate rolls. Here it's 0.4 comment, 0.4-0.9 Like.
+        // 50% Chance to Like
         else if (roll < 0.9) {
             updatedPosts[targetPostIdx] = {
                 ...targetPost,
@@ -283,20 +340,36 @@ export const processDailySocial = async (state: GameState, aiProvider: AIProvide
     const { workers, social } = state;
     
     // 1. Candidate Selection
-    // FORCE select 5 distinct workers (or fewer if not enough)
     const activeWorkers = workers.filter(w => w.status !== 'HOSPITALIZED' && w.status !== 'UNPAID');
-    const posters = activeWorkers.sort(() => 0.5 - Math.random()).slice(0, 5);
-
+    
+    // --- BIRTHDAY CHECK ---
+    const birthdayWorkers = activeWorkers.filter(w => 
+        w.birthday && w.birthday.season === state.environment.currentSeason && w.birthday.day === state.environment.seasonDay
+    );
+    
+    // Fill remaining slots with random workers
+    const remainingSlots = 5 - birthdayWorkers.length;
+    let otherPosters: WorkerData[] = [];
+    if (remainingSlots > 0) {
+        otherPosters = activeWorkers
+            .filter(w => !birthdayWorkers.includes(w))
+            .sort(() => 0.5 - Math.random())
+            .slice(0, remainingSlots);
+    }
+    
+    const posters = [...birthdayWorkers, ...otherPosters];
     const newPosts: MoyuPost[] = [];
 
     // 2. Force Generate Posts
     for (const worker of posters) {
-        // Still calculate intent to guide the tone (Vent vs Flex)
-        // But force the outcome to happen
-        const intent = checkPostTrigger(worker, state) || 'CONNECT';
+        let intent = checkPostTrigger(worker, state) || 'CONNECT';
+        let forcedType = getRandomPostType();
         
-        // Programmatically distribute types for variety
-        const forcedType = getRandomPostType();
+        // FORCE BIRTHDAY POST
+        if (birthdayWorkers.includes(worker)) {
+            intent = 'FLEX'; // Showing off birthday
+            forcedType = 'ARTICLE'; // Long post
+        }
         
         try {
             const post = await createPost(worker, state, intent, aiProvider, forcedType);
@@ -307,7 +380,6 @@ export const processDailySocial = async (state: GameState, aiProvider: AIProvide
     }
 
     // 3. Merge Posts & Process Interactions
-    // Note: processInteractions takes `potentialPosters` to exclude them from lurking immediately.
     let allPosts = [...newPosts, ...social.posts].slice(0, 200); 
     allPosts = await processInteractions(state, posters, allPosts, aiProvider);
 

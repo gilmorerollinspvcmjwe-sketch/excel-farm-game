@@ -6,7 +6,7 @@ import { Avatar } from '../ui/Avatar';
 
 interface SocialMediaViewProps {
     social: SocialState;
-    workers?: WorkerData[]; // Added workers prop
+    workers?: WorkerData[]; 
     onLikePost: (postId: string) => void;
     onReadPosts: () => void;
     onCommentPost: (postId: string, content: string, alias: string) => void;
@@ -150,17 +150,17 @@ export const SocialMediaView: React.FC<SocialMediaViewProps> = ({
                                             : (hasVoted ? 'border-gray-200 bg-gray-50 opacity-80' : 'border-gray-300 hover:bg-gray-50')
                                     }`}
                                 >
-                                    {hasVoted && (
-                                        <div className={`absolute left-0 top-0 bottom-0 transition-all duration-1000 ${isSelected ? 'bg-blue-100' : 'bg-gray-200'}`} style={{width: `${pct}%`}}></div>
-                                    )}
+                                    {/* Progress Bar background */}
+                                    <div className={`absolute left-0 top-0 bottom-0 transition-all duration-1000 ${isSelected ? 'bg-blue-100' : 'bg-gray-100'}`} style={{width: `${pct}%`, zIndex: 0}}></div>
+                                    
                                     <div className="relative flex justify-between items-center z-10 text-xs">
                                         <span className={`font-bold ${isSelected ? 'text-blue-800' : 'text-gray-700'}`}>{opt}</span>
-                                        {hasVoted && <span className="text-gray-500 font-mono">{pct}%</span>}
+                                        <span className="text-gray-500 font-mono">{count} 票 ({pct}%)</span>
                                     </div>
                                 </button>
                             );
                         })}
-                        <div className="text-[10px] text-gray-400 mt-1 flex items-center gap-1"><BarChart2 size={10}/> {hasVoted ? "已投票" : "点击选项投票"}</div>
+                        <div className="text-[10px] text-gray-400 mt-1 flex items-center gap-1"><BarChart2 size={10}/> {totalVotes} 人已投票</div>
                     </div>
                 );
             case 'GROUP_BUY':
@@ -179,6 +179,7 @@ export const SocialMediaView: React.FC<SocialMediaViewProps> = ({
                             <div>
                                 <div className="text-xs font-bold text-orange-800 uppercase mb-1 flex items-center gap-1"><Zap size={12}/> 拼单车队</div>
                                 <div className="text-sm font-bold text-gray-800">{post.content}</div>
+                                <div className="text-[10px] text-gray-500 mt-1">目标: {post.payload?.targetItem || "物资"}</div>
                             </div>
                             <div className="text-xl font-mono font-bold text-orange-600 bg-white/50 px-2 rounded">-${cost}</div>
                         </div>
@@ -394,7 +395,10 @@ export const SocialMediaView: React.FC<SocialMediaViewProps> = ({
                                                 </div>
                                             </div>
                                         </div>
-                                        <button className={`${isGossip ? 'text-gray-600 hover:text-gray-400' : 'text-gray-400 hover:bg-gray-100'} p-1 rounded-full`}><MoreHorizontal size={16}/></button>
+                                        {/* Added View Count Here */}
+                                        <div className="flex items-center gap-1 text-[10px] text-gray-400">
+                                            <Eye size={12}/> {post.views}
+                                        </div>
                                     </div>
 
                                     {/* Content Body */}
@@ -538,7 +542,8 @@ export const SocialMediaView: React.FC<SocialMediaViewProps> = ({
             </div>
 
             {/* RIGHT SIDEBAR: Suggested / Following */}
-            <div className="w-72 bg-white border-l border-gray-200 flex-col p-4 gap-4 hidden lg:flex">
+            {/* Added key based on followingIds length to force re-render if needed, though usually React handles this */}
+            <div className="w-72 bg-white border-l border-gray-200 flex-col p-4 gap-4 hidden lg:flex" key={social.followingIds?.length}>
                 <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">
                     {showFollowing ? "我关注的人" : "推荐关注"}
                 </div>
@@ -578,7 +583,7 @@ export const SocialMediaView: React.FC<SocialMediaViewProps> = ({
                 </div>
                 
                 <div className="mt-auto border-t border-gray-100 pt-4 text-[10px] text-gray-400 leading-relaxed text-center">
-                    Moyu Inc. © 2024<br/>
+                    Moyu Inc. © 2026<br/>
                     本平台内容纯属虚构<br/>
                     如有雷同，算我抄你
                 </div>

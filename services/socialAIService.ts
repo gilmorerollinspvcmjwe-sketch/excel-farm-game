@@ -1,13 +1,22 @@
 
 import { generateContent } from './geminiService';
-import { WorkerData, GameState, AIProvider, PostIntent, PostType, MoyuPost, StatLog } from '../types';
+import { WorkerData, GameState, AIProvider, PostIntent, PostType, MoyuPost, StatLog, SeasonType, WeatherType } from '../types';
 import { DIALECTS } from '../data/narrativeData';
 import { PERSONALITY_DEFS } from '../data/traits';
+import { getWeatherName, getSeasonName } from '../systems/environmentSystem';
+
+const JOB_NAMES: Record<string, string> = {
+    'NOVICE': '见习员工',
+    'FARMER': '初级农夫',
+    'WARRIOR': '保安',
+    'ROGUE': '采购员',
+    'SCHOLAR': '研究员'
+};
 
 // --- 1. MACRO CONTEXT (Environment & Big Events) ---
 const getMacroContext = (state: GameState): string => {
-    const weather = state.environment.currentWeather;
-    const season = state.environment.currentSeason;
+    const weather = getWeatherName(state.environment.currentWeather);
+    const season = getSeasonName(state.environment.currentSeason);
     
     // Financial Status
     let financial = "公司运营状况一般";
@@ -93,7 +102,9 @@ export const generateMoyuPost = async (
     
     // 1. Static Persona
     const pDef = PERSONALITY_DEFS[worker.personality];
+    const personalityName = pDef?.name || worker.personality;
     const dialect = worker.narrative?.styleId ? DIALECTS[worker.narrative.styleId] : null;
+    const jobName = JOB_NAMES[worker.rpg?.jobId || 'NOVICE'] || worker.rpg?.jobId;
     
     let resumeContext = "";
     if (worker.profile?.bio) {
@@ -109,6 +120,10 @@ export const generateMoyuPost = async (
         .map(p => `"${p.content.slice(0, 20)}..."`)
         .join(" | ");
 
+    // Check Birthday
+    const isBirthday = worker.birthday?.season === gameState.environment.currentSeason && worker.birthday?.day === gameState.environment.seasonDay;
+    const birthdayPrompt = isBirthday ? `\n    !!! 重要: 今天是你的生日！请发布一篇关于生日感言的贴子，感谢大家或感慨人生。必须包含"#生日快乐"标签。 !!!` : "";
+
     // 3. Assemble Prompt
     const prompt = `
     你正在扮演一个名为“摸鱼农场”APP中的用户：${worker.name}。
@@ -121,9 +136,9 @@ export const generateMoyuPost = async (
     - **职场隐喻**：员工们喜欢用“职场黑话”来描述农活。
 
     # 🎭 角色定义 (Persona)
-    - 身份: ${worker.rpg?.jobId || '员工'} (Lv.${worker.rpg?.level || 1})
+    - 身份: ${jobName} (Lv.${worker.rpg?.level || 1})
     - 年龄: ${worker.age}岁 (${worker.gender})
-    - 性格底色: ${pDef?.name || worker.personality} (${pDef?.description || ''}) - ${worker.profile?.mbti || ''}
+    - 性格底色: ${personalityName} (${pDef?.description || ''}) - ${worker.profile?.mbti || ''}
     - 语言风格: ${dialect ? dialect.name + " (" + dialect.promptSnippet + ")" : "普通"}
     - 履历背景: ${resumeContext}
 
@@ -131,6 +146,7 @@ export const generateMoyuPost = async (
     1. 【宏观大环境】: ${getMacroContext(gameState)}
     2. 【个人遭遇】: ${getPersonalContext(worker, gameState.day)}
     3. 【社交舆论】: ${getSocialContext(gameState, worker)}
+    ${birthdayPrompt}
 
     # 🎬 行动指令 (Action)
     你的发帖动机是：【${intent}】
@@ -200,16 +216,24 @@ export const generateMoyuPost = async (
 export const generateMoyuComment = async (
     worker: WorkerData,
     targetPost: MoyuPost,
-    provider: AIProvider = AIProvider.DEEPSEEK
+    provider: AIProvider = AIProvider.DEEPSEEK,
+    context?: string // New context param (e.g., "BIRTHDAY_WISH")
 ): Promise<string> => {
     const dialect = worker.narrative?.styleId ? DIALECTS[worker.narrative.styleId] : null;
     
+    let specialInstruction = "";
+    if (context === "BIRTHDAY_WISH") {
+        specialInstruction = "这是一条生日祝福评论。请根据你的性格（比如傲娇、热情、冷淡）送上祝福。";
+    }
+
     const prompt = `
-    你扮演员工 ${worker.name} (性格: ${worker.personality})。
+    你扮演员工 ${worker.name} (性格: ${PERSONALITY_DEFS[worker.personality]?.name || worker.personality})。
     风格: ${dialect ? dialect.name : "普通"}。
     
     你正在浏览同事 ${targetPost.isAnonymous ? "某神秘人" : targetPost.authorName} 的帖子：
     "${targetPost.content}"
+    
+    ${specialInstruction}
 
     请写一条简短的评论（20字以内）。
     不要太客气，要符合你的性格（比如刺头可以怼，卷王可以鄙视，摸鱼怪可以哈哈）。
