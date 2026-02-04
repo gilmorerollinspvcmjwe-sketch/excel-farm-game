@@ -7,6 +7,7 @@ import * as QuestSystem from '../systems/questSystem';
 import { equipItem, unequipItem } from '../systems/rpg/equipmentSystem';
 import { learnSkill } from '../systems/rpg/trainingSystem';
 import { generateWorkerResume } from '../services/geminiService';
+import { EQUIPMENT_DEFS } from '../data/equipment'; // Import for name lookup
 
 export function useWorkerManager(
     state: GameState,
@@ -340,7 +341,19 @@ export function useWorkerManager(
             const res = equipItem(prev.resources, worker, equipmentUid, slot);
             if (res.success) {
                 addLog(res.message, { severity: 'success' });
-                const newWorkers = prev.workers.map(w => w.id === workerId ? res.newWorker : w);
+                
+                // Add Stat Log
+                const defId = res.newWorker.rpg.equipment[slot]?.defId;
+                const def = defId ? EQUIPMENT_DEFS[defId] : null;
+                const newHistory = [{
+                     day: prev.day,
+                     type: 'EQUIP' as const,
+                     change: 0,
+                     reason: `装备: ${def?.name || '未知'}`
+                }, ...(res.newWorker.statHistory || [])].slice(0, 50);
+
+                const newWorkers = prev.workers.map(w => w.id === workerId ? { ...res.newWorker, statHistory: newHistory } : w);
+                
                 return {
                     ...prev,
                     resources: res.newResources,
@@ -358,10 +371,23 @@ export function useWorkerManager(
             const worker = prev.workers.find(w => w.id === workerId);
             if (!worker) return prev;
 
+            const oldItem = worker.rpg.equipment[slot];
+            const oldDef = oldItem ? EQUIPMENT_DEFS[oldItem.defId] : null;
+
             const res = unequipItem(prev.resources, worker, slot);
             if (res.success) {
                 addLog(res.message, { severity: 'success' });
-                const newWorkers = prev.workers.map(w => w.id === workerId ? res.newWorker : w);
+
+                // Add Stat Log
+                const newHistory = [{
+                     day: prev.day,
+                     type: 'EQUIP' as const,
+                     change: 0,
+                     reason: `卸下: ${oldDef?.name || '装备'}`
+                }, ...(res.newWorker.statHistory || [])].slice(0, 50);
+
+                const newWorkers = prev.workers.map(w => w.id === workerId ? { ...res.newWorker, statHistory: newHistory } : w);
+
                 return {
                     ...prev,
                     resources: res.newResources,

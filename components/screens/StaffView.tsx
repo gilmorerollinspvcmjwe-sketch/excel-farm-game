@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { WorkerData, ResourceState, ItemType, ItemCategory, CellType, WorkerEquipment, EquipmentInstance, BaseStats, WorkerRarity, SeasonType } from '../../types';
+import { WorkerData, ResourceState, ItemType, ItemCategory, CellType, WorkerEquipment, EquipmentInstance, BaseStats, WorkerRarity, SeasonType, StatLog } from '../../types';
 import { ITEMS } from '../../data/items';
 import { EQUIPMENT_DEFS } from '../../data/equipment';
 import { TRAITS, PERSONALITY_DEFS } from '../../data/traits';
@@ -163,36 +163,27 @@ export const StaffView: React.FC<any> = ({
       });
   };
 
-  const mockAttributeLogs = useMemo(() => {
-    if (!selectedWorker) return [];
-    const logs = [];
-    if (currentRPG) {
-        (Object.values(currentRPG.equipment) as (EquipmentInstance | null)[]).forEach(eq => {
-            if (eq) {
-                const def = EQUIPMENT_DEFS[eq.defId];
-                const statsStr = Object.entries(def.baseStats)
-                    .map(([k,v]) => `${ATTR_NAME_CN[k] || k}+${v}`)
-                    .join(', ');
-                const bonusStr = def.bonusStats ? Object.entries(def.bonusStats)
-                    .map(([k,v]) => `${ATTR_NAME_CN[k] || k}+${v}`)
-                    .join(', ') : '';
-                
-                logs.push({ 
-                    day: '当前', 
-                    type: 'EQUIP', 
-                    msg: `装备了 ${def.name}`, 
-                    detail: `属性加成: ${[statsStr, bonusStr].filter(Boolean).join('; ')}` 
-                });
-            }
-        });
-    }
-    
-    if (selectedWorker.satiety < 5) logs.push({ day: '今日', type: 'NEGATIVE', msg: '极度饥饿', detail: '因缺少补给，全属性减损 20%，健康下降' });
-    if (selectedWorker.mood > 80) logs.push({ day: '昨日', type: 'POSITIVE', msg: '心情愉悦', detail: '由于近期工作顺心，生产效率提升' });
-    if (!selectedWorker.homeCellId) logs.push({ day: '今日', type: 'NEGATIVE', msg: '风餐露宿', detail: '由于没有分配住所，体力恢复速度减慢，心情下降' });
+  // Helper to map type to visual style
+  const getLogTypeStyle = (type: string, change: number) => {
+      if (type === 'EQUIP') return 'bg-purple-100 text-purple-700';
+      if (change > 0) return 'bg-green-100 text-green-700';
+      if (change < 0) return 'bg-red-100 text-red-700';
+      return 'bg-blue-100 text-blue-700';
+  };
 
-    return logs;
-  }, [selectedWorker, currentRPG]);
+  const getLogBarColor = (type: string, change: number) => {
+      if (type === 'EQUIP') return 'bg-purple-500';
+      if (change > 0) return 'bg-green-500';
+      if (change < 0) return 'bg-red-500';
+      return 'bg-blue-500';
+  };
+
+  const getTypeName = (type: string) => {
+      const map: Record<string, string> = {
+          'HEALTH': '健康', 'MOOD': '心情', 'SATIETY': '饱食', 'STAMINA': '体力', 'EQUIP': '资产', 'SALARY': '薪资'
+      };
+      return map[type] || type;
+  };
 
   // Determine global loading state
   const isGlobalLoading = loadingWorkerIds.size > 0;
@@ -265,16 +256,12 @@ export const StaffView: React.FC<any> = ({
             </div>
         </div>
 
-        {/* ... (Rest of the component remains largely the same, passing down isGenerating to NarrativeTab) ... */}
-        
         {/* --- 第二栏：核心指标控制台 --- */}
         <div className="flex-1 flex flex-col min-w-0 bg-slate-50/30 overflow-y-auto custom-scrollbar p-6 space-y-4">
-             {/* ... (Existing Content Omitted for brevity, no changes needed here logic-wise) ... */}
              {selectedWorker && currentRPG && currentStats ? (
                 <>
-                    {/* 重新设计的员工档案卡 */}
+                    {/* 员工档案卡 */}
                     <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                         {/* ... (Same layout as before) ... */}
                          <div className="p-6 grid grid-cols-1 lg:grid-cols-4 gap-6">
                             
                             {/* 1. IDENTITY COLUMN */}
@@ -331,7 +318,6 @@ export const StaffView: React.FC<any> = ({
                                 </div>
                             </div>
                             
-                            {/* ... (Rest of panel same) ... */}
                             <div className="space-y-4">
                                 <h4 className="text-[10px] uppercase font-bold text-slate-400 tracking-widest flex items-center gap-1.5 border-b border-slate-100 pb-2">
                                     <User size={12}/> 基础档案
@@ -360,7 +346,6 @@ export const StaffView: React.FC<any> = ({
                                 </div>
                             </div>
                             
-                            {/* ... (Rest of columns) ... */}
                             <div className="space-y-4">
                                 <h4 className="text-[10px] uppercase font-bold text-slate-400 tracking-widest flex items-center gap-1.5 border-b border-slate-100 pb-2">
                                     <MapPin size={12}/> 编制与定位
@@ -419,9 +404,7 @@ export const StaffView: React.FC<any> = ({
                         </div>
                     </div>
                     
-                    {/* ... (Stats panels same as before) ... */}
                     <div className="grid grid-cols-2 gap-4" id="staff-stats-panel">
-                        {/* ... Stats panels ... */}
                         <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
                             <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3 flex items-center gap-2"><Heart size={12} className="text-rose-500"/> 生存与健康</h3>
                             <div className="space-y-3">
@@ -451,9 +434,7 @@ export const StaffView: React.FC<any> = ({
                         </div>
                     </div>
                     
-                    {/* ... (RPG Stats & Habits same) ... */}
                     <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-4">
-                        {/* ... */}
                         <div className="flex justify-between items-center border-b border-slate-100 pb-2">
                             <div className="flex items-center gap-3">
                                 <div className="text-sm font-black text-slate-800">等级 {currentRPG.level}</div>
@@ -542,7 +523,6 @@ export const StaffView: React.FC<any> = ({
                         </div>
                     </div>
                     
-                    {/* ... (Habits) ... */}
                     <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
                         <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3">行为特征与偏好报告</h3>
                         <div className="grid grid-cols-3 gap-4">
@@ -601,7 +581,6 @@ export const StaffView: React.FC<any> = ({
 
                         {/* 资产装备页 */}
                         {opsTab === 'EQUIP' && (
-                            // ... (Existing Equip Tab)
                             <div className="space-y-6 animate-in fade-in slide-in-from-right-2">
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="flex flex-col gap-3">
@@ -675,7 +654,6 @@ export const StaffView: React.FC<any> = ({
 
                         {/* 补给管理页 */}
                         {opsTab === 'SUPPLY' && (
-                           // ... (Existing Supply Tab)
                            <div className="space-y-6 animate-in fade-in slide-in-from-right-2">
                                 <div className="flex items-center bg-slate-100 rounded-lg p-1">
                                     <button id="staff-mode-policy" onClick={() => setActionMode('POLICY')} className={`flex-1 py-2 rounded-md text-[10px] font-bold flex items-center justify-center gap-1 transition-all ${actionMode === 'POLICY' ? 'bg-white shadow text-slate-800' : 'text-slate-500 hover:text-slate-700'}`}><Ban size={12}/> 配给政策</button>
@@ -723,7 +701,6 @@ export const StaffView: React.FC<any> = ({
 
                         {/* 变动履历页 */}
                         {opsTab === 'LOGS' && (
-                            // ... (Existing Logs Tab)
                             <div className="space-y-4 animate-in fade-in slide-in-from-right-2">
                                 {/* Sub-Tabs Switcher */}
                                 <div className="flex p-1 bg-slate-100 rounded-lg">
@@ -744,21 +721,21 @@ export const StaffView: React.FC<any> = ({
                                 <div className="space-y-3 h-[450px] overflow-y-auto custom-scrollbar pr-1">
                                     {logsSubTab === 'ATTR' ? (
                                         <>
-                                            {mockAttributeLogs.map((log, idx) => (
-                                                <div key={idx} className="p-3 bg-slate-50 border border-slate-100 rounded-xl relative overflow-hidden">
-                                                    <div className={`absolute left-0 top-0 bottom-0 w-1 ${log.type === 'POSITIVE' ? 'bg-green-500' : (log.type === 'NEGATIVE' ? 'bg-red-500' : 'bg-blue-500')}`}></div>
-                                                    <div className="flex justify-between items-start mb-1">
-                                                        <span className="text-[10px] font-black text-slate-400 uppercase font-mono">{log.day}</span>
-                                                        <span className={`text-[9px] font-bold px-1.5 rounded-full ${log.type === 'POSITIVE' ? 'bg-green-100 text-green-700' : (log.type === 'NEGATIVE' ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700')}`}>
-                                                            {log.type === 'EQUIP' ? '资产变动' : (log.type === 'POSITIVE' ? '增益' : '损耗')}
-                                                        </span>
+                                            {selectedWorker.statHistory && selectedWorker.statHistory.length > 0 ? (
+                                                selectedWorker.statHistory.map((log: StatLog, idx: number) => (
+                                                    <div key={idx} className="p-3 bg-slate-50 border border-slate-100 rounded-xl relative overflow-hidden group hover:border-slate-200 transition-colors">
+                                                        <div className={`absolute left-0 top-0 bottom-0 w-1 ${getLogBarColor(log.type, log.change)}`}></div>
+                                                        <div className="flex justify-between items-start mb-1">
+                                                            <span className="text-[10px] font-black text-slate-400 uppercase font-mono">第 {log.day} 天</span>
+                                                            <span className={`text-[9px] font-bold px-1.5 rounded-full ${getLogTypeStyle(log.type, log.change)}`}>
+                                                                {getTypeName(log.type)} {log.change > 0 ? '+' : ''}{log.change === 0 ? '' : log.change}
+                                                            </span>
+                                                        </div>
+                                                        <div className="text-xs font-bold text-slate-700">{log.reason}</div>
                                                     </div>
-                                                    <div className="text-xs font-bold text-slate-700">{log.msg}</div>
-                                                    <div className="text-[10px] text-slate-500 mt-1 leading-relaxed italic">“{log.detail}”</div>
-                                                </div>
-                                            ))}
-                                            {mockAttributeLogs.length === 0 && (
-                                                <div className="text-center py-20 text-slate-300 italic text-xs">尚无显著属性变动记录</div>
+                                                ))
+                                            ) : (
+                                                <div className="text-center py-20 text-slate-300 italic text-xs">暂无显著属性变动记录</div>
                                             )}
                                         </>
                                     ) : (

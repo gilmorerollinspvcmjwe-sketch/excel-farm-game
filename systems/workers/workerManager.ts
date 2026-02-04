@@ -1,5 +1,5 @@
 
-import { GameState, WorkerData, ItemType, CellType, ItemCategory, FoodTag, WorkerRarity, WorkerProfile, SeasonType } from '../../types';
+import { GameState, WorkerData, ItemType, CellType, ItemCategory, FoodTag, WorkerRarity, WorkerProfile, SeasonType, StatLog } from '../../types';
 import { ITEMS } from '../../data/items';
 import { BIO_DATA, getRandomTrait, PERSONALITY_DEFS } from '../../data/traits';
 import { calculateMaxSatiety, getRandomPersonality, getRandomFood, calculateWorkerSalary } from './utils';
@@ -168,6 +168,7 @@ export const generateCandidates = (count: number, day: number, tavernLevel: numb
             likedTags,
             dislikedTags,
             diaryHistory: [{ day: day, content: "在酒馆等待工作机会。" }],
+            statHistory: [], // NEW: Init stat history
             rpg: rpgData,
             narrative: {
                 styleId,
@@ -210,7 +211,8 @@ export const hireWorker = (state: GameState, candidateId: string): { success: bo
         ...candidate, 
         id: `WK-${Date.now().toString().slice(-6)}`, 
         daysEmployed: 0, // Ensure it is initialized
-        diaryHistory: [{ day: state.day, content: "入职第一天。希望能吃饱饭。" }] 
+        diaryHistory: [{ day: state.day, content: "入职第一天。希望能吃饱饭。" }],
+        statHistory: [] // Reset logs on hire
     };
 
     return {
@@ -283,6 +285,10 @@ export const manualFeedWorker = (state: GameState, workerId: string, foodType: I
     let newInventory = { ...state.resources.inventory };
     newInventory[foodType] = (newInventory[foodType] || 0) - 1;
     if (newInventory[foodType] === 0) delete newInventory[foodType];
+    
+    // Create new stats log
+    const newLogs: StatLog[] = [];
+    
     if (isMedicine) {
         let healAmount = itemDef.nutrition || 10;
         let inClinic = false;
@@ -295,8 +301,17 @@ export const manualFeedWorker = (state: GameState, workerId: string, foodType: I
         const newHealth = Math.min(w.maxHealth, w.health + healAmount);
         let newStatus = w.status;
         if (newHealth > 30 && w.status === 'HOSPITALIZED') newStatus = 'ACTIVE'; 
+        
+        newLogs.push({ day: state.day, type: 'HEALTH', change: healAmount, reason: `治疗 (${itemDef.name})` });
+
         const newWorkers = [...state.workers];
-        newWorkers[workerIndex] = { ...w, health: newHealth, status: newStatus, diaryHistory: [{ day: state.day, content: `接受了治疗 (${ITEMS[foodType].name})，感觉好多了。` }, ...w.diaryHistory].slice(0, 10) };
+        newWorkers[workerIndex] = { 
+            ...w, 
+            health: newHealth, 
+            status: newStatus, 
+            diaryHistory: [{ day: state.day, content: `接受了治疗 (${ITEMS[foodType].name})，感觉好多了。` }, ...w.diaryHistory].slice(0, 10),
+            statHistory: [...newLogs, ...(w.statHistory || [])].slice(0, 50)
+        };
         return { success: true, newState: { ...state, workers: newWorkers, resources: { ...state.resources, inventory: newInventory, storageUsed: state.resources.storageUsed - 1 } }, message: `治疗成功，恢复了 ${healAmount} 点健康。` };
     }
     if (w.satiety >= w.maxSatiety) return { success: false, newState: state, message: "员工已经吃饱了" };
@@ -316,8 +331,19 @@ export const manualFeedWorker = (state: GameState, workerId: string, foodType: I
     else { moodBoost += 1; feedback = `吃了${itemDef.name}。`; }
     if (itemDef.rarity && itemDef.rarity !== 'COMMON') moodBoost += 5;
     const newMood = Math.max(0, Math.min(100, (w.mood || 50) + moodBoost));
+    
+    newLogs.push({ day: state.day, type: 'SATIETY', change: satietyGain, reason: `喂食 ${itemDef.name}` });
+    if (moodBoost !== 0) newLogs.push({ day: state.day, type: 'MOOD', change: moodBoost, reason: `食物口味 (${itemDef.name})` });
+
     const newWorkers = [...state.workers];
-    newWorkers[workerIndex] = { ...w, satiety: newSatiety, mood: newMood, starvationDays: 0, diaryHistory: [{ day: state.day, content: feedback }, ...w.diaryHistory].slice(0, 10) };
+    newWorkers[workerIndex] = { 
+        ...w, 
+        satiety: newSatiety, 
+        mood: newMood, 
+        starvationDays: 0, 
+        diaryHistory: [{ day: state.day, content: feedback }, ...w.diaryHistory].slice(0, 10),
+        statHistory: [...newLogs, ...(w.statHistory || [])].slice(0, 50)
+    };
     return { success: true, newState: { ...state, workers: newWorkers, resources: { ...state.resources, inventory: newInventory, storageUsed: state.resources.storageUsed - 1 } }, message: `喂食成功。${feedback}` };
 };
 
@@ -338,7 +364,14 @@ export const praiseWorker = (state: GameState, workerId: string): { success: boo
 
     const newMood = Math.min(100, w.mood + moodGain);
     const newWorkers = [...state.workers];
-    newWorkers[workerIndex] = { ...w, mood: newMood, diaryHistory: [{ day: state.day, content: "老板今天夸奖了我！" }, ...w.diaryHistory].slice(0, 10) };
+    const newLog: StatLog = { day: state.day, type: 'MOOD', change: moodGain, reason: '受到夸奖' };
+
+    newWorkers[workerIndex] = { 
+        ...w, 
+        mood: newMood, 
+        diaryHistory: [{ day: state.day, content: "老板今天夸奖了我！" }, ...w.diaryHistory].slice(0, 10),
+        statHistory: [newLog, ...(w.statHistory || [])].slice(0, 50)
+    };
     return { success: true, newState: { ...state, resources: { ...state.resources, stamina: state.resources.stamina - 5 }, workers: newWorkers }, message: `夸奖成功，心情 +${moodGain}。${msgSuffix}` };
 };
 

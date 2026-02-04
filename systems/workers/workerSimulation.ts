@@ -1,9 +1,9 @@
 
-import { WorkerData, ResourceState, CellData, CellType, ItemType, WeatherType, LogEntry, EnvironmentState, BuildingCategory, BiomeType } from '../../types';
+import { WorkerData, ResourceState, CellData, CellType, ItemType, WeatherType, LogEntry, EnvironmentState, BuildingCategory, BiomeType, StatLog } from '../../types';
 import { ITEMS } from '../../data/items';
 import { BUILDINGS } from '../../data/gameData';
 import { TRAITS, PERSONALITY_DEFS } from '../../data/traits';
-import { calculateConsumption, HUNGER_THRESHOLD, CRITICAL_HUNGER } from './utils';
+import { calculateConsumption, HUNGER_THRESHOLD, CRITICAL_HUNGER, calculateWorkerSalary } from './utils';
 
 export interface StructuredLog {
     message: string;
@@ -38,6 +38,8 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
 
     updatedWorkers = updatedWorkers.map(worker => {
         let w = { ...worker };
+        const dailyLogs: StatLog[] = []; // Collect changes for this tick
+        
         let diaryEntries: string[] = [];
         let healthChange = 0;
         let moodChange = 0;
@@ -49,6 +51,16 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
         w.daysEmployed = (w.daysEmployed || 0) + 1;
 
         const pDef = PERSONALITY_DEFS[w.personality];
+
+        // --- 0. Salary Check (Handled in growthSystem but impacts worker here) ---
+        // Just checking status for logs if UNPAID
+        if (w.status === 'UNPAID') {
+             // Already deducted mood in growthSystem, but let's record it if needed?
+             // Actually growthSystem modifies mood directly. 
+             // We should let growthSystem handle salary logic to avoid double processing, 
+             // or move logic here. Currently salary is deducted in growthSystem.
+             // Let's assume growthSystem handles the mood penalty for UNPAID.
+        }
 
         // --- 1. 岗位逻辑与环境检查 (对应截图1) ---
         if (w.assignedCellId && grid) {
@@ -72,6 +84,7 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
                 // 医疗站特殊恢复
                 if (type === CellType.CLINIC) {
                     healthChange += 2;
+                    dailyLogs.push({ day, type: 'HEALTH', change: 2, reason: '医疗站休息' });
                     w.consecutiveWorkDays = 0; // 在医疗站休息不计入连续工作
                     diaryEntries.push("在医疗站休息了一整天，身体恢复了一些。");
                 } else {
@@ -83,9 +96,10 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
                 // --- PERSONALITY: INDOOR / OUTDOOR ---
                 if (w.personality === 'INDOOR') {
                     if (!isOutdoors) {
-                        moodChange += 2; // Happy inside
+                        moodChange += 2; 
                     } else {
-                        moodChange -= 10; // Hate outside
+                        moodChange -= 10; 
+                        dailyLogs.push({ day, type: 'MOOD', change: -10, reason: '讨厌户外 (宅属性)' });
                         diaryEntries.push("外面太阳太大了，我想回屋里。");
                     }
                 }
@@ -93,7 +107,8 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
                     if (isOutdoors) {
                         moodChange += 2;
                     } else {
-                        moodChange -= 10; // Hate inside
+                        moodChange -= 10;
+                        dailyLogs.push({ day, type: 'MOOD', change: -10, reason: '讨厌室内 (户外属性)' });
                         diaryEntries.push("在屋里憋得慌，想出去透透气。");
                     }
                 }
@@ -115,6 +130,7 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
                         diaryEntries.push("我很喜欢这里的工作环境。");
                     } else if (pref === 'CLEAN' && (cell.manureCount || 0) > 0) {
                         moodChange -= 10;
+                        dailyLogs.push({ day, type: 'MOOD', change: -10, reason: '环境脏乱 (洁癖)' });
                         diaryEntries.push("这里太脏了！我要疯了！");
                     }
                 }
@@ -124,9 +140,10 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
                 if (pDef?.behaviorFlags?.socialNeed === 'NONE') {
                     // GEEK / LONER / GRINDER / TIMID
                     if (coworkers > 1) {
-                        moodChange -= 5; // Annoyed by others
+                        moodChange -= 5;
+                        dailyLogs.push({ day, type: 'MOOD', change: -5, reason: '人太多 (社恐)' });
                     } else {
-                        moodChange += 2; // Happy alone
+                        moodChange += 2; 
                     }
                 } else if (pDef?.behaviorFlags?.socialNeed === 'HIGH') {
                     // EXTROVERT / VISIONARY
@@ -140,8 +157,14 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
                 
                 // Trait Effects on Social (Explicit Traits)
                 w.traits.forEach(tid => {
-                    if (tid === 'EXTROVERT' && coworkers > 1) moodChange += 5;
-                    if (tid === 'LONER' && coworkers === 1) moodChange += 5;
+                    if (tid === 'EXTROVERT' && coworkers > 1) {
+                         moodChange += 5;
+                         dailyLogs.push({ day, type: 'MOOD', change: 5, reason: '社牛属性' });
+                    }
+                    if (tid === 'LONER' && coworkers === 1) {
+                         moodChange += 5;
+                         dailyLogs.push({ day, type: 'MOOD', change: 5, reason: '独狼属性' });
+                    }
                 });
 
             }
@@ -162,6 +185,7 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
         // 环境惩罚
         if (isOutdoors && isBadWeather) {
             healthChange -= 5;
+            dailyLogs.push({ day, type: 'HEALTH', change: -5, reason: '恶劣天气工作' });
             diaryEntries.push("该死的天气，淋得浑身湿透。");
         }
 
@@ -200,6 +224,8 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
                 const nutrition = ITEMS[chosenFood].nutrition || 1;
                 w.satiety = Math.min(w.maxSatiety, w.satiety + nutrition);
                 w.starvationDays = 0;
+                
+                dailyLogs.push({ day, type: 'SATIETY', change: nutrition, reason: `进食 ${ITEMS[chosenFood].name}` });
 
                 // NARRATIVE TRACKING: Tasted Foods (For GOURMET Goal)
                 if (w.narrative) {
@@ -211,13 +237,15 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
                 if (chosenFood === w.favoriteFood) {
                     diaryEntries.push(`晚饭吃到了最爱的 ${ITEMS[chosenFood].name}，太幸福了！`);
                     moodChange += 10;
+                    dailyLogs.push({ day, type: 'MOOD', change: 10, reason: '最爱食物' });
                 } else {
                     diaryEntries.push(`晚饭吃了 ${ITEMS[chosenFood].name}。`);
                 }
                 
                 // PERSONALITY: GOURMET
                 if (w.personality === 'GOURMET') {
-                    moodChange += 5; // Extra happiness from food
+                    moodChange += 5; 
+                    dailyLogs.push({ day, type: 'MOOD', change: 5, reason: '美食家属性' });
                 }
 
             } else {
@@ -230,6 +258,10 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
             w.satiety = 0;
             w.starvationDays += 1;
             healthChange -= 10;
+            dailyLogs.push({ day, type: 'HEALTH', change: -10, reason: '极度饥饿' });
+            dailyLogs.push({ day, type: 'MOOD', change: -10, reason: '饥饿难忍' });
+            moodChange -= 10;
+
             starvationCount++;
             newResources.satisfaction = Math.max(0, newResources.satisfaction - 10); // 全局满意度惩罚
             diaryEntries.push(`饿得头晕眼花，根本没力气干活。已经饿了 ${w.starvationDays} 天了。`);
@@ -253,7 +285,8 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
         
         // PERSONALITY: CAFFEINE
         if (w.personality === 'CAFFEINE') {
-            recoveryAmount += 15; // +15 extra stamina recovery
+            recoveryAmount += 15; 
+            dailyLogs.push({ day, type: 'STAMINA', change: 15, reason: '咖啡因属性' });
             diaryEntries.push("咖啡因让我恢复得更快。");
         }
 
@@ -261,6 +294,7 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
         
         if (!hasHome) {
             moodChange -= 10;
+            dailyLogs.push({ day, type: 'MOOD', change: -10, reason: '无家可归' });
             diaryEntries.push("昨晚睡在泥地里，浑身酸痛，体力恢复很慢。");
         } else {
             diaryEntries.push("在舒适的家里睡了一觉，感觉不错。");
@@ -270,10 +304,12 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
         if ((w.consecutiveWorkDays || 0) > 7) {
             if (!pDef?.behaviorFlags?.workaholic) { // Workaholics don't mind overwork
                 moodChange -= 20;
+                dailyLogs.push({ day, type: 'MOOD', change: -20, reason: '长期过劳' });
                 diaryEntries.push("连轴转了这么久，老板是把我们当机器用吗？");
             } else {
                 diaryEntries.push("工作使我快乐！");
                 moodChange += 2;
+                dailyLogs.push({ day, type: 'MOOD', change: 2, reason: '工作狂属性' });
             }
             
             if (w.consecutiveWorkDays === 8 && !pDef?.behaviorFlags?.workaholic) {
@@ -281,6 +317,7 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
             }
         } else if (!w.assignedCellId) {
             moodChange += 2;
+            dailyLogs.push({ day, type: 'MOOD', change: 2, reason: '带薪休假' });
         }
 
         // 应用数值变化
@@ -290,18 +327,25 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
         // 状态转换 (对应截图3)
         if (w.health <= 0 && w.status !== 'HOSPITALIZED') {
             w.status = 'HOSPITALIZED';
+            dailyLogs.push({ day, type: 'HEALTH', change: 0, reason: '状态恶化: 重病' });
             diaryEntries.push("身体彻底崩溃了，被送进了急救室。");
             structuredLogs.push({ message: `紧急: ${w.name} 病倒了！需送往医疗站。`, severity: 'critical', workerId: w.id });
         } else if (w.health < 30 && w.status === 'ACTIVE') {
             w.status = 'SICK';
+            dailyLogs.push({ day, type: 'HEALTH', change: 0, reason: '状态恶化: 虚弱' });
             diaryEntries.push("感觉很不舒服，想请假。");
             structuredLogs.push({ message: `提醒: ${w.name} 身体虚弱，建议休息。`, severity: 'warning', workerId: w.id });
         } else if (w.health >= 50 && w.status === 'HOSPITALIZED') {
             w.status = 'ACTIVE';
+            dailyLogs.push({ day, type: 'HEALTH', change: 0, reason: '康复出院' });
         }
 
         const finalDiary = diaryEntries.join(" ");
         w.diaryHistory = [{ day, content: finalDiary }, ...w.diaryHistory].slice(0, 10); 
+        
+        // Push Logs (Prepend to keep newest first)
+        w.statHistory = [...dailyLogs, ...(w.statHistory || [])].slice(0, 50);
+
         return w;
     });
 

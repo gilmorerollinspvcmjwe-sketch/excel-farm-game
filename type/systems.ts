@@ -124,6 +124,14 @@ export interface WorkerProfile {
     };
 }
 
+export interface StatLog {
+    day: number;
+    type: 'HEALTH' | 'MOOD' | 'STAMINA' | 'SATIETY' | 'EQUIP' | 'SALARY';
+    change: number; // e.g. -10, +5
+    reason: string; // e.g. "极度饥饿", "收到夸奖", "淋雨"
+    timestamp?: number;
+}
+
 export interface WorkerData {
   id: string;
   name: string;
@@ -170,6 +178,7 @@ export interface WorkerData {
   rpg: WorkerRPGData;
 
   diaryHistory: { day: number; content: string }[]; 
+  statHistory: StatLog[]; // NEW: Track stat changes
   dialogueQueue?: string[];
 }
 
