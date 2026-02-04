@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { 
     GameState, 
@@ -102,6 +101,7 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
     workers: [],
     candidates: [], 
     lastTavernRefreshDay: 0, 
+    tavernManualRefreshCount: 0, // Initialize
     interviewTarget: null, // Init
     
     // Quest Init

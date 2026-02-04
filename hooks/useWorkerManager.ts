@@ -1,6 +1,5 @@
-
 import React, { useCallback, useState } from 'react';
-import { GameState, ItemType, LogEntry, WorkerData, CellData, WorkerEquipment, BaseStats } from '../types';
+import { GameState, ItemType, LogEntry, WorkerData, CellData, WorkerEquipment, BaseStats, CellType } from '../types';
 import * as WorkerSystem from '../systems/workerSystem';
 import * as NetworkSystem from '../systems/networkSystem';
 import * as QuestSystem from '../systems/questSystem';
@@ -19,19 +18,32 @@ export function useWorkerManager(
     const [loadingWorkerIds, setLoadingWorkerIds] = useState<Set<string>>(new Set());
 
     const handleRecruitWorker = useCallback(() => {
-        const REFRESH_COST = 50;
-        if (state.resources.gold >= REFRESH_COST) {
-            const newCandidates = WorkerSystem.generateCandidates(3, state.day);
+        // --- NEW: Exponential Cost Refresh Logic ---
+        const manualCount = state.tavernManualRefreshCount || 0;
+        const currentCost = 500 * Math.pow(2, manualCount);
+        const nextCost = 500 * Math.pow(2, manualCount + 1);
+
+        if (state.resources.gold >= currentCost) {
+            // Find Tavern Level
+            let tavernLevel = 1;
+            const tavern = state.grid.flat().find(c => c.type === CellType.TAVERN);
+            if (tavern) tavernLevel = tavern.level || 1;
+
+            const newCandidates = WorkerSystem.generateCandidates(3, state.day, tavernLevel);
+            
             setState(prev => ({
                 ...prev,
-                resources: { ...prev.resources, gold: prev.resources.gold - REFRESH_COST },
-                candidates: newCandidates
+                resources: { ...prev.resources, gold: prev.resources.gold - currentCost },
+                candidates: newCandidates,
+                tavernManualRefreshCount: manualCount + 1
             }));
-            addLog(`花费 $${REFRESH_COST} 刷新了猎头酒馆的候选人名单。`, { severity: 'success' });
+            
+            addLog(`花费 $${currentCost} 手动刷新了候选人。下次刷新需 $${nextCost}。`, { severity: 'success' });
+            addLog(`(自动刷新后价格将重置为 $500)`, { type: 'system' });
         } else {
-            addLog(`资金不足，刷新酒馆需要 $${REFRESH_COST}。`, { severity: 'warning' });
+            addLog(`资金不足，手动刷新酒馆需要 $${currentCost}。`, { severity: 'warning' });
         }
-    }, [state.resources.gold, state.day, setState, addLog]);
+    }, [state.resources.gold, state.day, state.tavernManualRefreshCount, state.grid, setState, addLog]);
 
     // Globalize: Directly update state.interviewTarget
     const handleHireWorker = useCallback((candidate: WorkerData) => {

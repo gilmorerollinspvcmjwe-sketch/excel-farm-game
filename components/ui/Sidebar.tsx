@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import { CellData, VisibilityState, GamePhase, CellType, ItemType, ResourceState, ZoneData, WorkerData, EnvironmentState, OnlinePlayer, ToolType } from '../../types';
 import { Info, ChevronRight, ChevronLeft, Pickaxe } from 'lucide-react';
@@ -25,6 +24,7 @@ interface SidebarProps {
   resources: ResourceState;
   workers: any[];
   candidates?: WorkerData[]; 
+  manualRefreshCount?: number; // Added
   onAssignWorker: (cellId: string) => void;
   onRemoveWorker?: (workerId: string) => void; 
   onRecruitWorker?: () => void;
@@ -33,6 +33,7 @@ interface SidebarProps {
   onBuyItem: (item: ItemType, amount: number) => void;
   onSellItem: (item: ItemType, amount: number) => void;
   onExplore?: (x: number, y: number) => void;
+  onDevCheat?: () => void;
   onDemolish: () => void;
   onCreateZone: (name: string, color: string) => void;
   onUpdateZonePolicy: (id: string, policy: any) => void;
@@ -58,10 +59,10 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ 
-    selectedCell, selectedCells, grid, resources, workers, candidates = [], playerId, environment,
+    selectedCell, selectedCells, grid, resources, workers, candidates = [], manualRefreshCount = 0, playerId, environment,
     onAssignWorker, onHireWorker, onInvestigateCandidate, onBuyItem, onSellItem, onExplore, onDemolish, zones,
     onMergeBuildings, onBuyLand, onBatchBuyLand, onSetPreferredSeed, onCraft, onCreateZone, onUpdateZonePolicy, onSplit, onRenameAnimal, onTrainWorker,
-    onAssignResident, onEvictResident, onRelocateStart, onUpgrade, onAssist, onOpenView, onRemoveWorker,
+    onAssignResident, onEvictResident, onRelocateStart, onUpgrade, onAssist, onOpenView, onRemoveWorker, onRecruitWorker,
     onlinePlayers = [], selectedTool
 }) => {
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -203,6 +204,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <SidebarTavern 
                   candidates={candidates} 
                   resources={resources} 
+                  manualRefreshCount={manualRefreshCount}
+                  onRecruitWorker={onRecruitWorker}
                   onHireWorker={onHireWorker} 
                   onInvestigateCandidate={onInvestigateCandidate}
                   onUpgrade={() => onUpgrade && onUpgrade(cell.id)}
@@ -294,6 +297,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onUpdateZonePolicy={onUpdateZonePolicy} 
               onRenameAnimal={onRenameAnimal}
               onAssignResident={onAssignResident}
+              // Fix: Removed duplicate onSetPreferredSeed attribute which was previously below onAssignResident
               onEvictResident={onEvictResident}
               onRelocateStart={onRelocateStart}
               onUpgrade={onUpgrade}

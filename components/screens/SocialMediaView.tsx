@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { SocialState, MoyuPost, PostType, MoyuComment, WorkerData } from '../../types';
 import { Heart, MessageCircle, TrendingUp, User, Send, Hash, Share2, MoreHorizontal, MessageSquare, BarChart2, Coffee, Hand, Eye, FileText, ChevronDown, ChevronUp, Lock, Plus, Check, Zap, AlertTriangle, CornerDownRight, Megaphone, PenTool, XCircle } from 'lucide-react';
@@ -78,7 +77,6 @@ export const SocialMediaView: React.FC<SocialMediaViewProps> = ({
     // Following List Logic
     const followingIds = social.followingIds || [];
     const followingWorkers = workers.filter(w => followingIds.includes(w.id));
-    const suggestedWorkers = workers.filter(w => !followingIds.includes(w.id)).slice(0, 5); // Show top 5 suggestions
 
     useEffect(() => {
         if (social.unreadCount > 0) {
@@ -202,7 +200,7 @@ export const SocialMediaView: React.FC<SocialMediaViewProps> = ({
                                 disabled={joined || current >= max}
                                 className={`w-full py-2 rounded-lg text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-1 ${
                                     joined 
-                                        ? 'bg-green-500 text-white cursor-default' 
+                                        ? 'bg-green-50 text-white cursor-default' 
                                         : (current >= max ? 'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-orange-500 text-white hover:bg-orange-600')
                                 }`}
                             >
@@ -329,21 +327,21 @@ export const SocialMediaView: React.FC<SocialMediaViewProps> = ({
                 <div className="max-w-2xl mx-auto space-y-6">
                     {/* FILTER BANNER */}
                     {filterAuthorId && (
-                        <div className="bg-indigo-50 border border-indigo-200 rounded-lg p-3 flex justify-between items-center animate-in fade-in slide-in-from-top-2">
+                        <div className="bg-indigo-50 border border-indigo-200 rounded-lg p-3 flex justify-between items-center animate-in fade-in slide-in-from-top-2 shadow-sm">
                             <div className="text-sm text-indigo-800 font-bold flex items-center gap-2">
                                 <User size={16}/> 
-                                正在查看 {workers.find(w => w.id === filterAuthorId)?.name || '员工'} 的动态
+                                正在查看 <span className="text-indigo-600 underline decoration-indigo-200">{workers.find(w => w.id === filterAuthorId)?.name || '未知员工'}</span> 的专属动态
                             </div>
                             <button 
                                 onClick={() => setFilterAuthorId(null)}
-                                className="text-xs bg-white text-indigo-600 px-3 py-1 rounded border border-indigo-100 hover:bg-indigo-50 flex items-center gap-1 shadow-sm"
+                                className="text-xs bg-white text-indigo-600 px-3 py-1.5 rounded-lg border border-indigo-100 hover:bg-indigo-50 flex items-center gap-1 shadow-sm font-bold transition-all active:scale-95"
                             >
-                                <XCircle size={12}/> 返回全部
+                                <XCircle size={14}/> 返回全部流
                             </button>
                         </div>
                     )}
 
-                    {/* Input Area (Only show when not filtering, or allow posting anyway) */}
+                    {/* Input Area (Only show when not filtering) */}
                     {!filterAuthorId && (
                         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 flex flex-col gap-2">
                             <div className="flex gap-4 items-start">
@@ -383,6 +381,7 @@ export const SocialMediaView: React.FC<SocialMediaViewProps> = ({
                         <div className="text-center py-20 text-gray-400">
                             <MessageCircle size={48} className="mx-auto mb-4 opacity-20"/>
                             <p>暂时还没有动态...</p>
+                            {filterAuthorId && <p className="text-xs mt-2">该员工尚未发布任何内容</p>}
                         </div>
                     )}
 
@@ -401,11 +400,21 @@ export const SocialMediaView: React.FC<SocialMediaViewProps> = ({
                                             {isGossip ? (
                                                 <div className="w-10 h-10 bg-gray-700 rounded-full flex items-center justify-center text-gray-500"><Lock size={16}/></div>
                                             ) : (
-                                                <Avatar url={avatarUrl} size={40} className="rounded-full ring-2 ring-gray-50"/>
+                                                <div 
+                                                    className="cursor-pointer transition-transform hover:scale-110"
+                                                    onClick={() => post.authorId !== 'PLAYER' && setFilterAuthorId(post.authorId)}
+                                                >
+                                                    <Avatar url={avatarUrl} size={40} className="rounded-full ring-2 ring-gray-50"/>
+                                                </div>
                                             )}
                                             <div>
                                                 <div className="flex items-center gap-2">
-                                                    <div className={`font-bold text-sm ${isGossip ? 'text-gray-200' : 'text-gray-900'}`}>{isGossip ? "匿名用户" : post.authorName}</div>
+                                                    <div 
+                                                        className={`font-bold text-sm transition-colors ${isGossip ? 'text-gray-200' : 'text-gray-900 hover:text-blue-600 cursor-pointer'}`}
+                                                        onClick={() => !isGossip && post.authorId !== 'PLAYER' && setFilterAuthorId(post.authorId)}
+                                                    >
+                                                        {isGossip ? "匿名用户" : post.authorName}
+                                                    </div>
                                                     {!isGossip && post.authorId !== 'PLAYER' && onToggleFollow && (
                                                         <button 
                                                             onClick={() => onToggleFollow(post.authorId)}
@@ -422,7 +431,6 @@ export const SocialMediaView: React.FC<SocialMediaViewProps> = ({
                                                 </div>
                                             </div>
                                         </div>
-                                        {/* Added View Count Here */}
                                         <div className="flex items-center gap-1 text-[10px] text-gray-400">
                                             <Eye size={12}/> {post.views}
                                         </div>
@@ -464,7 +472,7 @@ export const SocialMediaView: React.FC<SocialMediaViewProps> = ({
                                         </button>
 
                                         <button className="flex items-center gap-1.5 hover:text-green-500 transition-colors group">
-                                            <div className={`p-1.5 rounded-full ${!isGossip ? 'group-hover:bg-green-50' : ''}`}>
+                                            <div className={`p-1.5 rounded-full ${!isGossip ? 'group-hover:bg-blue-50' : ''}`}>
                                                 <Share2 size={16}/>
                                             </div>
                                             <span>分享</span>
@@ -568,86 +576,63 @@ export const SocialMediaView: React.FC<SocialMediaViewProps> = ({
                 </div>
             </div>
 
-            {/* RIGHT SIDEBAR: Suggested / Following Split */}
-            {/* Using key to force update when following list changes */}
-            <div className="w-72 bg-white border-l border-gray-200 flex-col hidden lg:flex" key={followingIds.length}>
-                
-                {/* 1. MY FOLLOWS SECTION */}
-                {followingWorkers.length > 0 && (
-                    <div className="flex flex-col border-b border-gray-100">
-                        <div className="text-xs font-bold text-gray-400 uppercase tracking-wider p-4 pb-2">
-                            我的关注
-                        </div>
-                        <div className="space-y-1 p-2">
-                            {followingWorkers.map(w => (
+            {/* RIGHT SIDEBAR: My Follows Only */}
+            <div className="w-72 bg-white border-l border-gray-200 flex flex-col hidden lg:flex">
+                <div className="flex flex-col flex-1 min-h-0">
+                    <div className="text-xs font-bold text-gray-400 uppercase tracking-wider p-4 pb-2 border-b border-gray-50 flex justify-between items-center">
+                        <span>我的关注 ({followingWorkers.length})</span>
+                        {filterAuthorId && (
+                            <button 
+                                onClick={() => setFilterAuthorId(null)}
+                                className="text-[10px] text-blue-600 hover:underline"
+                            >
+                                清除选择
+                            </button>
+                        )}
+                    </div>
+                    <div className="flex-1 overflow-y-auto custom-scrollbar p-2 space-y-1">
+                        {followingWorkers.length > 0 ? (
+                            followingWorkers.map(w => (
                                 <div 
                                     key={w.id} 
-                                    className={`flex items-center gap-3 p-2 rounded cursor-pointer transition-colors ${filterAuthorId === w.id ? 'bg-blue-50 border border-blue-100' : 'hover:bg-gray-50 border border-transparent'}`}
-                                    onClick={() => setFilterAuthorId(w.id)}
+                                    className={`flex items-center gap-3 p-2 rounded-xl cursor-pointer transition-all border group
+                                        ${filterAuthorId === w.id 
+                                            ? 'bg-blue-50 border-blue-200 shadow-sm' 
+                                            : 'hover:bg-gray-50 border-transparent'
+                                        }
+                                    `}
+                                    onClick={() => setFilterAuthorId(w.id === filterAuthorId ? null : w.id)}
                                 >
-                                    <Avatar worker={w} size={32} className="bg-gray-100"/>
+                                    <Avatar worker={w} size={36} className={`transition-transform ${filterAuthorId === w.id ? 'scale-110' : 'group-hover:scale-105'}`}/>
                                     <div className="flex-1 min-w-0">
-                                        <div className="text-sm font-bold text-gray-700 truncate">{w.name}</div>
-                                        <div className="text-xs text-gray-400 truncate">{w.assignedCellId ? "工作中" : "摸鱼中"}</div>
+                                        <div className={`text-sm font-bold truncate ${filterAuthorId === w.id ? 'text-blue-700' : 'text-gray-700'}`}>
+                                            {w.name}
+                                        </div>
+                                        <div className="text-[10px] text-gray-400 truncate flex items-center gap-1">
+                                            <span className={`w-1.5 h-1.5 rounded-full ${w.assignedCellId ? 'bg-green-400' : 'bg-gray-300'}`}></span>
+                                            {w.assignedCellId ? "工作中" : "摸鱼中"}
+                                        </div>
                                     </div>
-                                    {onToggleFollow && (
-                                        <button 
-                                            onClick={(e) => { e.stopPropagation(); onToggleFollow(w.id); }}
-                                            className="text-xs font-bold text-gray-400 hover:text-red-500 px-2 py-1 rounded bg-gray-50 hover:bg-red-50"
-                                        >
-                                            取关
-                                        </button>
-                                    )}
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                )}
-
-                {/* 2. SUGGESTED SECTION */}
-                <div className="flex-1 flex flex-col min-h-0">
-                    <div className="text-xs font-bold text-gray-400 uppercase tracking-wider p-4 pb-2">
-                        {followingWorkers.length > 0 ? "更多推荐" : "推荐关注"}
-                    </div>
-                    <div className="space-y-1 p-2 overflow-y-auto custom-scrollbar">
-                        {suggestedWorkers.length > 0 ? (
-                            suggestedWorkers.map(w => (
-                                <div key={w.id} className="flex items-center gap-3 p-2 hover:bg-gray-50 rounded border border-transparent">
-                                    <Avatar worker={w} size={32} className="bg-gray-100"/>
-                                    <div className="flex-1 min-w-0">
-                                        <div className="text-sm font-bold text-gray-700 truncate">{w.name}</div>
-                                        <div className="text-xs text-gray-400 truncate">Lv.{w.rpg?.level || 1} {w.personality}</div>
-                                    </div>
-                                    {onToggleFollow && (
-                                        <button 
-                                            onClick={() => onToggleFollow(w.id)}
-                                            className="text-xs font-bold text-blue-600 hover:bg-blue-50 px-2 py-1 rounded border border-blue-100"
-                                        >
-                                            关注
-                                        </button>
+                                    {filterAuthorId === w.id && (
+                                        <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
                                     )}
                                 </div>
                             ))
                         ) : (
-                            <div className="space-y-3 px-2">
-                                <div className="flex items-center gap-3 opacity-60">
-                                    <div className="w-8 h-8 bg-gray-200 rounded-full"></div>
-                                    <div className="flex-1">
-                                        <div className="text-sm font-bold text-gray-700">食堂阿姨</div>
-                                        <div className="text-xs text-gray-400">手不抖，肉管够</div>
-                                    </div>
-                                    <button className="text-xs font-bold text-blue-500 hover:bg-blue-50 px-2 py-1 rounded">关注</button>
-                                </div>
-                                <div className="text-center text-xs text-gray-400 py-4">暂无其他推荐，快去雇佣更多员工吧！</div>
+                            <div className="text-center py-20 text-gray-300 px-4">
+                                <User size={48} className="mx-auto mb-2 opacity-10"/>
+                                <p className="text-xs">还没有关注任何员工。</p>
+                                <p className="text-[10px] mt-2 leading-relaxed">
+                                    在动态中点击“关注”按钮，<br/>即可快速追踪他们的生活动态。
+                                </p>
                             </div>
                         )}
                     </div>
                 </div>
                 
-                <div className="mt-auto border-t border-gray-100 pt-4 pb-4 text-[10px] text-gray-400 leading-relaxed text-center">
+                <div className="mt-auto border-t border-gray-100 pt-4 pb-4 text-[10px] text-gray-400 leading-relaxed text-center bg-gray-50/50">
                     Moyu Inc. © 2026<br/>
-                    本平台内容纯属虚构<br/>
-                    如有雷同，算我抄你
+                    致力于通过表格提升摸鱼质量
                 </div>
             </div>
         </div>

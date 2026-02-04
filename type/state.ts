@@ -1,4 +1,3 @@
-
 import { GamePhase, CellType, ToolType, ItemType, AIProvider, MapOverlay } from './enums';
 import { CellData, ZoneData } from './buildings';
 import { ResourceState } from './items';
@@ -46,6 +45,7 @@ export interface GameState {
   workers: WorkerData[];
   candidates: WorkerData[];
   lastTavernRefreshDay: number;
+  tavernManualRefreshCount: number; // NEW: Track manual refreshes for pricing
   
   // --- RECRUITMENT (GLOBALIZED) ---
   interviewTarget: WorkerData | null; // Globalize this for Modal reliability

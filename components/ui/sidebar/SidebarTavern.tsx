@@ -1,15 +1,16 @@
-
 import React, { useState } from 'react';
 import { WorkerData, ResourceState, WorkerRarity } from '../../../types';
 import { TRAITS, PERSONALITY_DEFS } from '../../../data/traits';
-import { Beer, User, UserPlus, ArrowUpCircle, Coins, Move, Trash2, Sparkles, Star, Search, Quote, FileText, Briefcase, Lock, Key, MessageSquare } from 'lucide-react';
+import { Beer, User, UserPlus, ArrowUpCircle, Coins, Move, Trash2, Sparkles, Star, Search, Quote, FileText, Briefcase, Lock, Key, MessageSquare, RefreshCw } from 'lucide-react';
 import { calculateWorkerSalary } from '../../../systems/workers/utils';
 import { TAVERN_RATES } from '../../../systems/workers/workerManager';
 
 interface SidebarTavernProps {
     candidates: WorkerData[];
     resources: ResourceState;
-    onHireWorker?: (candidate: WorkerData) => void; // Changed to accept WorkerData
+    manualRefreshCount?: number; // Added
+    onRecruitWorker?: () => void; // Added
+    onHireWorker?: (candidate: WorkerData) => void; 
     onInvestigateCandidate?: (id: string) => void; 
     onUpgrade?: () => void;
     tavernLevel?: number;
@@ -45,17 +46,22 @@ const getRarityStyles = (rarity: WorkerRarity) => {
             return {
                 container: 'bg-white border border-green-200 shadow-sm',
                 avatarRing: '',
-                badge: 'bg-green-100 text-green-700 border border-green-200',
+                badge: 'bg-green-100 text-green-700 border-green-200',
                 particleColor: 'bg-green-300'
             };
     }
 };
 
-export const SidebarTavern: React.FC<SidebarTavernProps> = ({ candidates, resources, onHireWorker, onInvestigateCandidate, onUpgrade, tavernLevel = 1, upgradeCost, onDemolish, onRelocate }) => {
-    const [viewingResumeId, setViewingResumeId] = useState<string | null>(null);
-    
+export const SidebarTavern: React.FC<SidebarTavernProps> = ({ 
+    candidates, resources, manualRefreshCount = 0, onRecruitWorker, onHireWorker, onInvestigateCandidate, 
+    onUpgrade, tavernLevel = 1, upgradeCost, onDemolish, onRelocate 
+}) => {
     const rates = TAVERN_RATES[tavernLevel] || TAVERN_RATES[1];
     const isMaxLevel = tavernLevel >= 3;
+
+    // Calc Dynamic Refresh Cost
+    const currentRefreshCost = 500 * Math.pow(2, manualRefreshCount);
+    const canAffordRefresh = resources.gold >= currentRefreshCost;
 
     return (
         <div className="flex flex-col h-full bg-amber-50">
@@ -75,10 +81,29 @@ export const SidebarTavern: React.FC<SidebarTavernProps> = ({ candidates, resour
                         <div className="flex flex-col"><span className="text-red-600 font-bold">UR</span><span className="text-gray-500">{(rates.UR * 100).toFixed(0)}%</span></div>
                     </div>
                     {upgradeCost && !isMaxLevel && (
-                        <div className="text-[10px] text-gray-400 mt-1">
-                            下一级解锁更高概率 (升级需 ${upgradeCost.gold}, 🪵{upgradeCost.wood})
+                        <div className="text-[10px] text-gray-400 mt-1 italic">
+                            下一级解锁更高品质概率
                         </div>
                     )}
+                </div>
+
+                {/* MANUAL REFRESH BUTTON */}
+                <div className="bg-white border-2 border-dashed border-amber-300 rounded-xl p-3 shadow-sm animate-in zoom-in-95">
+                    <div className="flex justify-between items-center mb-2">
+                        <span className="text-[10px] font-bold text-amber-600 uppercase flex items-center gap-1"><Sparkles size={12}/> 急聘精英</span>
+                        <span className="text-[10px] text-gray-400">本周已刷新: {manualRefreshCount}次</span>
+                    </div>
+                    <button
+                        onClick={onRecruitWorker}
+                        disabled={!canAffordRefresh}
+                        className={`w-full py-2.5 rounded-lg font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-md active:scale-95
+                            ${canAffordRefresh ? 'bg-amber-500 text-white hover:bg-amber-600 shadow-amber-100' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}
+                        `}
+                    >
+                        <RefreshCw size={14} className={canAffordRefresh ? "animate-spin-slow" : ""}/>
+                        重金刷新名单 (${currentRefreshCost})
+                    </button>
+                    <p className="text-[9px] text-gray-400 mt-2 text-center">价格随刷新翻倍，7天自动刷新后重置。</p>
                 </div>
 
                 {/* Candidate List */}
@@ -90,7 +115,6 @@ export const SidebarTavern: React.FC<SidebarTavernProps> = ({ candidates, resour
                             
                             // Check if affordable/housed for VISUAL CUES only, do not disable
                             const canAfford = resources.gold >= candidate.recruitCost;
-                            const hasHousing = resources.population < resources.maxPopulation;
 
                             return (
                                 <div key={candidate.id} className={`p-3 rounded-lg relative group ${styles.container} transition-all`}>
@@ -121,13 +145,11 @@ export const SidebarTavern: React.FC<SidebarTavernProps> = ({ candidates, resour
                                                         <span className={`text-[9px] px-1.5 py-0.5 rounded font-mono font-black ${styles.badge}`}>
                                                             {candidate.rarity}
                                                         </span>
-                                                        {/* Age & Gender Display */}
                                                         <span className="text-[9px] text-gray-400 font-normal ml-1">
                                                             {candidate.gender} · {candidate.age}岁
                                                         </span>
                                                     </div>
                                                     <div className="text-[10px] text-gray-500 flex items-center gap-1 mt-0.5">
-                                                        {/* MBTI Badge */}
                                                         {candidate.profile?.mbti && (
                                                             <span className="font-bold text-indigo-600 bg-indigo-50 px-1 rounded border border-indigo-100">{candidate.profile.mbti}</span>
                                                         )}
@@ -177,7 +199,7 @@ export const SidebarTavern: React.FC<SidebarTavernProps> = ({ candidates, resour
                                 <User size={24} className="opacity-20"/>
                             </div>
                             <p>暂无求职者</p>
-                            <p className="text-[10px] opacity-70">请等待下周刷新</p>
+                            <p className="text-[10px] opacity-70">等待下周或立即重金刷新</p>
                         </div>
                     )}
                 </div>

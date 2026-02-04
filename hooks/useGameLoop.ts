@@ -1,4 +1,3 @@
-
 import { useState, useRef, useEffect } from 'react';
 import { GameState, EnvironmentState, LogEntry, CellType, ItemType, TransitionStage, SoilState, SeasonalStats } from '../types';
 import * as FarmingSystem from '../systems/farmingSystem';
@@ -107,6 +106,7 @@ export function useGameLoop(
             logs: prev.logs, 
             currentSeasonStats: prev.currentSeasonStats, 
             day: nextDay, // Advance Day
+            tavernManualRefreshCount: prev.tavernManualRefreshCount // Keep by default
         };
 
         // 5. Process RPG Expeditions
@@ -160,10 +160,12 @@ export function useGameLoop(
             const level = tavern?.level || 1;
             newCandidates = WorkerSystem.generateCandidates(3, nextDay, level);
             newLastRefreshDay = nextDay;
+            // NEW: Reset manual refresh count when auto refresh triggers
+            nextState.tavernManualRefreshCount = 0; 
             newDayLogs.push({
                 id: `tavern-refresh-${nextDay}`,
                 timestamp: `第 ${nextDay} 天`,
-                message: "🍻 酒馆里来了一批新的求职者，快去看看吧！",
+                message: "🍻 酒馆里来了一批新的求职者，刷新价格已重置！",
                 type: 'system',
                 severity: 'success'
             });

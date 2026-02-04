@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { GamePhase, SeasonType, CellType } from './types';
 import { useGameState } from './hooks/useGameState';
@@ -475,6 +474,7 @@ export default function App() {
               resources={state.resources}
               workers={state.workers}
               candidates={state.candidates}
+              manualRefreshCount={state.tavernManualRefreshCount}
               onAssignWorker={handleAssignWorker}
               onRecruitWorker={handleRecruitWorker}
               onHireWorker={handleHireWorker}
@@ -482,6 +482,7 @@ export default function App() {
               onBuyItem={handleBuyItem}
               onSellItem={handleSellItem}
               onExplore={handleExplore}
+              onDevCheat={handleDevCheat}
               onDemolish={handleDemolish}
               onCreateZone={handleCreateZone}
               onUpdateZonePolicy={handleUpdateZonePolicy}
@@ -591,6 +592,7 @@ export default function App() {
         <div className={`w-full h-full ${activeView === 'COMMUNITY' ? 'block' : 'hidden'}`}>
             <SocialMediaView 
                 social={state.social}
+                workers={state.workers}
                 onLikePost={handleLikePost}
                 onReadPosts={handleReadPosts}
                 onCommentPost={handlePostComment}
