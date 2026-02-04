@@ -1,5 +1,5 @@
 
-import { generateContent } from './geminiService';
+import { generateContent, safeParseJSON } from './geminiService';
 import { WorkerData, GameState, AIProvider, PostIntent, PostType, MoyuPost, StatLog, SeasonType, WeatherType } from '../types';
 import { DIALECTS } from '../data/narrativeData';
 import { PERSONALITY_DEFS } from '../data/traits';
@@ -188,7 +188,7 @@ export const generateMoyuPost = async (
     const response = await generateContent(prompt, provider, true);
     
     try {
-        const data = JSON.parse(response);
+        const data = safeParseJSON<any>(response); // Use safeParseJSON here
         let finalTitle = data.title;
         if (data.type === 'ARTICLE' && (!finalTitle || finalTitle === '无题')) {
             finalTitle = data.content.slice(0, 10) + '...';

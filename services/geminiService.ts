@@ -124,6 +124,18 @@ export const generateContent = async (prompt: string, provider: AIProvider = AIP
     return fetchOpenAICompatible(provider, prompt, jsonMode);
 };
 
+// NEW HELPER: Safe JSON Parse to handle AI markdown or extra text
+export const safeParseJSON = <T>(text: string): T => {
+    let cleanText = text.replace(/```json/g, '').replace(/```/g, '').trim();
+    // Some models output "Here is the JSON: \n { ... }" or other noise
+    const firstBrace = cleanText.indexOf('{');
+    const lastBrace = cleanText.lastIndexOf('}');
+    if (firstBrace !== -1 && lastBrace !== -1) {
+        cleanText = cleanText.substring(firstBrace, lastBrace + 1);
+    }
+    return JSON.parse(cleanText);
+};
+
 
 const getItemNameCN = (item: string) => {
     const map: Record<string, string> = {
@@ -190,7 +202,7 @@ export const generateRandomEvent = async (provider: AIProvider = AIProvider.DEEP
 
     const text = await generateContent(prompt, provider, true);
     try {
-        return JSON.parse(text);
+        return safeParseJSON(text);
     } catch (e) {
         return { title: "平静的一天", effect: "农场很宁静。" };
     }
@@ -227,7 +239,7 @@ export const generateDiscoveryLore = async (type: DiscoveryType, biome: BiomeTyp
         
     const text = await generateContent(prompt, provider, true);
     try {
-        return JSON.parse(text);
+        return safeParseJSON(text);
     } catch(e) {
         return { name: "未知地点", desc: "迷雾中隐约可见的轮廓。" };
     }
@@ -282,9 +294,7 @@ export const generateModPack = async (userPrompt: string, provider: AIProvider =
 
     const text = await generateContent(prompt, provider, true);
     try {
-        // DeepSeek/Qwen might return markdown code block even in json mode sometimes
-        const cleanText = text.replace(/```json/g, '').replace(/```/g, '').trim();
-        return JSON.parse(cleanText) as AIModPack;
+        return safeParseJSON<AIModPack>(text);
     } catch (error) {
         console.error("Failed to generate mod pack:", error);
         return null;
@@ -362,7 +372,7 @@ export const generateWorkerResume = async (worker: WorkerData, provider: AIProvi
 
     try {
         const text = await Promise.race([fetchAI, timeout]);
-        const res = JSON.parse(text);
+        const res = safeParseJSON<any>(text);
         // Fallback for missing backstory
         if (!res.backstory || !Array.isArray(res.backstory)) {
             res.backstory = ["这段记忆似乎模糊不清..."];
@@ -396,7 +406,7 @@ export const generateInterviewScript = async (worker: WorkerData, provider: AIPr
 
     try {
         const text = await Promise.race([fetchAI, timeout]);
-        const res = JSON.parse(text);
+        const res = safeParseJSON<any>(text);
         if (res.script && Array.isArray(res.script)) {
             return res.script;
         }
@@ -456,7 +466,7 @@ export const generateNewspaperContent = async (
 
     const text = await generateContent(prompt, provider, true);
     try {
-        const res = JSON.parse(text);
+        const res = safeParseJSON<any>(text);
         return {
             headline: res.headline || "季度报告",
             gossip: res.gossip || "农场运营平稳。",
