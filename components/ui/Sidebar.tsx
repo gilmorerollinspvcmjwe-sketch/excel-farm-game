@@ -1,319 +1,232 @@
 
-import React, { useState } from 'react';
-import { CellData, VisibilityState, GamePhase, CellType, ItemType, ResourceState, ZoneData, WorkerData, EnvironmentState, OnlinePlayer, ToolType } from '../../types';
-import { Info, ChevronRight, ChevronLeft, Pickaxe } from 'lucide-react';
-import { SidebarUnknown } from './sidebar/SidebarUnknown';
-import { SidebarUnowned } from './sidebar/SidebarUnowned';
+import React from 'react';
+import { CellData, GamePhase, ResourceState, WorkerData, ZoneData, ZonePolicy, ToolType, EnvironmentState, OnlinePlayer, ItemType, CellType, VisibilityState } from '../../types';
+import { BUILDINGS } from '../../data/gameData';
+import { SidebarInspector } from './sidebar/SidebarInspector';
 import { SidebarMarket } from './sidebar/SidebarMarket';
 import { SidebarTavern } from './sidebar/SidebarTavern';
-import { SidebarMultiSelect } from './sidebar/SidebarMultiSelect';
-import { SidebarInspector } from './sidebar/SidebarInspector';
-import { SidebarKitchen } from './sidebar/SidebarKitchen';
-import { SidebarZoneEditor } from './sidebar/SidebarZoneEditor';
 import { SidebarLibrary } from './sidebar/SidebarLibrary';
+import { SidebarUnknown } from './sidebar/SidebarUnknown';
+import { SidebarUnowned } from './sidebar/SidebarUnowned';
+import { SidebarMultiSelect } from './sidebar/SidebarMultiSelect';
+import { SidebarZoneEditor } from './sidebar/SidebarZoneEditor';
 import { SidebarSmithy } from './sidebar/SidebarSmithy';
+import { SidebarKitchen } from './sidebar/SidebarKitchen';
 import { SidebarOperationsCenter } from './sidebar/SidebarOperationsCenter';
-import { BUILDINGS } from '../../data/gameData';
-import { SheetView } from './SheetTabs';
 
 interface SidebarProps {
-  selectedCell: { x: number; y: number } | null;
-  selectedCells: { x: number; y: number }[];
-  grid: CellData[][];
-  zones: ZoneData[];
-  gamePhase: GamePhase;
-  resources: ResourceState;
-  workers: any[];
-  candidates?: WorkerData[]; 
-  onAssignWorker: (cellId: string) => void;
-  onRemoveWorker?: (workerId: string) => void; 
-  onRecruitWorker?: () => void;
-  onHireWorker?: (candidate: WorkerData) => void; // Updated
-  onInvestigateCandidate?: (id: string) => void; 
-  onBuyItem: (item: ItemType, amount: number) => void;
-  onSellItem: (item: ItemType, amount: number) => void;
-  onExplore?: (x: number, y: number) => void;
-  onDemolish: () => void;
-  onCreateZone: (name: string, color: string) => void;
-  onUpdateZonePolicy: (id: string, policy: any) => void;
-  onMergeBuildings: () => void;
-  onBuyLand: (x: number, y: number) => void;
-  onBatchBuyLand?: (cells: {x: number, y: number}[]) => void; 
-  onSetPreferredSeed: (cellId: string, seed: ItemType | undefined) => void;
-  onCraft?: (recipeId: string) => void; 
-  onSplit?: (cellId: string) => void; 
-  onRenameAnimal?: (cellId: string, name: string) => void; 
-  onTrainWorker?: (workerId: string, bookItemId: string) => void;
-  onAssignResident?: (cellId: string, workerId: string) => void;
-  onEvictResident?: (workerId: string) => void;
-  onRelocateStart?: (cellId: string) => void;
-  onUpgrade?: (cellId: string) => void;
-  onAssist?: (cellId: string) => void; 
-  onOpenView?: (view: SheetView) => void;
-  
-  playerId: string;
-  environment?: EnvironmentState; 
-  onlinePlayers?: OnlinePlayer[];
-  selectedTool?: ToolType; 
+    selectedCell: { x: number; y: number } | null;
+    selectedCells: { x: number; y: number }[];
+    grid: CellData[][];
+    zones: ZoneData[];
+    gamePhase: GamePhase;
+    resources: ResourceState;
+    workers: WorkerData[];
+    candidates: WorkerData[];
+    onAssignWorker: (cellId: string) => void;
+    onRecruitWorker: () => void;
+    onHireWorker: (worker: WorkerData) => void;
+    onInvestigateCandidate: (id: string) => void;
+    onBuyItem: (item: ItemType, amount: number) => void;
+    onSellItem: (item: ItemType, amount: number) => void;
+    onExplore: (x: number, y: number) => void;
+    onDemolish: () => void;
+    onCreateZone: (name: string, color: string) => void;
+    onUpdateZonePolicy: (zoneId: string, policy: ZonePolicy) => void;
+    onMergeBuildings: () => void;
+    onBuyLand: (x: number, y: number) => void;
+    onBatchBuyLand: (cells: {x: number, y: number}[]) => void;
+    onSetPreferredSeed: (cellId: string, seed: ItemType | undefined) => void;
+    onCraft: (recipeId: string) => void;
+    onSplit: (cellId: string) => void;
+    onRenameAnimal: (cellId: string, name: string) => void;
+    onTrainWorker: (workerId: string, bookItemId: string) => void;
+    onAssignResident: (cellId: string, workerId: string) => void;
+    onEvictResident: (workerId: string) => void;
+    onRelocateStart: (cellId: string) => void;
+    onUpgrade: (cellId: string) => void;
+    onAssist: (cellId: string) => void;
+    onOpenView: (view: string) => void;
+    playerId: string;
+    environment: EnvironmentState;
+    onlinePlayers: OnlinePlayer[];
+    selectedTool: ToolType;
+    tavernRefreshCost: number;
+    lastTavernRefreshDay: number;
+    currentDay: number;
+    onRemoveWorker?: (workerId: string) => void;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ 
-    selectedCell, selectedCells, grid, resources, workers, candidates = [], playerId, environment,
-    onAssignWorker, onHireWorker, onInvestigateCandidate, onBuyItem, onSellItem, onExplore, onDemolish, zones,
-    onMergeBuildings, onBuyLand, onBatchBuyLand, onSetPreferredSeed, onCraft, onCreateZone, onUpdateZonePolicy, onSplit, onRenameAnimal, onTrainWorker,
-    onAssignResident, onEvictResident, onRelocateStart, onUpgrade, onAssist, onOpenView, onRemoveWorker,
-    onlinePlayers = [], selectedTool
-}) => {
-  const [isCollapsed, setIsCollapsed] = useState(false);
+export const Sidebar: React.FC<SidebarProps> = (props) => {
+    const { 
+        selectedCell, selectedCells, grid, resources, workers, gamePhase,
+        playerId, selectedTool,
+    } = props;
 
-  if (isCollapsed) {
-      return (
-          <div className="w-8 bg-gray-100 border-l border-gray-300 flex flex-col items-center py-4 cursor-pointer hover:bg-gray-200 transition-colors z-30 h-full shadow-md" onClick={() => setIsCollapsed(false)}>
-              <Info size={16} className="text-gray-500"/>
-              <div className="flex-1"></div>
-              <ChevronLeft size={16} className="text-gray-400"/>
-          </div>
-      );
-  }
+    // 1. Multi-Selection
+    if (selectedCells.length > 1) {
+        // Check if Zone Tool is active
+        if (selectedTool === ToolType.ZONE) {
+            return <SidebarZoneEditor selectedCount={selectedCells.length} onCreateZone={props.onCreateZone} />;
+        }
+        
+        // Check if unowned selection (for batch buy)
+        const allUnowned = selectedCells.every(pos => {
+            const c = grid[pos.y][pos.x];
+            return c.ownerId !== playerId;
+        });
 
-  const renderContent = () => {
-      // 1. Multi-Select Handling
-      if (selectedCells.length > 1) {
-          
-          const allOwned = selectedCells.every(pos => {
-              const c = grid[pos.y][pos.x];
-              return c.ownerId === playerId;
-          });
+        if (allUnowned) {
+             const first = grid[selectedCells[0].y][selectedCells[0].x];
+             return (
+                 <SidebarUnowned 
+                    cell={first} 
+                    grid={grid} 
+                    resources={resources} 
+                    playerId={playerId} 
+                    onBuyLand={(x,y) => props.onBuyLand(x,y)} 
+                    selectedCount={selectedCells.length}
+                    onBatchBuy={() => props.onBatchBuyLand(selectedCells)}
+                 />
+             );
+        }
 
-          // Only show Zone Editor if Zone Tool is active
-          if (allOwned && selectedTool === ToolType.ZONE) {
-               return (
-                   <SidebarZoneEditor 
-                       selectedCount={selectedCells.length} 
-                       onCreateZone={onCreateZone} 
-                   />
-               );
-          }
+        return <SidebarMultiSelect selectedCount={selectedCells.length} onDemolish={props.onDemolish} onMergeBuildings={props.onMergeBuildings} />;
+    }
 
-          const allUnowned = selectedCells.every(pos => {
-              const c = grid[pos.y][pos.x];
-              return c.ownerId !== playerId && c.type === CellType.EMPTY && c.visibility === VisibilityState.VISIBLE;
-          });
-
-          if (allUnowned) {
-              const firstCell = grid[selectedCells[0].y][selectedCells[0].x];
-              return (
-                  <SidebarUnowned 
-                      cell={firstCell} 
-                      grid={grid} 
-                      resources={resources} 
-                      playerId={playerId} 
-                      onBuyLand={onBuyLand}
-                      selectedCount={selectedCells.length}
-                      onBatchBuy={() => onBatchBuyLand && onBatchBuyLand(selectedCells)}
-                  />
-              );
-          }
-
-          return (
-              <SidebarMultiSelect 
-                  selectedCount={selectedCells.length} 
-                  onDemolish={onDemolish} 
-                  onMergeBuildings={onMergeBuildings} 
-              />
-          );
-      }
-
-      // 2. No Selection
-      if (!selectedCell) {
-          return (
-            <div className="flex flex-col items-center justify-center h-full text-gray-400 p-6 text-center space-y-4">
-                <div className="p-4 bg-gray-50 rounded-full border border-gray-100">
-                    <Pickaxe size={32} className="opacity-20"/>
-                </div>
-                <div>
-                    <div className="font-bold text-sm mb-1 text-gray-600">无选择</div>
-                    <div className="text-xs">选择一个单元格以查看属性。</div>
-                </div>
+    // 2. Single Selection
+    if (!selectedCell) {
+        return (
+            <div className="flex flex-col items-center justify-center h-full text-gray-400 p-8 text-center bg-gray-50">
+                <div className="mb-4 text-6xl opacity-20">?</div>
+                <p className="text-sm">请在地图上选择一个地块以查看详情。</p>
             </div>
-          );
-      }
+        );
+    }
 
-      const cell = grid[selectedCell.y][selectedCell.x];
+    const cell = grid[selectedCell.y][selectedCell.x];
 
-      // 3. Unknown Area
-      if (cell.visibility === VisibilityState.HIDDEN) {
-          return (
-              <SidebarUnknown 
-                  cell={cell} 
-                  grid={grid} 
-                  resources={resources} 
-                  onExplore={onExplore} 
-              />
-          );
-      }
+    // 3. Visibility Check
+    if (cell.visibility === VisibilityState.HIDDEN) {
+        return <SidebarUnknown cell={cell} grid={grid} resources={resources} onExplore={props.onExplore} />;
+    }
 
-      // 4. Unowned Area
-      if (cell.ownerId !== playerId && cell.type === CellType.EMPTY) {
-          return (
-              <SidebarUnowned 
-                  cell={cell} 
-                  grid={grid} 
-                  resources={resources} 
-                  playerId={playerId} 
-                  onBuyLand={onBuyLand} 
-              />
-          );
-      }
+    // 4. Ownership Check
+    if (cell.ownerId !== playerId) {
+        return <SidebarUnowned cell={cell} grid={grid} resources={resources} playerId={playerId} onBuyLand={(x,y) => props.onBuyLand(x,y)} />;
+    }
 
-      // 5. Market
-      if (cell.type === CellType.MARKET) {
-          return (
-              <SidebarMarket 
-                  resources={resources} 
-                  onBuyItem={onBuyItem} 
-                  onSellItem={onSellItem} 
-                  onUpgrade={() => onUpgrade && onUpgrade(cell.id)}
-                  onRelocate={() => onRelocateStart && onRelocateStart(cell.id)}
-                  onDemolish={onDemolish}
-                  cellId={cell.id}
-                  level={cell.level || 1}
-              />
-          );
-      }
+    // 5. Specific Buildings
+    switch (cell.type) {
+        case CellType.MARKET:
+            return (
+                <SidebarMarket 
+                    resources={resources} 
+                    onBuyItem={props.onBuyItem} 
+                    onSellItem={props.onSellItem}
+                    onUpgrade={() => props.onUpgrade(cell.id)}
+                    onRelocate={() => props.onRelocateStart(cell.id)}
+                    onDemolish={props.onDemolish}
+                    level={cell.level}
+                />
+            );
+        case CellType.TAVERN:
+            const tavernDef = BUILDINGS[CellType.TAVERN];
+            const level = cell.level || 1;
+            let upgradeCost = undefined;
+            if (tavernDef) {
+                 upgradeCost = tavernDef.upgradeCosts ? tavernDef.upgradeCosts[level-1] : { gold: (tavernDef.cost.gold)*(level+1), wood: (tavernDef.cost.wood)*(level+1) };
+            }
+            
+            const daysPassed = (props.currentDay || 0) - (props.lastTavernRefreshDay || 0);
+            const daysUntil = Math.max(0, 7 - daysPassed);
+            const isRefreshDay = daysPassed >= 7 || props.lastTavernRefreshDay === 0;
 
-      // 6. Tavern
-      if (cell.type === CellType.TAVERN) {
-          const def = BUILDINGS[CellType.TAVERN];
-          const level = cell.level || 1;
-          
-          let nextCost = { gold: 0, wood: 0 };
-          if (def) {
-              if (def.upgradeCosts && def.upgradeCosts[level - 1]) {
-                  nextCost = def.upgradeCosts[level - 1];
-              } else {
-                  nextCost = { 
-                      gold: def.cost.gold * (level + 1), 
-                      wood: def.cost.wood * (level + 1)
-                  };
-              }
-          }
-
-          return (
-              <SidebarTavern 
-                  candidates={candidates} 
-                  resources={resources} 
-                  onHireWorker={onHireWorker} 
-                  onInvestigateCandidate={onInvestigateCandidate}
-                  onUpgrade={() => onUpgrade && onUpgrade(cell.id)}
-                  tavernLevel={level}
-                  upgradeCost={nextCost}
-                  onDemolish={onDemolish}
-                  onRelocate={() => onRelocateStart && onRelocateStart(cell.id)}
-              />
-          );
-      }
-
-      // 7. Kitchen
-      if (cell.type === CellType.KITCHEN) {
-          return (
-              <SidebarKitchen 
-                  cell={cell}
-                  resources={resources}
-                  workers={workers}
-                  onAssignWorker={onAssignWorker}
-                  onRemoveWorker={onRemoveWorker}
-                  playerId={playerId}
-                  onCraft={onCraft || (() => {})}
-                  onUpgrade={() => onUpgrade && onUpgrade(cell.id)}
-                  onRelocate={() => onRelocateStart && onRelocateStart(cell.id)}
-                  onDemolish={onDemolish}
-                  onAssist={() => onAssist && onAssist(cell.id)}
-              />
-          );
-      }
-
-      // 8. Library
-      if (cell.type === CellType.LIBRARY) {
-          return (
-              <SidebarLibrary 
-                  workers={workers}
-                  resources={resources}
-                  onTrainWorker={onTrainWorker || (() => {})}
-              />
-          );
-      }
-
-      // 9. Smithy
-      if (cell.type === CellType.SMITHY) {
-          return (
-              <SidebarSmithy 
-                  cell={cell}
-                  resources={resources}
-                  workers={workers}
-                  onAssignWorker={onAssignWorker}
-                  onRemoveWorker={onRemoveWorker}
-                  playerId={playerId}
-                  onUpgrade={() => onUpgrade && onUpgrade(cell.id)}
-                  onRelocate={() => onRelocateStart && onRelocateStart(cell.id)}
-                  onDemolish={onDemolish}
-                  onEnter={() => onOpenView && onOpenView('SMITHY')}
-                  onAssist={() => onAssist && onAssist(cell.id)}
-              />
-          );
-      }
-
-      // 10. Operations Center
-      if (cell.type === CellType.OPERATIONS_CENTER) {
-          return (
-              <SidebarOperationsCenter 
-                  cell={cell}
-                  resources={resources}
-                  onUpgrade={() => onUpgrade && onUpgrade(cell.id)}
-                  onRelocate={() => onRelocateStart && onRelocateStart(cell.id)}
-                  onDemolish={onDemolish}
-                  onEnter={() => onOpenView && onOpenView('EXPLORATION')}
-              />
-          );
-      }
-
-      // 11. General Inspector
-      return (
-          <SidebarInspector 
-              cell={cell} 
-              grid={grid} 
-              workers={workers} 
-              resources={resources} 
-              environment={environment}
-              zones={zones} 
-              onAssignWorker={onAssignWorker}
-              onRemoveWorker={onRemoveWorker} 
-              onDemolish={onDemolish} 
-              onSetPreferredSeed={onSetPreferredSeed} 
-              onSplit={onSplit}
-              onUpdateZonePolicy={onUpdateZonePolicy} 
-              onRenameAnimal={onRenameAnimal}
-              onAssignResident={onAssignResident}
-              onEvictResident={onEvictResident}
-              onRelocateStart={onRelocateStart}
-              onUpgrade={onUpgrade}
-              onAssist={() => onAssist && onAssist(cell.id)}
-              playerId={playerId} 
-          />
-      );
-  };
-
-  return (
-    <div className="w-[320px] bg-white border-l border-gray-300 flex flex-col shadow-xl z-30 h-full transition-all duration-300">
-      {/* Title */}
-      <div className="p-2 bg-[#f3f2f1] border-b border-gray-300 font-bold text-gray-700 flex items-center justify-between shadow-sm">
-          <div className="flex items-center gap-2"><Info size={16} className="text-[#217346]"/> 检查器</div>
-          <button onClick={() => setIsCollapsed(true)} className="hover:bg-gray-200 p-1 rounded"><ChevronRight size={16} /></button>
-      </div>
-
-      <div className="flex-1 overflow-y-auto flex flex-col custom-scrollbar bg-white">
-          {renderContent()}
-      </div>
-    </div>
-  );
+            return (
+                <SidebarTavern 
+                    candidates={props.candidates}
+                    resources={resources}
+                    onHireWorker={props.onHireWorker}
+                    onInvestigateCandidate={props.onInvestigateCandidate}
+                    onUpgrade={() => props.onUpgrade(cell.id)}
+                    tavernLevel={level}
+                    upgradeCost={upgradeCost}
+                    onDemolish={props.onDemolish}
+                    onRelocate={() => props.onRelocateStart(cell.id)}
+                    onRefreshCandidates={props.onRecruitWorker}
+                    refreshCost={props.tavernRefreshCost}
+                    isRefreshDay={isRefreshDay}
+                    daysUntil={daysUntil}
+                />
+            );
+        case CellType.LIBRARY:
+            return <SidebarLibrary workers={workers} resources={resources} onTrainWorker={props.onTrainWorker} />;
+        case CellType.SMITHY:
+            return (
+                <SidebarSmithy 
+                    cell={cell}
+                    resources={resources}
+                    workers={workers}
+                    playerId={playerId}
+                    onAssignWorker={props.onAssignWorker}
+                    onRemoveWorker={props.onRemoveWorker}
+                    onUpgrade={() => props.onUpgrade(cell.id)}
+                    onRelocate={() => props.onRelocateStart(cell.id)}
+                    onDemolish={props.onDemolish}
+                    onEnter={() => props.onOpenView('SMITHY')}
+                    onAssist={() => props.onAssist(cell.id)}
+                />
+            );
+        case CellType.KITCHEN:
+            return (
+                <SidebarKitchen
+                    cell={cell}
+                    resources={resources}
+                    workers={workers}
+                    playerId={playerId}
+                    onAssignWorker={props.onAssignWorker}
+                    onRemoveWorker={props.onRemoveWorker}
+                    onCraft={props.onCraft}
+                    onUpgrade={() => props.onUpgrade(cell.id)}
+                    onRelocate={() => props.onRelocateStart(cell.id)}
+                    onDemolish={props.onDemolish}
+                    onAssist={() => props.onAssist(cell.id)}
+                />
+            );
+        case CellType.OPERATIONS_CENTER:
+            return (
+                <SidebarOperationsCenter 
+                    cell={cell} 
+                    resources={resources} 
+                    onUpgrade={() => props.onUpgrade(cell.id)} 
+                    onRelocate={() => props.onRelocateStart(cell.id)} 
+                    onDemolish={props.onDemolish} 
+                    onEnter={() => props.onOpenView('EXPLORATION')}
+                />
+            );
+        default:
+            return (
+                <SidebarInspector 
+                    cell={cell} 
+                    grid={grid} 
+                    workers={workers} 
+                    resources={resources} 
+                    environment={props.environment} 
+                    zones={props.zones} 
+                    playerId={playerId}
+                    onAssignWorker={props.onAssignWorker} 
+                    onDemolish={props.onDemolish} 
+                    onSetPreferredSeed={props.onSetPreferredSeed} 
+                    onSplit={props.onSplit} 
+                    onUpdateZonePolicy={props.onUpdateZonePolicy} 
+                    onRenameAnimal={props.onRenameAnimal} 
+                    onAssignResident={props.onAssignResident} 
+                    onEvictResident={props.onEvictResident} 
+                    onRelocateStart={props.onRelocateStart} 
+                    onUpgrade={() => props.onUpgrade(cell.id)} 
+                    onAssist={() => props.onAssist(cell.id)}
+                    onRemoveWorker={props.onRemoveWorker}
+                />
+            );
+    }
 };

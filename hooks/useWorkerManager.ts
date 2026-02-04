@@ -1,6 +1,6 @@
 
 import React, { useCallback, useState } from 'react';
-import { GameState, ItemType, LogEntry, WorkerData, CellData, WorkerEquipment, BaseStats } from '../types';
+import { GameState, ItemType, LogEntry, WorkerData, CellData, WorkerEquipment, BaseStats, CellType } from '../types';
 import * as WorkerSystem from '../systems/workerSystem';
 import * as NetworkSystem from '../systems/networkSystem';
 import * as QuestSystem from '../systems/questSystem';
@@ -19,19 +19,35 @@ export function useWorkerManager(
     const [loadingWorkerIds, setLoadingWorkerIds] = useState<Set<string>>(new Set());
 
     const handleRecruitWorker = useCallback(() => {
-        const REFRESH_COST = 50;
-        if (state.resources.gold >= REFRESH_COST) {
-            const newCandidates = WorkerSystem.generateCandidates(3, state.day);
-            setState(prev => ({
-                ...prev,
-                resources: { ...prev.resources, gold: prev.resources.gold - REFRESH_COST },
-                candidates: newCandidates
-            }));
-            addLog(`花费 $${REFRESH_COST} 刷新了猎头酒馆的候选人名单。`, { severity: 'success' });
-        } else {
-            addLog(`资金不足，刷新酒馆需要 $${REFRESH_COST}。`, { severity: 'warning' });
+        // --- NEW REFRESH LOGIC ---
+        // No 7-day restriction. Manual refresh available anytime.
+
+        // 1. Check Cost
+        const cost = state.tavernRefreshCost;
+        if (state.resources.gold < cost) {
+            addLog(`资金不足，刷新需要 $${cost}。`, { severity: 'warning' });
+            return;
         }
-    }, [state.resources.gold, state.day, setState, addLog]);
+
+        // 2. Determine Tavern Level from Grid
+        let tavernLevel = 1;
+        const tavern = state.grid.flat().find(c => c.type === CellType.TAVERN);
+        if (tavern) tavernLevel = tavern.level || 1;
+
+        // 3. Execute Refresh
+        const newCandidates = WorkerSystem.generateCandidates(3, state.day, tavernLevel);
+        
+        setState(prev => ({
+            ...prev,
+            resources: { ...prev.resources, gold: prev.resources.gold - cost },
+            candidates: newCandidates,
+            tavernRefreshCost: prev.tavernRefreshCost * 2, // Double the cost
+            // Note: We do NOT update lastTavernRefreshDay here. 
+            // The auto-refresh cycle (every 7 days) and cost reset should remain independent of manual refreshes.
+        }));
+        
+        addLog(`花费 $${cost} 刷新了候选人名单。下次刷新费用: $${cost * 2}`, { severity: 'success' });
+    }, [state.resources.gold, state.day, state.tavernRefreshCost, state.grid, setState, addLog]);
 
     // Globalize: Directly update state.interviewTarget
     const handleHireWorker = useCallback((candidate: WorkerData) => {

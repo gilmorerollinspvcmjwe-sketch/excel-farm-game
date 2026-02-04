@@ -70,9 +70,10 @@ export default function App() {
     handleManualFeed,
     handleHireWorker,
     confirmHireWorker, 
+    interviewTarget, 
     cancelInterview, 
     handleInvestigateCandidate, 
-    handleInvestigateWorker, 
+    handleInvestigateWorker,
     handleGenerateAllResumes, 
     loadingWorkerIds,
     handlePraiseWorker,
@@ -114,6 +115,8 @@ export default function App() {
     handleJoinGroupBuy, 
     handleReplyComment, 
     handleLikeComment,
+    handleSaveInterviewScript,
+    handleRemoveWorker, 
     setOverlayMode,
     addLog, 
     setState,
@@ -328,6 +331,19 @@ export default function App() {
       {/* Day Transition Overlay */}
       <DayTransitionOverlay stage={transitionStage} day={state.day} />
 
+      {/* NEW: Interview Modal */}
+      {interviewTarget && (
+          <InterviewModal 
+              worker={interviewTarget} 
+              resources={state.resources} 
+              aiProvider={state.aiProvider}
+              onClose={cancelInterview}
+              onHire={confirmHireWorker}
+              onReject={cancelInterview}
+              onSaveScript={handleSaveInterviewScript} 
+          />
+      )}
+
       {state.tutorial.isActive && (
           <TutorialOverlay 
               state={state} 
@@ -477,7 +493,7 @@ export default function App() {
               candidates={state.candidates}
               onAssignWorker={handleAssignWorker}
               onRecruitWorker={handleRecruitWorker}
-              onHireWorker={handleHireWorker}
+              onHireWorker={handleHireWorker} 
               onInvestigateCandidate={handleInvestigateCandidate} 
               onBuyItem={handleBuyItem}
               onSellItem={handleSellItem}
@@ -498,11 +514,15 @@ export default function App() {
               onRelocateStart={handleRelocateStart}
               onUpgrade={handleUpgrade}
               onAssist={handleAssist} 
+              onRemoveWorker={handleRemoveWorker}
               onOpenView={(view) => setActiveView(view as any)} 
               playerId={state.playerId}
               environment={state.environment}
               onlinePlayers={state.network.activePlayers} 
               selectedTool={state.selectedTool}
+              tavernRefreshCost={state.tavernRefreshCost}
+              lastTavernRefreshDay={state.lastTavernRefreshDay}
+              currentDay={state.day}
             />
             
             {state.gamePhase === GamePhase.PLAYING && (
@@ -541,8 +561,8 @@ export default function App() {
                 setState={setState} 
                 addLog={addLog}
                 onJumpToCell={(id) => {
-                    setPendingJumpId(id); // Set Pending
-                    setActiveView('MAP'); // Switch View
+                    setPendingJumpId(id);
+                    setActiveView('MAP'); 
                 }}
             />
         </div>
@@ -587,10 +607,10 @@ export default function App() {
             />
         </div>
 
-        {/* NEW: SOCIAL MEDIA VIEW */}
         <div className={`w-full h-full ${activeView === 'COMMUNITY' ? 'block' : 'hidden'}`}>
             <SocialMediaView 
                 social={state.social}
+                workers={state.workers} 
                 onLikePost={handleLikePost}
                 onReadPosts={handleReadPosts}
                 onCommentPost={handlePostComment}
@@ -632,19 +652,6 @@ export default function App() {
           overlayMode={state.overlayMode} 
           setOverlayMode={setOverlayMode} 
       />
-
-      {/* RE-POSITIONED MODAL: Rendered at the very end of App body for highest layer priority */}
-      {state.interviewTarget && (
-          <InterviewModal 
-              worker={state.interviewTarget} 
-              resources={state.resources}
-              aiProvider={state.aiProvider}
-              onClose={cancelInterview}
-              onHire={confirmHireWorker}
-              onReject={cancelInterview}
-          />
-      )}
-
     </div>
   );
 }

@@ -1,6 +1,6 @@
 
 import { GameState, WorkerData, SocialState, MoyuPost, PostIntent, TrendingTopic, AIProvider, MoyuComment, PostType } from '../types';
-import { generateMoyuPost, generateTrendingTitle, generateMoyuComment } from '../services/socialAIService';
+import { generateMoyuPost, generateMoyuComment } from '../services/socialAIService';
 
 // --- TRIGGER LOGIC ---
 
@@ -168,7 +168,6 @@ const processInteractions = async (
         const author = state.workers.find(w => w.id === post.authorId);
         
         // --- BIRTHDAY HERD ---
-        // Check if tags include #生日快乐 or similar
         const isBirthday = post.tags?.some(t => t.includes("生日")) || (author?.birthday?.season === state.environment.currentSeason && author?.birthday?.day === state.environment.seasonDay);
 
         if (isBirthday) {
@@ -178,7 +177,6 @@ const processInteractions = async (
                 .sort(() => 0.5 - Math.random())
                 .slice(0, herdSize);
             
-            // Generate AI birthday wishes for better immersion
             const wishes: MoyuComment[] = [];
             for (const f of followers) {
                  const wishText = await generateMoyuComment(f, post, aiProvider, "BIRTHDAY_WISH");
@@ -193,7 +191,6 @@ const processInteractions = async (
                  });
             }
 
-            // Boost likes for Birthday
             const extraLikes = Math.floor(Math.random() * 30) + 20;
 
             updatedPosts[i] = {
@@ -201,9 +198,9 @@ const processInteractions = async (
                 comments: [...wishes, ...post.comments],
                 likes: post.likes + extraLikes,
                 views: post.views + (herdSize * 50),
-                hasTriggeredHerd: true // Mark as processed
+                hasTriggeredHerd: true 
             };
-            continue; // Skip standard herd check
+            continue; 
         }
 
         // --- STANDARD SSR/UR HERD ---
@@ -236,14 +233,12 @@ const processInteractions = async (
     }
 
     // 2. Standard Interaction (Lurkers on random posts: Vote, Join, Comment, Like)
-    // Filter out people who just posted so they don't comment on their own stuff immediately
     const lurkers = state.workers.filter(w => !potentialPosters.find(p => p.id === w.id));
     if (lurkers.length === 0) return updatedPosts;
 
     const activeLurkers = lurkers.sort(() => 0.5 - Math.random()).slice(0, 5); // 5 active lurkers
 
     for (const worker of activeLurkers) {
-        // Pick a random recent post
         const targetPostIdx = Math.floor(Math.random() * Math.min(10, updatedPosts.length));
         const targetPost = updatedPosts[targetPostIdx];
 
@@ -251,7 +246,6 @@ const processInteractions = async (
 
         // --- NEW: VOTE PARTICIPATION ---
         if (targetPost.type === 'VOTE' && targetPost.payload?.voteCounts) {
-             // 50% chance to vote
              if (Math.random() < 0.5) {
                  const optionIdx = Math.floor(Math.random() * targetPost.payload.voteCounts.length);
                  const newCounts = [...targetPost.payload.voteCounts];
@@ -261,7 +255,7 @@ const processInteractions = async (
                      payload: { ...targetPost.payload, voteCounts: newCounts },
                      views: targetPost.views + 1
                  };
-                 continue; // Vote and done
+                 continue; 
              }
         }
 
@@ -275,7 +269,7 @@ const processInteractions = async (
                      payload: { ...targetPost.payload, currentParticipants: current + 1 },
                      views: targetPost.views + 1
                  };
-                 continue; // Join and done
+                 continue; 
              }
         }
 
@@ -327,13 +321,45 @@ const processInteractions = async (
 
 const getRandomPostType = (): PostType => {
     const r = Math.random();
-    // Updated Probability: 4, 1, 1, 1, 1, 2 (Total 10)
     if (r < 0.40) return 'TWEET';      // 40%
     if (r < 0.50) return 'GOSSIP';     // 10%
     if (r < 0.60) return 'GROUP_BUY';  // 10%
     if (r < 0.70) return 'VOTE';       // 10%
     if (r < 0.80) return 'HELP';       // 10%
     return 'ARTICLE';                  // 20%
+};
+
+// --- NEW: TAG AGGREGATION LOGIC ---
+const calculateTrendingTopics = (posts: MoyuPost[]): TrendingTopic[] => {
+    const tagHeat: Record<string, number> = {};
+    const recentPosts = posts.slice(0, 50); // Analyze top 50 recent posts
+
+    recentPosts.forEach(post => {
+        if (!post.tags) return;
+        post.tags.forEach(tag => {
+            const cleanTag = tag.trim();
+            if (!cleanTag) return;
+            
+            // Calculate Heat: Views + Likes*5 + Comments*10
+            const postHeat = (post.views || 0) + (post.likes || 0) * 5 + (post.comments?.length || 0) * 10;
+            
+            if (!tagHeat[cleanTag]) tagHeat[cleanTag] = 0;
+            tagHeat[cleanTag] += postHeat;
+        });
+    });
+
+    // Convert to array and sort
+    const sortedTags = Object.entries(tagHeat)
+        .map(([keyword, heat]) => ({ keyword, heat }))
+        .sort((a, b) => b.heat - a.heat);
+
+    // Take Top 4
+    return sortedTags.slice(0, 4).map((t, index) => ({
+        rank: index + 1,
+        keyword: t.keyword,
+        heat: t.heat,
+        trend: index === 0 ? 'NEW' : 'SAME' // Simple trend logic
+    }));
 };
 
 export const processDailySocial = async (state: GameState, aiProvider: AIProvider): Promise<SocialState> => {
@@ -367,8 +393,8 @@ export const processDailySocial = async (state: GameState, aiProvider: AIProvide
         
         // FORCE BIRTHDAY POST
         if (birthdayWorkers.includes(worker)) {
-            intent = 'FLEX'; // Showing off birthday
-            forcedType = 'ARTICLE'; // Long post
+            intent = 'FLEX'; 
+            forcedType = 'ARTICLE'; 
         }
         
         try {
@@ -384,35 +410,19 @@ export const processDailySocial = async (state: GameState, aiProvider: AIProvide
     allPosts = await processInteractions(state, posters, allPosts, aiProvider);
 
     const newUnread = social.unreadCount + newPosts.length;
-    let newTrending = [...social.trending];
     
-    // 4. Update Trending (Heat Algorithm)
-    const trendingCandidates = allPosts
-        .map(p => ({ 
-            ...p, 
-            heat: p.views + (p.likes * 10) + (p.comments.length * 20) 
-        }))
-        .sort((a, b) => b.heat - a.heat)
-        .slice(0, 3);
+    // 4. Update Trending (New Logic: Aggregation)
+    // We calculate trending based on the updated post list
+    const newTrending = calculateTrendingTopics(allPosts);
 
-    if (newPosts.length > 0 && Math.random() < 0.6) {
-        try {
-            const title = await generateTrendingTitle(
-                trendingCandidates.map(p => ({ content: p.content, tags: p.tags })), 
-                aiProvider
-            );
-            
-            const newTopic: TrendingTopic = {
-                rank: 1,
-                keyword: title,
-                heat: trendingCandidates[0]?.heat || 1000,
-                trend: 'NEW'
-            };
-            
-            newTrending = [newTopic, ...newTrending.map(t => ({...t, rank: t.rank + 1, trend: 'DOWN' as const}))].slice(0, 4);
-        } catch (e) {
-            console.warn("Failed to generate trending title", e);
-        }
+    // Fallback if no tags exist yet
+    if (newTrending.length === 0) {
+        newTrending.push({
+            rank: 1,
+            keyword: "#摸鱼农场日常",
+            heat: 100,
+            trend: 'SAME'
+        });
     }
 
     return {
