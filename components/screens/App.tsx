@@ -69,9 +69,9 @@ export default function App() {
     handleFireWorker, 
     handleManualFeed,
     handleHireWorker,
-    confirmHireWorker, // New: Final Hire
-    interviewTarget, // New: State
-    cancelInterview, // New: Close
+    confirmHireWorker, 
+    interviewTarget, 
+    cancelInterview, 
     handleInvestigateCandidate, 
     handleInvestigateWorker,
     handleGenerateAllResumes, 
@@ -333,7 +333,7 @@ export default function App() {
       {interviewTarget && (
           <InterviewModal 
               worker={interviewTarget} 
-              resources={state.resources} // Pass resources
+              resources={state.resources} 
               aiProvider={state.aiProvider}
               onClose={cancelInterview}
               onHire={confirmHireWorker}
@@ -490,7 +490,7 @@ export default function App() {
               candidates={state.candidates}
               onAssignWorker={handleAssignWorker}
               onRecruitWorker={handleRecruitWorker}
-              onHireWorker={handleHireWorker} // Calls Modal
+              onHireWorker={handleHireWorker} 
               onInvestigateCandidate={handleInvestigateCandidate} 
               onBuyItem={handleBuyItem}
               onSellItem={handleSellItem}
@@ -554,8 +554,8 @@ export default function App() {
                 setState={setState} 
                 addLog={addLog}
                 onJumpToCell={(id) => {
-                    setPendingJumpId(id); // Set Pending
-                    setActiveView('MAP'); // Switch View
+                    setPendingJumpId(id);
+                    setActiveView('MAP'); 
                 }}
             />
         </div>
@@ -600,10 +600,10 @@ export default function App() {
             />
         </div>
 
-        {/* NEW: SOCIAL MEDIA VIEW */}
         <div className={`w-full h-full ${activeView === 'COMMUNITY' ? 'block' : 'hidden'}`}>
             <SocialMediaView 
                 social={state.social}
+                workers={state.workers} 
                 onLikePost={handleLikePost}
                 onReadPosts={handleReadPosts}
                 onCommentPost={handlePostComment}

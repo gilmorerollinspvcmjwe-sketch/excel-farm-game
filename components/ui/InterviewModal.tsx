@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useRef } from 'react';
 import { WorkerData, AIProvider, ResourceState } from '../../types';
 import { Avatar } from './Avatar';
@@ -21,6 +22,16 @@ interface DialogueLine {
     text: string;
 }
 
+const LOADING_TIPS = [
+    "正在接入泛银河猎头网络...",
+    "正在核实该员工的种地资格证...",
+    "检测到该员工曾有摸鱼前科，正在深入挖掘...",
+    "正在分析其过往的薪资流水...",
+    "正在通过量子纠缠获取前东家评价...",
+    "正在计算该员工的生辰八字与农场是否相合...",
+    "服务器正在泡咖啡，请稍候..."
+];
+
 export const InterviewModal: React.FC<InterviewModalProps> = ({ worker, resources, aiProvider, onClose, onHire, onReject }) => {
     const [state, setState] = useState<InterviewState>('LOADING_BIO');
     const [resumeData, setResumeData] = useState<any>(null);
@@ -28,6 +39,7 @@ export const InterviewModal: React.FC<InterviewModalProps> = ({ worker, resource
     const [displayLines, setDisplayLines] = useState<DialogueLine[]>([]);
     const [currentLineIndex, setCurrentLineIndex] = useState(0);
     const [typingText, setTypewriterText] = useState("");
+    const [currentLoadingTip, setCurrentLoadingTip] = useState(LOADING_TIPS[0]);
     
     // Auto-scroll ref
     const chatEndRef = useRef<HTMLDivElement>(null);
@@ -36,6 +48,18 @@ export const InterviewModal: React.FC<InterviewModalProps> = ({ worker, resource
     const canAfford = resources.gold >= worker.recruitCost;
     const hasHousing = resources.population < resources.maxPopulation;
     const canHire = canAfford && hasHousing;
+
+    // Loading Tip Cycle
+    useEffect(() => {
+        if (state === 'LOADING_BIO') {
+            let i = 0;
+            const interval = setInterval(() => {
+                i = (i + 1) % LOADING_TIPS.length;
+                setCurrentLoadingTip(LOADING_TIPS[i]);
+            }, 2500);
+            return () => clearInterval(interval);
+        }
+    }, [state]);
 
     // 1. Initial Load: Bio (Resume)
     useEffect(() => {
@@ -135,7 +159,9 @@ export const InterviewModal: React.FC<InterviewModalProps> = ({ worker, resource
                         {state === 'LOADING_BIO' ? (
                             <div className="flex flex-col items-center justify-center py-10 text-slate-400 gap-3">
                                 <Loader2 className="animate-spin text-indigo-500" size={32}/>
-                                <span className="text-xs font-bold animate-pulse uppercase tracking-widest">背景调查中...</span>
+                                <div className="text-xs font-bold animate-pulse uppercase tracking-widest text-center px-4 leading-relaxed h-12 flex items-center">
+                                    {currentLoadingTip}
+                                </div>
                             </div>
                         ) : (
                             <div className="animate-in slide-in-from-left-4 duration-500 space-y-6">

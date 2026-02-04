@@ -1,11 +1,12 @@
 
 import React, { useState, useEffect } from 'react';
-import { SocialState, MoyuPost, PostType, MoyuComment } from '../../types';
+import { SocialState, MoyuPost, PostType, MoyuComment, WorkerData } from '../../types';
 import { Heart, MessageCircle, TrendingUp, User, Send, Hash, Share2, MoreHorizontal, MessageSquare, BarChart2, Coffee, Hand, Eye, FileText, ChevronDown, ChevronUp, Lock, Plus, Check, Zap, AlertTriangle, CornerDownRight, Megaphone, PenTool } from 'lucide-react';
 import { Avatar } from '../ui/Avatar';
 
 interface SocialMediaViewProps {
     social: SocialState;
+    workers?: WorkerData[]; // Added workers prop
     onLikePost: (postId: string) => void;
     onReadPosts: () => void;
     onCommentPost: (postId: string, content: string, alias: string) => void;
@@ -47,7 +48,7 @@ const ArticleViewer: React.FC<{ post: MoyuPost, onClose: () => void }> = ({ post
 };
 
 export const SocialMediaView: React.FC<SocialMediaViewProps> = ({ 
-    social, onLikePost, onReadPosts, onCommentPost, onToggleFollow, onPlayerPost,
+    social, workers = [], onLikePost, onReadPosts, onCommentPost, onToggleFollow, onPlayerPost,
     onVote, onJoinGroupBuy, onReplyComment, onLikeComment
 }) => {
     const [playerAlias, setPlayerAlias] = useState("神秘老板");
@@ -60,6 +61,10 @@ export const SocialMediaView: React.FC<SocialMediaViewProps> = ({
     const [postDraft, setPostDraft] = useState("");
     const [postType, setPostType] = useState<PostType>('TWEET');
     const [readingArticle, setReadingArticle] = useState<MoyuPost | null>(null);
+
+    // Following List Logic
+    const followingWorkers = workers.filter(w => social.followingIds?.includes(w.id));
+    const showFollowing = followingWorkers.length > 0;
 
     useEffect(() => {
         if (social.unreadCount > 0) {
@@ -521,18 +526,44 @@ export const SocialMediaView: React.FC<SocialMediaViewProps> = ({
                 </div>
             </div>
 
-            {/* RIGHT SIDEBAR: Suggested */}
+            {/* RIGHT SIDEBAR: Suggested / Following */}
             <div className="w-72 bg-white border-l border-gray-200 flex-col p-4 gap-4 hidden lg:flex">
-                <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">推荐关注</div>
+                <div className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">
+                    {showFollowing ? "我关注的人" : "推荐关注"}
+                </div>
+                
                 <div className="space-y-3">
-                    <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 bg-gray-200 rounded-full"></div>
-                        <div className="flex-1">
-                            <div className="text-sm font-bold text-gray-700">食堂阿姨</div>
-                            <div className="text-xs text-gray-400">手不抖，肉管够</div>
+                    {showFollowing ? (
+                        followingWorkers.map(w => (
+                            <div key={w.id} className="flex items-center gap-3">
+                                <Avatar worker={w} size={32} className="bg-gray-100"/>
+                                <div className="flex-1 min-w-0">
+                                    <div className="text-sm font-bold text-gray-700 truncate">{w.name}</div>
+                                    <div className="text-xs text-gray-400 truncate">{w.assignedCellId ? "工作中" : "摸鱼中"}</div>
+                                </div>
+                                {onToggleFollow && (
+                                    <button 
+                                        onClick={() => onToggleFollow(w.id)}
+                                        className="text-xs font-bold text-gray-400 hover:text-red-500 px-2 py-1 rounded"
+                                    >
+                                        取关
+                                    </button>
+                                )}
+                            </div>
+                        ))
+                    ) : (
+                        <div className="space-y-3">
+                            <div className="flex items-center gap-3 opacity-60">
+                                <div className="w-8 h-8 bg-gray-200 rounded-full"></div>
+                                <div className="flex-1">
+                                    <div className="text-sm font-bold text-gray-700">食堂阿姨</div>
+                                    <div className="text-xs text-gray-400">手不抖，肉管够</div>
+                                </div>
+                                <button className="text-xs font-bold text-blue-500 hover:bg-blue-50 px-2 py-1 rounded">关注</button>
+                            </div>
+                            <div className="text-center text-xs text-gray-400 py-4">暂无关注对象，快去动态里发掘人才吧！</div>
                         </div>
-                        <button className="text-xs font-bold text-blue-500 hover:bg-blue-50 px-2 py-1 rounded">关注</button>
-                    </div>
+                    )}
                 </div>
                 
                 <div className="mt-auto border-t border-gray-100 pt-4 text-[10px] text-gray-400 leading-relaxed text-center">

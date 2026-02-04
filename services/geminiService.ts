@@ -356,9 +356,9 @@ export const generateWorkerResume = async (worker: WorkerData, provider: AIProvi
     }
     `;
     
-    // 15s Timeout Wrapper for Resume
+    // 30s Timeout Wrapper for Resume (Increased from 15s)
     const fetchAI = generateContent(prompt, provider, true);
-    const timeout = new Promise<string>((_, reject) => setTimeout(() => reject("TIMEOUT"), 15000));
+    const timeout = new Promise<string>((_, reject) => setTimeout(() => reject("TIMEOUT"), 30000));
 
     try {
         const text = await Promise.race([fetchAI, timeout]);

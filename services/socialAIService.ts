@@ -105,7 +105,7 @@ export const generateMoyuPost = async (
        - VOTE: { "options": ["选项1", "选项2", "..."] } (必须生成 2 到 6 个有趣的选项)
        - GROUP_BUY: { "targetItem": "奶茶", "cost": 15, "minParticipants": 3, "maxParticipants": 10 }
        - HELP: { "reward": 50 } (金币悬赏)
-       - ARTICLE: 必须包含 'title' 字段 (吸引眼球的标题)。
+       - ARTICLE: 必须包含 'title' 字段。如果是长文，**严禁使用"无题"**，必须起一个"震惊体"或"文艺风"的标题。
        - GOSSIP: 设置 "isAnonymous": true.
 
     4. 内容(content)风格:
@@ -122,8 +122,18 @@ export const generateMoyuPost = async (
     
     try {
         const data = JSON.parse(response);
+        
+        // 标题兜底逻辑
+        let finalTitle = data.title;
+        if (data.type === 'ARTICLE') {
+            if (!finalTitle || finalTitle === '无题' || finalTitle.trim() === '') {
+                // 如果 AI 没给标题，截取内容前 15 个字
+                finalTitle = data.content.slice(0, 15) + '...';
+            }
+        }
+
         return {
-            title: data.title || (data.type === 'ARTICLE' ? "无题" : ""),
+            title: finalTitle || "",
             content: data.content || "...",
             type: data.type || "TWEET",
             tags: data.tags || [],
