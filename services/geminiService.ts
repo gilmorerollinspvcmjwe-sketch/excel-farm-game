@@ -142,6 +142,25 @@ const getTerrainNameCN = (t: string) => {
     return map[t] || t;
 };
 
+// --- FALLBACK GENERATORS (When AI Fails) ---
+
+export const getFallbackResume = () => ({
+    pastJobs: [],
+    leaveReason: "背景调查受阻（数据连接超时），具体情况不详。",
+    motto: "...",
+    secrets: ["暂无秘密"],
+    backstory: ["一片空白..."],
+    isFallback: true
+});
+
+export const getFallbackInterview = (workerName: string) => ([
+    { speaker: 'BOSS', text: '请做一下自我介绍。' },
+    { speaker: workerName, text: '你好，我是来应聘的。正如你所见，我的简历因为系统故障没能加载出来。但我保证我很能干。' },
+    { speaker: 'BOSS', text: '（系统连接超时，面试转为人工审核模式）' }
+]);
+
+// ---------------------------------------------
+
 export const generateHarvestDescription = async (item: string, amount: number, provider: AIProvider = AIProvider.DEEPSEEK): Promise<string> => {
   const itemCN = getItemNameCN(item);
   const prompt = `
@@ -295,7 +314,7 @@ export const generateWorkerDialogue = async (name: string, personality: string =
     return text.trim() || "干活干活...";
 };
 
-// NEW: Resume Generation
+// Updated: Resume Generation with Fallback handling in logic
 export const generateWorkerResume = async (worker: WorkerData, provider: AIProvider = AIProvider.DEEPSEEK) => {
     // Calculate logical job count based on age: (Age - 16) / 5, roughly
     const maxJobs = Math.max(1, Math.min(5, Math.floor((worker.age - 16) / 5)));
@@ -337,22 +356,53 @@ export const generateWorkerResume = async (worker: WorkerData, provider: AIProvi
     }
     `;
     
-    const text = await generateContent(prompt, provider, true);
+    // 15s Timeout Wrapper for Resume
+    const fetchAI = generateContent(prompt, provider, true);
+    const timeout = new Promise<string>((_, reject) => setTimeout(() => reject("TIMEOUT"), 15000));
+
     try {
+        const text = await Promise.race([fetchAI, timeout]);
         const res = JSON.parse(text);
         // Fallback for missing backstory
         if (!res.backstory || !Array.isArray(res.backstory)) {
             res.backstory = ["这段记忆似乎模糊不清..."];
         }
+        res.isFallback = false; // Mark as successful AI gen
         return res;
     } catch(e) {
-        return {
-            pastJobs: [],
-            leaveReason: "想换个环境",
-            motto: "...",
-            secrets: ["暂无秘密"],
-            backstory: ["一片空白..."]
-        };
+        return getFallbackResume();
+    }
+};
+
+// NEW: Interview Script Generation
+export const generateInterviewScript = async (worker: WorkerData, provider: AIProvider = AIProvider.DEEPSEEK) => {
+    const prompt = `
+    你是一个游戏编剧。请生成一段“BOSS”(玩家)与求职者“${worker.name}”的面试对话。
+    
+    求职者档案：
+    - 性格：${worker.personality}
+    - 简历摘要：${worker.profile?.bio?.motto || "普通人"}
+    
+    要求：
+    1. 生成 3 到 6 轮对话。
+    2. BOSS 的话语简短有力，带有资本家或面试官的风格。
+    3. ${worker.name} 的回答必须强烈体现其【${worker.personality}】性格特征（例如卷王要激进，摸鱼大师要懒散，刺头要怼人）。
+    4. 返回 JSON 格式：{ "script": [ {"speaker": "BOSS", "text": "..."}, {"speaker": "${worker.name}", "text": "..."} ] }
+    `;
+
+    // 15s Timeout Wrapper for Dialogue
+    const fetchAI = generateContent(prompt, provider, true);
+    const timeout = new Promise<string>((_, reject) => setTimeout(() => reject("TIMEOUT"), 15000));
+
+    try {
+        const text = await Promise.race([fetchAI, timeout]);
+        const res = JSON.parse(text);
+        if (res.script && Array.isArray(res.script)) {
+            return res.script;
+        }
+        throw new Error("Invalid format");
+    } catch(e) {
+        return getFallbackInterview(worker.name);
     }
 };
 

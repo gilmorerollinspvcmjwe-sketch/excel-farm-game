@@ -102,6 +102,7 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
     workers: [],
     candidates: [], 
     lastTavernRefreshDay: 0, 
+    interviewTarget: null, // Init
     
     // Quest Init
     quests: [],

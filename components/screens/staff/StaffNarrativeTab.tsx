@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { WorkerData } from '../../../types';
 import { DIALECTS, LIFE_GOALS, RELATIONSHIP_TYPES, STORY_CONTENT } from '../../../data/narrativeData';
 import { PERSONALITY_DEFS } from '../../../data/traits';
-import { Loader2, Lock, Unlock, MessageCircle, Flag, CheckCircle, Quote, Briefcase, HeartHandshake, ScrollText, Key, BrainCircuit, Search } from 'lucide-react';
+import { Loader2, Lock, Unlock, MessageCircle, Flag, CheckCircle, Quote, Briefcase, HeartHandshake, ScrollText, Key, BrainCircuit, Search, RefreshCw } from 'lucide-react';
 import { Avatar } from '../../ui/Avatar';
 
 interface StaffNarrativeTabProps {
@@ -59,6 +59,7 @@ export const StaffNarrativeTab: React.FC<StaffNarrativeTabProps> = ({ worker, al
     }, [worker.id, worker.profile?.bio, isGlobalLoading]); // Add global loading to dep
 
     const hasBio = !!worker.profile?.bio;
+    const isFallback = worker.profile?.bio?.isFallback;
     const daysEmployed = worker.daysEmployed || 0;
     const showLoading = isLocalLoading || isGlobalLoading;
 
@@ -112,8 +113,18 @@ export const StaffNarrativeTab: React.FC<StaffNarrativeTabProps> = ({ worker, al
 
             {/* 3. The Soul / Resume Section */}
             <div>
-                <div className="text-[10px] font-bold text-slate-400 uppercase mb-3 flex items-center gap-1.5 px-1">
-                    <BrainCircuit size={12}/> 灵魂档案
+                <div className="flex justify-between items-center mb-3 px-1">
+                    <div className="text-[10px] font-bold text-slate-400 uppercase flex items-center gap-1.5">
+                        <BrainCircuit size={12}/> 灵魂档案
+                    </div>
+                    {isFallback && !showLoading && (
+                        <button 
+                            onClick={() => onInvestigateWorker(worker.id)}
+                            className="text-[10px] flex items-center gap-1 text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100 hover:bg-indigo-100 transition-colors"
+                        >
+                            <RefreshCw size={10}/> 重新调查
+                        </button>
+                    )}
                 </div>
 
                 {showLoading ? (

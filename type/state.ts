@@ -47,6 +47,9 @@ export interface GameState {
   candidates: WorkerData[];
   lastTavernRefreshDay: number;
   
+  // --- RECRUITMENT (GLOBALIZED) ---
+  interviewTarget: WorkerData | null; // Globalize this for Modal reliability
+
   // --- QUEST SYSTEM ---
   quests: QuestInstance[]; 
   completedQuestIds: string[]; 

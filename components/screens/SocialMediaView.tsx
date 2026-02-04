@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { SocialState, MoyuPost, PostType, MoyuComment } from '../../types';
-import { Heart, MessageCircle, TrendingUp, User, Send, Hash, Share2, MoreHorizontal, MessageSquare, BarChart2, Coffee, Hand, Eye, FileText, ChevronDown, ChevronUp, Lock, Plus, Check, Zap, AlertTriangle, CornerDownRight } from 'lucide-react';
+import { Heart, MessageCircle, TrendingUp, User, Send, Hash, Share2, MoreHorizontal, MessageSquare, BarChart2, Coffee, Hand, Eye, FileText, ChevronDown, ChevronUp, Lock, Plus, Check, Zap, AlertTriangle, CornerDownRight, Megaphone, PenTool } from 'lucide-react';
 import { Avatar } from '../ui/Avatar';
 
 interface SocialMediaViewProps {
@@ -10,7 +10,7 @@ interface SocialMediaViewProps {
     onReadPosts: () => void;
     onCommentPost: (postId: string, content: string, alias: string) => void;
     onToggleFollow?: (workerId: string) => void;
-    onPlayerPost?: (content: string, alias: string) => void;
+    onPlayerPost?: (content: string, alias: string, type: PostType) => void;
     onVote?: (postId: string, optionIdx: number) => void;
     onJoinGroupBuy?: (postId: string) => void;
     onReplyComment?: (postId: string, commentId: string, content: string, alias: string) => void;
@@ -58,6 +58,7 @@ export const SocialMediaView: React.FC<SocialMediaViewProps> = ({
 
     const [visibleCount, setVisibleCount] = useState(20);
     const [postDraft, setPostDraft] = useState("");
+    const [postType, setPostType] = useState<PostType>('TWEET');
     const [readingArticle, setReadingArticle] = useState<MoyuPost | null>(null);
 
     useEffect(() => {
@@ -85,8 +86,9 @@ export const SocialMediaView: React.FC<SocialMediaViewProps> = ({
 
     const handlePublish = () => {
         if (postDraft.trim() && onPlayerPost) {
-            onPlayerPost(postDraft.trim(), playerAlias);
+            onPlayerPost(postDraft.trim(), playerAlias, postType);
             setPostDraft("");
+            setPostType('TWEET'); // Reset
         }
     };
 
@@ -310,7 +312,7 @@ export const SocialMediaView: React.FC<SocialMediaViewProps> = ({
                             <div className="flex-1">
                                 <textarea
                                     className="w-full resize-none text-sm outline-none placeholder:text-gray-400 min-h-[60px]"
-                                    placeholder="有什么新鲜事想告诉大家？(老板身份发言)"
+                                    placeholder={postType === 'GOSSIP' ? "嘘...这里是匿名区..." : (postType === 'ANNOUNCEMENT' ? "请输入要发布的官方公告..." : "分享新鲜事...")}
                                     value={postDraft}
                                     onChange={(e) => setPostDraft(e.target.value)}
                                     maxLength={200}
@@ -318,15 +320,19 @@ export const SocialMediaView: React.FC<SocialMediaViewProps> = ({
                             </div>
                         </div>
                         <div className="flex justify-between items-center pt-2 border-t border-gray-100">
-                            <div className="flex gap-2 text-gray-400">
-                                {/* Future Types selector could go here */}
+                            <div className="flex gap-1 text-gray-400">
+                                <button onClick={() => setPostType('TWEET')} className={`p-1.5 rounded-full hover:bg-gray-100 transition-colors ${postType === 'TWEET' ? 'text-blue-500 bg-blue-50' : ''}`} title="普通动态"><PenTool size={16}/></button>
+                                <button onClick={() => setPostType('GOSSIP')} className={`p-1.5 rounded-full hover:bg-gray-100 transition-colors ${postType === 'GOSSIP' ? 'text-purple-500 bg-purple-50' : ''}`} title="匿名爆料"><Lock size={16}/></button>
+                                <button onClick={() => setPostType('ANNOUNCEMENT')} className={`p-1.5 rounded-full hover:bg-gray-100 transition-colors ${postType === 'ANNOUNCEMENT' ? 'text-yellow-500 bg-yellow-50' : ''}`} title="官方公告"><Megaphone size={16}/></button>
                             </div>
                             <button 
                                 onClick={handlePublish}
                                 disabled={!postDraft.trim()}
-                                className="bg-blue-600 text-white px-4 py-1.5 rounded-full text-xs font-bold hover:bg-blue-700 disabled:opacity-50 transition-colors"
+                                className={`px-4 py-1.5 rounded-full text-xs font-bold transition-colors disabled:opacity-50
+                                    ${postType === 'ANNOUNCEMENT' ? 'bg-yellow-500 text-white hover:bg-yellow-600' : (postType === 'GOSSIP' ? 'bg-purple-600 text-white hover:bg-purple-700' : 'bg-blue-600 text-white hover:bg-blue-700')}
+                                `}
                             >
-                                发布动态
+                                发布
                             </button>
                         </div>
                     </div>

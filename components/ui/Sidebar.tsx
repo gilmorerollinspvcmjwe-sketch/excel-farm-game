@@ -28,8 +28,8 @@ interface SidebarProps {
   onAssignWorker: (cellId: string) => void;
   onRemoveWorker?: (workerId: string) => void; 
   onRecruitWorker?: () => void;
-  onHireWorker?: (id: string) => void;
-  onInvestigateCandidate?: (id: string) => void; // NEW PROP
+  onHireWorker?: (candidate: WorkerData) => void; // Updated
+  onInvestigateCandidate?: (id: string) => void; 
   onBuyItem: (item: ItemType, amount: number) => void;
   onSellItem: (item: ItemType, amount: number) => void;
   onExplore?: (x: number, y: number) => void;
@@ -44,14 +44,11 @@ interface SidebarProps {
   onSplit?: (cellId: string) => void; 
   onRenameAnimal?: (cellId: string, name: string) => void; 
   onTrainWorker?: (workerId: string, bookItemId: string) => void;
-  // NEW: Housing Props
   onAssignResident?: (cellId: string, workerId: string) => void;
   onEvictResident?: (workerId: string) => void;
-  // NEW: Building Props
   onRelocateStart?: (cellId: string) => void;
   onUpgrade?: (cellId: string) => void;
   onAssist?: (cellId: string) => void; 
-  // NEW: View Switcher from Sidebar
   onOpenView?: (view: SheetView) => void;
   
   playerId: string;

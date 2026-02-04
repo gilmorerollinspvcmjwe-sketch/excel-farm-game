@@ -27,6 +27,7 @@ import { BossModeOverlay } from './components/ui/BossModeOverlay';
 import { ShareModal } from './components/ui/ShareModal'; 
 import { TutorialOverlay } from './components/ui/TutorialOverlay'; 
 import { DayTransitionOverlay } from './components/ui/DayTransitionOverlay'; 
+import { InterviewModal } from './components/ui/InterviewModal';
 import { loadGameConfig } from './services/configService';
 import { onAuthStateChange } from './services/authService'; 
 import { Loader2 } from 'lucide-react';
@@ -68,10 +69,13 @@ export default function App() {
     handleFireWorker, 
     handleManualFeed,
     handleHireWorker,
+    confirmHireWorker, // New: Final Hire
+    interviewTarget, // New: State
+    cancelInterview, // New: Close
     handleInvestigateCandidate, 
     handleInvestigateWorker,
-    handleGenerateAllResumes, // New prop
-    loadingWorkerIds, // New prop
+    handleGenerateAllResumes, 
+    loadingWorkerIds,
     handlePraiseWorker,
     handleEquipItem, 
     handleUnequipItem, 
@@ -325,6 +329,18 @@ export default function App() {
       {/* Day Transition Overlay */}
       <DayTransitionOverlay stage={transitionStage} day={state.day} />
 
+      {/* NEW: Interview Modal */}
+      {interviewTarget && (
+          <InterviewModal 
+              worker={interviewTarget} 
+              resources={state.resources} // Pass resources
+              aiProvider={state.aiProvider}
+              onClose={cancelInterview}
+              onHire={confirmHireWorker}
+              onReject={cancelInterview}
+          />
+      )}
+
       {state.tutorial.isActive && (
           <TutorialOverlay 
               state={state} 
@@ -474,7 +490,7 @@ export default function App() {
               candidates={state.candidates}
               onAssignWorker={handleAssignWorker}
               onRecruitWorker={handleRecruitWorker}
-              onHireWorker={handleHireWorker}
+              onHireWorker={handleHireWorker} // Calls Modal
               onInvestigateCandidate={handleInvestigateCandidate} 
               onBuyItem={handleBuyItem}
               onSellItem={handleSellItem}
@@ -558,8 +574,8 @@ export default function App() {
                 onUnequipItem={handleUnequipItem}
                 onAllocateAttribute={handleAllocateAttribute}
                 onInvestigateWorker={handleInvestigateWorker}
-                onGenerateAllResumes={handleGenerateAllResumes} // New prop
-                loadingWorkerIds={loadingWorkerIds} // New prop
+                onGenerateAllResumes={handleGenerateAllResumes} 
+                loadingWorkerIds={loadingWorkerIds} 
                 onJumpToCell={(id: string) => {
                     setPendingJumpId(id);
                     setActiveView('MAP');

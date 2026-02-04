@@ -2,15 +2,15 @@
 import React, { useState } from 'react';
 import { WorkerData, ResourceState, WorkerRarity } from '../../../types';
 import { TRAITS, PERSONALITY_DEFS } from '../../../data/traits';
-import { Beer, User, UserPlus, ArrowUpCircle, Coins, Move, Trash2, Sparkles, Star, Search, Quote, FileText, Briefcase, Lock, Key } from 'lucide-react';
+import { Beer, User, UserPlus, ArrowUpCircle, Coins, Move, Trash2, Sparkles, Star, Search, Quote, FileText, Briefcase, Lock, Key, MessageSquare } from 'lucide-react';
 import { calculateWorkerSalary } from '../../../systems/workers/utils';
 import { TAVERN_RATES } from '../../../systems/workers/workerManager';
 
 interface SidebarTavernProps {
     candidates: WorkerData[];
     resources: ResourceState;
-    onHireWorker?: (id: string) => void;
-    onInvestigateCandidate?: (id: string) => void; // NEW PROP
+    onHireWorker?: (candidate: WorkerData) => void; // Changed to accept WorkerData
+    onInvestigateCandidate?: (id: string) => void; 
     onUpgrade?: () => void;
     tavernLevel?: number;
     upgradeCost?: { gold: number, wood: number };
@@ -57,14 +57,6 @@ export const SidebarTavern: React.FC<SidebarTavernProps> = ({ candidates, resour
     const rates = TAVERN_RATES[tavernLevel] || TAVERN_RATES[1];
     const isMaxLevel = tavernLevel >= 3;
 
-    const toggleResume = (id: string) => {
-        if (viewingResumeId === id) {
-            setViewingResumeId(null);
-        } else {
-            setViewingResumeId(id);
-        }
-    };
-
     return (
         <div className="flex flex-col h-full bg-amber-50">
             {/* Header */}
@@ -95,8 +87,10 @@ export const SidebarTavern: React.FC<SidebarTavernProps> = ({ candidates, resour
                         candidates.map((candidate, idx) => {
                             const styles = getRarityStyles(candidate.rarity);
                             const isHighTier = candidate.rarity === 'SSR' || candidate.rarity === 'UR';
-                            const isExpanded = viewingResumeId === candidate.id;
-                            const hasBio = !!candidate.profile?.bio;
+                            
+                            // Check if affordable/housed for VISUAL CUES only, do not disable
+                            const canAfford = resources.gold >= candidate.recruitCost;
+                            const hasHousing = resources.population < resources.maxPopulation;
 
                             return (
                                 <div key={candidate.id} className={`p-3 rounded-lg relative group ${styles.container} transition-all`}>
@@ -143,7 +137,7 @@ export const SidebarTavern: React.FC<SidebarTavernProps> = ({ candidates, resour
                                                 </div>
                                             </div>
                                             <div className="text-right">
-                                                <div className="font-bold text-amber-600 text-sm flex items-center justify-end gap-1">
+                                                <div className={`font-bold text-sm flex items-center justify-end gap-1 ${canAfford ? 'text-amber-600' : 'text-red-500'}`}>
                                                     {candidate.recruitCost} <span className="text-[10px] text-amber-400">G</span>
                                                 </div>
                                                 <div className="text-[9px] text-gray-400 flex items-center justify-end gap-0.5">
@@ -160,81 +154,17 @@ export const SidebarTavern: React.FC<SidebarTavernProps> = ({ candidates, resour
                                             })}
                                         </div>
 
-                                        {/* EXPANDABLE RESUME (NO SECRETS) */}
-                                        {isExpanded && (
-                                            <div className="mb-3 mt-2 bg-white/80 p-3 rounded border border-gray-200 text-xs animate-in fade-in slide-in-from-top-1">
-                                                {hasBio ? (
-                                                    <div className="space-y-4">
-                                                        {/* Quote */}
-                                                        <div className="italic text-gray-500 border-l-2 border-amber-300 pl-2">
-                                                            <Quote size={10} className="inline mr-1 -mt-1 text-amber-400"/>
-                                                            {candidate.profile?.bio?.motto}
-                                                        </div>
-                                                        
-                                                        {/* Past Jobs */}
-                                                        <div>
-                                                            <div className="font-bold text-gray-700 flex items-center gap-1 mb-2 border-b border-gray-100 pb-1">
-                                                                <Briefcase size={10}/> 过往履历
-                                                            </div>
-                                                            <div className="space-y-2 pl-1">
-                                                                {candidate.profile?.bio?.pastJobs.map((job, jIdx) => (
-                                                                    <div key={jIdx} className="relative pl-3 border-l border-gray-200">
-                                                                        <div className="absolute -left-[3px] top-1 w-1.5 h-1.5 bg-gray-300 rounded-full"></div>
-                                                                        <div className="flex justify-between items-start text-[10px]">
-                                                                            <span className="font-bold text-gray-800">{job.company}</span>
-                                                                            <span className="text-gray-400">{job.duration}</span>
-                                                                        </div>
-                                                                        <div className="text-[10px] text-indigo-600 font-bold mb-0.5">{job.title}</div>
-                                                                        <div className="text-[9px] text-gray-500 leading-tight mt-0.5">{job.desc}</div>
-                                                                    </div>
-                                                                ))}
-                                                            </div>
-                                                        </div>
-
-                                                        {/* Reasons */}
-                                                        <div>
-                                                            <div className="font-bold text-gray-700 flex items-center gap-1 mb-1"><FileText size={10}/> 离职原因</div>
-                                                            <div className="text-gray-600 leading-relaxed text-[10px] bg-gray-50 p-1.5 rounded">
-                                                                {candidate.profile?.bio?.leaveReason}
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                ) : (
-                                                    <div className="text-center py-4">
-                                                        <div className="text-gray-400 mb-2 italic">“我的过去...说来话长...”</div>
-                                                        <button 
-                                                            onClick={(e) => { e.stopPropagation(); onInvestigateCandidate && onInvestigateCandidate(candidate.id); }}
-                                                            className="px-4 py-1.5 bg-indigo-50 text-indigo-600 border border-indigo-200 rounded hover:bg-indigo-100 transition-colors flex items-center gap-1 mx-auto font-bold shadow-sm"
-                                                        >
-                                                            <Search size={12}/> 支付调查费 (AI 生成)
-                                                        </button>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        )}
-
-                                        <div className="flex gap-2">
-                                            <button 
-                                                onClick={() => toggleResume(candidate.id)}
-                                                className="flex-1 py-1.5 border border-gray-300 text-gray-600 rounded text-[10px] font-bold hover:bg-gray-50 transition-colors"
-                                            >
-                                                {isExpanded ? '收起档案' : '查看简历'}
-                                            </button>
-                                            
+                                        <div className="flex gap-2 mt-2">
                                             <button
                                                 id={`sidebar-hire-btn-${idx}`}
-                                                onClick={() => onHireWorker && onHireWorker(candidate.id)}
-                                                disabled={resources.gold < candidate.recruitCost || resources.population >= resources.maxPopulation}
-                                                className={`flex-[2] py-1.5 text-white rounded text-[10px] font-bold flex items-center justify-center gap-1 shadow-sm transition-all active:scale-95
-                                                    ${resources.gold < candidate.recruitCost || resources.population >= resources.maxPopulation ? 'bg-gray-300 cursor-not-allowed' : (
-                                                        candidate.rarity === 'UR' ? 'bg-red-600 hover:bg-red-700 shadow-red-200' :
-                                                        candidate.rarity === 'SSR' ? 'bg-amber-500 hover:bg-amber-600 shadow-amber-200' :
-                                                        'bg-indigo-600 hover:bg-indigo-700'
-                                                    )}
+                                                onClick={() => onHireWorker && onHireWorker(candidate)}
+                                                className={`flex-1 py-2 text-white rounded text-[10px] font-bold flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95
+                                                    ${candidate.rarity === 'UR' ? 'bg-red-600 hover:bg-red-700 shadow-red-200' :
+                                                      candidate.rarity === 'SSR' ? 'bg-amber-500 hover:bg-amber-600 shadow-amber-200' :
+                                                      'bg-indigo-600 hover:bg-indigo-700'}
                                                 `}
                                             >
-                                                {isHighTier ? <Sparkles size={10} className="animate-pulse"/> : <UserPlus size={10}/>} 
-                                                {resources.population >= resources.maxPopulation ? '住房已满' : (resources.gold < candidate.recruitCost ? '资金不足' : '雇佣')}
+                                                <MessageSquare size={12}/> 查看简历并面试
                                             </button>
                                         </div>
                                     </div>

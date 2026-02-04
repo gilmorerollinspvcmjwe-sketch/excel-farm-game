@@ -1,6 +1,6 @@
 
 import { useCallback } from 'react';
-import { GameState } from '../types';
+import { GameState, PostType } from '../types';
 import * as MoyuSystem from '../systems/moyuSystem';
 
 export function useMoyuManager(
@@ -50,11 +50,11 @@ export function useMoyuManager(
         }));
     }, [setState]);
 
-    const handlePlayerPost = useCallback((content: string, alias: string) => {
+    const handlePlayerPost = useCallback((content: string, alias: string, type: PostType) => {
         if (!content.trim()) return;
         setState(prev => ({
             ...prev,
-            social: MoyuSystem.createPlayerPost(prev.social, content, alias)
+            social: MoyuSystem.createPlayerPost(prev.social, content, alias, type)
         }));
         addLog("动态发布成功！", { type: 'system', severity: 'success' });
     }, [setState, addLog]);

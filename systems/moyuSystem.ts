@@ -47,9 +47,10 @@ const calculateIntentScores = (worker: WorkerData, state: GameState): Record<Pos
 };
 
 export const checkPostTrigger = (worker: WorkerData, state: GameState): PostIntent | null => {
-    // 1. Global Probability Check (Slightly increased for variety)
-    const baseChance = 0.7; 
-    if (Math.random() > baseChance) return null;
+    // 1. Global Probability Check (Significantly increased for more activity)
+    // 40% chance to NOT consider posting (60% chance to consider)
+    const baseChance = 0.4; 
+    if (Math.random() > (1 - baseChance)) return null;
 
     const scores = calculateIntentScores(worker, state);
     
@@ -66,8 +67,8 @@ export const checkPostTrigger = (worker: WorkerData, state: GameState): PostInte
         }
     });
 
-    // Threshold to actually post
-    if (maxScore > 20) {
+    // Threshold to actually post (Lowered to 15 to encourage posting)
+    if (maxScore > 15) {
         return bestIntent;
     }
 
@@ -153,6 +154,10 @@ const HERD_RESPONSES = [
     "学到了"
 ];
 
+const FALLBACK_COMMENTS = [
+    "哈哈哈哈", "雀食", "确实", "不懂帮顶", "路过", "摸鱼中...", "老板在看吗？", "666", "笑死", "真实", "emo了"
+];
+
 const processInteractions = async (
     state: GameState, 
     potentialPosters: WorkerData[], 
@@ -169,7 +174,6 @@ const processInteractions = async (
         const post = recentSlice[i];
         
         // Skip if already processed or anonymous
-        // FIX: Anonymous posts should not trigger herd behavior
         if (post.hasTriggeredHerd || post.isAnonymous) continue;
 
         // Find author
@@ -208,12 +212,15 @@ const processInteractions = async (
     }
 
     // 2. Standard Interaction (Lurkers on random posts)
+    // Filter out people who just posted so they don't comment on their own stuff immediately
     const lurkers = state.workers.filter(w => !potentialPosters.find(p => p.id === w.id));
     if (lurkers.length === 0) return updatedPosts;
 
-    const activeLurkers = lurkers.sort(() => 0.5 - Math.random()).slice(0, 2);
+    // INCREASE LURKER COUNT: 5 active lurkers per turn
+    const activeLurkers = lurkers.sort(() => 0.5 - Math.random()).slice(0, 5);
 
     for (const worker of activeLurkers) {
+        // Pick a random recent post
         const targetPostIdx = Math.floor(Math.random() * Math.min(10, updatedPosts.length));
         const targetPost = updatedPosts[targetPostIdx];
 
@@ -221,26 +228,40 @@ const processInteractions = async (
 
         const roll = Math.random();
         
-        if (roll < 0.3) {
+        // 40% Chance to Comment
+        if (roll < 0.4) {
+            let text = "";
             try {
-                const text = await generateMoyuComment(worker, targetPost, aiProvider);
-                const comment: MoyuComment = {
-                    id: `cmt-${Date.now()}-${Math.random()}`,
-                    authorId: worker.id,
-                    authorName: worker.name,
-                    content: text,
-                    timestamp: state.day,
-                    likes: 0,
-                    replies: []
-                };
-                
-                updatedPosts[targetPostIdx] = {
-                    ...targetPost,
-                    comments: [comment, ...targetPost.comments],
-                    views: targetPost.views + 10
-                };
-            } catch (e) { console.error("Comment gen failed", e); }
-        } else if (roll < 0.8) {
+                // Try AI Generation
+                text = await generateMoyuComment(worker, targetPost, aiProvider);
+            } catch (e) { 
+                // Fallback if AI fails/times out
+                console.warn("Comment gen failed, using fallback"); 
+            }
+            
+            if (!text) {
+                text = FALLBACK_COMMENTS[Math.floor(Math.random() * FALLBACK_COMMENTS.length)];
+            }
+
+            const comment: MoyuComment = {
+                id: `cmt-${Date.now()}-${Math.random()}`,
+                authorId: worker.id,
+                authorName: worker.name,
+                content: text,
+                timestamp: state.day,
+                likes: 0,
+                replies: []
+            };
+            
+            updatedPosts[targetPostIdx] = {
+                ...targetPost,
+                comments: [comment, ...targetPost.comments],
+                views: targetPost.views + 10
+            };
+        } 
+        // 50% Chance to Like (Cumulative with comment chance logic structure means this runs if comment didn't happen? No, else if)
+        // Let's make it independent or separate rolls. Here it's 0.4 comment, 0.4-0.9 Like.
+        else if (roll < 0.9) {
             updatedPosts[targetPostIdx] = {
                 ...targetPost,
                 likes: targetPost.likes + 1,
@@ -280,9 +301,9 @@ export const processDailySocial = async (state: GameState, aiProvider: AIProvide
         }
     }
 
-    // 3. Generate Random Wildcard Post
+    // 3. Generate Random Wildcard Post (Ensure at least 1 post if empty and workers exist)
     const wildCardWorker = activeWorkers.find(w => !potentialPosters.find(p => p.id === w.id));
-    if (wildCardWorker) {
+    if (wildCardWorker && (newPosts.length === 0 || Math.random() < 0.3)) {
         const randomTypes: PostType[] = ['VOTE', 'GROUP_BUY', 'HELP', 'GOSSIP'];
         const forcedType = randomTypes[Math.floor(Math.random() * randomTypes.length)];
         try {
@@ -295,6 +316,7 @@ export const processDailySocial = async (state: GameState, aiProvider: AIProvide
 
     // 4. Merge Posts & Process Interactions
     let allPosts = [...newPosts, ...social.posts].slice(0, 200); 
+    // This populates comments/likes on OLD and NEW posts
     allPosts = await processInteractions(state, potentialPosters, allPosts, aiProvider);
 
     const newUnread = social.unreadCount + newPosts.length;
@@ -478,14 +500,14 @@ export const toggleFollowWorker = (social: SocialState, workerId: string): Socia
     return { ...social, followingIds: newFollowing };
 };
 
-export const createPlayerPost = (social: SocialState, content: string, playerName: string, avatarRef: number = 0): SocialState => {
+export const createPlayerPost = (social: SocialState, content: string, playerName: string, type: PostType = 'TWEET', avatarRef: number = 0): SocialState => {
     const newPost: MoyuPost = {
         id: `post-pl-${Date.now()}`,
         authorId: 'PLAYER',
         authorName: playerName,
         authorTitle: 'CEO / 农场主',
         avatarRef: avatarRef,
-        type: 'ANNOUNCEMENT',
+        type: type, // Now dynamic
         intent: 'OBSERVE',
         content: content,
         likes: 0,
@@ -494,7 +516,7 @@ export const createPlayerPost = (social: SocialState, content: string, playerNam
         timestamp: Date.now(), 
         tags: ['#老板发言'],
         sentiment: 'NEUTRAL',
-        isAnonymous: false,
+        isAnonymous: type === 'GOSSIP', // Anonymous if gossip
         hasTriggeredHerd: false
     };
 

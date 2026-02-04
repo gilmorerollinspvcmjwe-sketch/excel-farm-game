@@ -95,8 +95,10 @@ export function useGameState() {
         handleAssignResident, handleEvictResident, handleAllocateAttribute,
         handleInvestigateCandidate, 
         handleInvestigateWorker,
-        handleGenerateAllResumes, // NEW
-        loadingWorkerIds // NEW
+        handleGenerateAllResumes, 
+        loadingWorkerIds,
+        confirmHireWorker, 
+        cancelInterview 
     } = useWorkerManager(state, setState, addLog, syncNetworkWorker, syncNetworkCell);
 
     const { handleDemolish, handleRelocateStart, handleUpgrade, handleAssist } = useBuildingManager(state, setState, addLog, syncNetworkCell, syncNetworkWorker);
@@ -337,17 +339,19 @@ export function useGameState() {
         handleAllocateAttribute,
         handleInvestigateCandidate, 
         handleInvestigateWorker,
-        handleGenerateAllResumes, // Export
-        loadingWorkerIds, // Export
+        handleGenerateAllResumes, 
+        loadingWorkerIds,
+        confirmHireWorker, 
+        cancelInterview, 
         handleLikePost, 
         handleReadPosts, 
         handlePostComment,
         handleToggleFollow, 
         handlePlayerPost, 
-        handleVote, // Export
-        handleJoinGroupBuy, // Export
-        handleReplyComment, // Export
-        handleLikeComment, // Export
+        handleVote, 
+        handleJoinGroupBuy, 
+        handleReplyComment, 
+        handleLikeComment, 
         handleJumpToCell: (id: any) => {
              const element = document.getElementById(`cell-${id}`);
              if (element) element.scrollIntoView({ behavior: 'smooth', block: 'center' });

@@ -20,13 +20,14 @@ import { FacilityManager } from './components/screens/FacilityManager';
 import { StaffView } from './components/screens/StaffView';
 import { ExplorationView } from './components/screens/ExplorationView';
 import { SmithyView } from './components/screens/SmithyView'; 
-import { SocialMediaView } from './components/screens/SocialMediaView'; // NEW
+import { SocialMediaView } from './components/screens/SocialMediaView'; 
 import { SeasonalReport } from './components/ui/SeasonalReport'; 
 import { QuestLog } from './components/ui/QuestLog'; 
 import { BossModeOverlay } from './components/ui/BossModeOverlay'; 
 import { ShareModal } from './components/ui/ShareModal'; 
 import { TutorialOverlay } from './components/ui/TutorialOverlay'; 
 import { DayTransitionOverlay } from './components/ui/DayTransitionOverlay'; 
+import { InterviewModal } from './components/ui/InterviewModal';
 import { loadGameConfig } from './services/configService';
 import { onAuthStateChange } from './services/authService'; 
 import { Loader2 } from 'lucide-react';
@@ -68,8 +69,12 @@ export default function App() {
     handleFireWorker, 
     handleManualFeed,
     handleHireWorker,
+    confirmHireWorker, 
+    cancelInterview, 
     handleInvestigateCandidate, 
     handleInvestigateWorker, 
+    handleGenerateAllResumes, 
+    loadingWorkerIds,
     handlePraiseWorker,
     handleEquipItem, 
     handleUnequipItem, 
@@ -103,6 +108,12 @@ export default function App() {
     handleLikePost, 
     handleReadPosts, 
     handlePostComment, 
+    handleToggleFollow, 
+    handlePlayerPost, 
+    handleVote, 
+    handleJoinGroupBuy, 
+    handleReplyComment, 
+    handleLikeComment,
     setOverlayMode,
     addLog, 
     setState,
@@ -549,7 +560,9 @@ export default function App() {
                 onEquipItem={handleEquipItem}
                 onUnequipItem={handleUnequipItem}
                 onAllocateAttribute={handleAllocateAttribute}
-                onInvestigateWorker={handleInvestigateWorker} 
+                onInvestigateWorker={handleInvestigateWorker}
+                onGenerateAllResumes={handleGenerateAllResumes} 
+                loadingWorkerIds={loadingWorkerIds} 
                 onJumpToCell={(id: string) => {
                     setPendingJumpId(id);
                     setActiveView('MAP');
@@ -581,6 +594,12 @@ export default function App() {
                 onLikePost={handleLikePost}
                 onReadPosts={handleReadPosts}
                 onCommentPost={handlePostComment}
+                onToggleFollow={handleToggleFollow}
+                onPlayerPost={handlePlayerPost}
+                onVote={handleVote}
+                onJoinGroupBuy={handleJoinGroupBuy}
+                onReplyComment={handleReplyComment}
+                onLikeComment={handleLikeComment}
             />
         </div>
         
@@ -613,6 +632,19 @@ export default function App() {
           overlayMode={state.overlayMode} 
           setOverlayMode={setOverlayMode} 
       />
+
+      {/* RE-POSITIONED MODAL: Rendered at the very end of App body for highest layer priority */}
+      {state.interviewTarget && (
+          <InterviewModal 
+              worker={state.interviewTarget} 
+              resources={state.resources}
+              aiProvider={state.aiProvider}
+              onClose={cancelInterview}
+              onHire={confirmHireWorker}
+              onReject={cancelInterview}
+          />
+      )}
+
     </div>
   );
 }

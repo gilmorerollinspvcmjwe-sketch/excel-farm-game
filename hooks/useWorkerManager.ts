@@ -32,6 +32,36 @@ export function useWorkerManager(
         }
     }, [state.resources.gold, state.day, setState, addLog]);
 
+    // Globalize: Directly update state.interviewTarget
+    const handleHireWorker = useCallback((candidate: WorkerData) => {
+        if (candidate) {
+            setState(prev => ({ ...prev, interviewTarget: candidate }));
+        }
+    }, [setState]);
+
+    const confirmHireWorker = useCallback((id: string) => {
+        const result = WorkerSystem.hireWorker(state, id);
+        if (result.success) {
+            setState(prev => {
+                const next = QuestSystem.checkQuestProgress(result.newState, { type: 'HIRE', targetId: 'ANY', amount: 1 });
+                return {
+                    ...next,
+                    interviewTarget: null, // Clear modal on success
+                    currentSeasonStats: { ...prev.currentSeasonStats, workersHired: prev.currentSeasonStats.workersHired + 1 }
+                };
+            });
+            addLog(result.message, { severity: 'success' });
+            const newWorker = result.newState.workers[result.newState.workers.length - 1];
+            if(syncNetworkWorker) syncNetworkWorker(newWorker);
+        } else {
+            addLog(result.message, { severity: 'warning' });
+        }
+    }, [state, setState, addLog, syncNetworkWorker]);
+
+    const cancelInterview = useCallback(() => {
+        setState(prev => ({ ...prev, interviewTarget: null }));
+    }, [setState]);
+
     const handleInvestigateCandidate = useCallback(async (candidateId: string) => {
         const candidate = state.candidates.find(c => c.id === candidateId);
         if (!candidate) return;
@@ -170,24 +200,6 @@ export function useWorkerManager(
         processBatch();
 
     }, [state.workers, state.aiProvider, setState, addLog, syncNetworkWorker]);
-
-    const handleHireWorker = useCallback((id: string) => {
-        const result = WorkerSystem.hireWorker(state, id);
-        if (result.success) {
-            setState(prev => {
-                const next = QuestSystem.checkQuestProgress(result.newState, { type: 'HIRE', targetId: 'ANY', amount: 1 });
-                return {
-                    ...next,
-                    currentSeasonStats: { ...prev.currentSeasonStats, workersHired: prev.currentSeasonStats.workersHired + 1 }
-                };
-            });
-            addLog(result.message, { severity: 'success' });
-            const newWorker = result.newState.workers[result.newState.workers.length - 1];
-            syncNetworkWorker(newWorker);
-        } else {
-            addLog(result.message, { severity: 'warning' });
-        }
-    }, [state, setState, addLog, syncNetworkWorker]);
 
     const handleAssignWorker = useCallback((cellId: string) => {
         const result = WorkerSystem.toggleWorkerAssignment(state, cellId);
@@ -415,12 +427,14 @@ export function useWorkerManager(
     }, [setState, syncNetworkWorker]);
 
     return {
-        loadingWorkerIds, // EXPORT STATE
+        loadingWorkerIds,
         handleRecruitWorker,
-        handleHireWorker,
+        handleHireWorker, 
+        confirmHireWorker, 
+        cancelInterview, 
         handleInvestigateCandidate,
         handleInvestigateWorker,
-        handleGenerateAllResumes, // EXPORT ACTION
+        handleGenerateAllResumes,
         handleAssignWorker,
         handleRemoveWorker, 
         handleAssignResident,
