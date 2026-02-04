@@ -160,9 +160,6 @@ export function useGameLoop(
             const level = tavern?.level || 1;
             newCandidates = WorkerSystem.generateCandidates(3, nextDay, level);
             newLastRefreshDay = nextDay;
-            // NEW: Reset Refresh Cost
-            nextState.tavernRefreshCost = 500;
-            
             newDayLogs.push({
                 id: `tavern-refresh-${nextDay}`,
                 timestamp: `第 ${nextDay} 天`,

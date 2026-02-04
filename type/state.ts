@@ -46,7 +46,6 @@ export interface GameState {
   workers: WorkerData[];
   candidates: WorkerData[];
   lastTavernRefreshDay: number;
-  tavernRefreshCost: number; // NEW: Progressive refresh cost
   
   // --- RECRUITMENT (GLOBALIZED) ---
   interviewTarget: WorkerData | null; // Globalize this for Modal reliability

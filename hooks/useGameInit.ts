@@ -101,8 +101,7 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
     unlockedTechs: [],
     workers: [],
     candidates: [], 
-    lastTavernRefreshDay: 0,
-    tavernRefreshCost: 500, // NEW: Initial refresh cost
+    lastTavernRefreshDay: 0, 
     interviewTarget: null, // Init
     
     // Quest Init
@@ -358,9 +357,7 @@ export function useGameInit() {
             playerId: state.playerId, 
             userEmail: state.userEmail,
             aiProvider: state.aiProvider,
-            activeEffects: [],
-            // Ensure refresh cost exists for old saves
-            tavernRefreshCost: saveData.tavernRefreshCost || 500
+            activeEffects: [] 
         };
 
         if (saveData.activeMods) {
