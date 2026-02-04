@@ -84,6 +84,9 @@ export interface WorkerNarrativeState {
 
     // Relationships: TargetWorkerID -> { type, value }
     relationships: Record<string, { type: string, value: number }>;
+    
+    // NEW: Social Feed Following (Who this worker follows)
+    following: string[]; 
 
     lifeGoalProgress?: number;
 

@@ -116,13 +116,31 @@ export const processSocialNetwork = (state: GameState, workers: WorkerData[]): {
                     relType = 'DEBT';
                 }
 
-                // 4. Apply Relationship
-                if (!workerA.narrative) workerA.narrative = { styleId: 'NORMAL', lifeGoalId: 'WEALTH', unlockedFragments: [], triggerHistory: [], relationships: {}, tastedFoods: [], stats: { buildingsBuilt: 0, expeditionsCompleted: 0, artifactsFound: 0 } };
-                if (!workerB.narrative) workerB.narrative = { styleId: 'NORMAL', lifeGoalId: 'WEALTH', unlockedFragments: [], triggerHistory: [], relationships: {}, tastedFoods: [], stats: { buildingsBuilt: 0, expeditionsCompleted: 0, artifactsFound: 0 } };
+                // 4. Apply Relationship & Auto-Follow
+                // Init Narrative if missing
+                const initNarrative = (w: WorkerData) => {
+                    if (!w.narrative) w.narrative = { 
+                        styleId: 'NORMAL', 
+                        lifeGoalId: 'WEALTH', 
+                        unlockedFragments: [], 
+                        triggerHistory: [], 
+                        relationships: {}, 
+                        following: [], // NEW
+                        tastedFoods: [], 
+                        stats: { buildingsBuilt: 0, expeditionsCompleted: 0, artifactsFound: 0 } 
+                    };
+                    if (!w.narrative.following) w.narrative.following = []; // Safety patch
+                };
+                initNarrative(workerA);
+                initNarrative(workerB);
 
-                workerA.narrative.relationships[idB] = { type: relType, value: 0 };
-                workerB.narrative.relationships[idA] = { type: relType, value: 0 };
+                workerA.narrative!.relationships[idB] = { type: relType, value: 0 };
+                workerB.narrative!.relationships[idA] = { type: relType, value: 0 };
                 
+                // NEW: Auto-Follow (Hate-following is also a thing!)
+                if (!workerA.narrative!.following.includes(idB)) workerA.narrative!.following.push(idB);
+                if (!workerB.narrative!.following.includes(idA)) workerB.narrative!.following.push(idA);
+
                 const relName = RELATIONSHIP_TYPES[relType]?.name || relType;
                 newLogs.push(`👥 关系动态: ${workerA.name} 与 ${workerB.name} 建立了 [${relName}] 关系。`);
             }
@@ -150,6 +168,7 @@ export const evaluateWorkerTriggers = (
             unlockedFragments: [],
             triggerHistory: [],
             relationships: {},
+            following: [], // NEW
             tastedFoods: [],
             stats: {
                 buildingsBuilt: 0,

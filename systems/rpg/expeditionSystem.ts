@@ -1,4 +1,3 @@
-
 import { GameState, Expedition, ExpeditionStatus, DungeonDef, CombatLog, WorkerData, CombatEntity, SkillDef, ItemType } from '../../types';
 import { DUNGEONS } from '../../data/dungeons';
 import { MONSTERS } from '../../data/monsters';
@@ -433,7 +432,16 @@ export const processDailyExpeditions = (state: GameState): GameState => {
                                     const { newWorker, leveledUp } = gainExperience(worker, xpPer);
                                     
                                     // NEW: Increment Expedition Counter for Life Goal
-                                    if (!newWorker.narrative) newWorker.narrative = { styleId: 'NORMAL', lifeGoalId: 'WEALTH', unlockedFragments: [], triggerHistory: [], relationships: {}, tastedFoods: [], stats: { buildingsBuilt: 0, expeditionsCompleted: 0, artifactsFound: 0 } };
+                                    if (!newWorker.narrative) newWorker.narrative = { 
+                                        styleId: 'NORMAL', 
+                                        lifeGoalId: 'WEALTH', 
+                                        unlockedFragments: [], 
+                                        triggerHistory: [], 
+                                        relationships: {}, 
+                                        following: [],
+                                        tastedFoods: [], 
+                                        stats: { buildingsBuilt: 0, expeditionsCompleted: 0, artifactsFound: 0 } 
+                                    };
                                     if (newWorker.narrative.stats) {
                                         newWorker.narrative.stats.expeditionsCompleted = (newWorker.narrative.stats.expeditionsCompleted || 0) + 1;
                                     }

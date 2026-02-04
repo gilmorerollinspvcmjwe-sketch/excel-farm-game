@@ -38,6 +38,16 @@ const ArticleViewer: React.FC<{ post: MoyuPost, onClose: () => void }> = ({ post
                     <div className="text-gray-700 leading-loose whitespace-pre-wrap font-serif-sc text-lg">
                         {post.content}
                     </div>
+                    {/* Tags in Article */}
+                    {post.tags && post.tags.length > 0 && (
+                        <div className="mt-6 flex flex-wrap gap-2">
+                            {post.tags.map((t, i) => (
+                                <span key={i} className="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded-full">
+                                    {t}
+                                </span>
+                            ))}
+                        </div>
+                    )}
                 </div>
                 <div className="p-4 border-t border-gray-100 bg-gray-50 text-right text-xs text-gray-400">
                     阅读量 {post.views} · {post.comments.length} 评论
@@ -238,7 +248,6 @@ export const SocialMediaView: React.FC<SocialMediaViewProps> = ({
     // Helper: Chevron icon import conflict fix
     const ChevronRight = (props: any) => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="m9 18 6-6-6-6"/></svg>;
 
-
     return (
         <div className="flex h-full bg-[#f0f2f5] font-sans text-gray-900 overflow-hidden">
             {readingArticle && <ArticleViewer post={readingArticle} onClose={() => setReadingArticle(null)} />}
@@ -392,11 +401,13 @@ export const SocialMediaView: React.FC<SocialMediaViewProps> = ({
                                     <div className="pl-[52px]">
                                         {renderPostContent(post)}
                                         
-                                        {/* Tags */}
+                                        {/* Tags - Visually distinct chips */}
                                         {post.tags && post.tags.length > 0 && (
                                             <div className="flex gap-2 mb-3 flex-wrap mt-2">
-                                                {post.tags.map(t => (
-                                                    <span key={t} className={`${isGossip ? 'text-gray-500' : 'text-blue-500'} text-xs hover:underline cursor-pointer`}>{t}</span>
+                                                {post.tags.map((t, idx) => (
+                                                    <span key={`${t}-${idx}`} className={`${isGossip ? 'text-gray-400 bg-gray-700' : 'text-blue-600 bg-blue-50'} text-[10px] font-bold px-2 py-0.5 rounded-full cursor-pointer hover:underline transition-colors`}>
+                                                        {t}
+                                                    </span>
                                                 ))}
                                             </div>
                                         )}

@@ -1,4 +1,3 @@
-
 import { GameState, WorkerData, ItemType, CellType, ItemCategory, FoodTag, WorkerRarity, WorkerProfile, SeasonType, StatLog } from '../../types';
 import { ITEMS } from '../../data/items';
 import { BIO_DATA, getRandomTrait, PERSONALITY_DEFS } from '../../data/traits';
@@ -176,6 +175,7 @@ export const generateCandidates = (count: number, day: number, tavernLevel: numb
                 unlockedFragments: [],
                 triggerHistory: [],
                 relationships: {},
+                following: [],
                 lifeGoalProgress: 0,
                 tastedFoods: [],
                 stats: {
