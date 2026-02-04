@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState, useMemo } from 'react';
 import { X, TrendingUp, TrendingDown, Sun, Cloud, CloudRain, Snowflake, Pickaxe, User, Sprout, Egg, Fish, Coins, Anvil, Mountain, Wheat, ChevronRight, ChevronDown, Hammer, Tent, MessageSquareQuote } from 'lucide-react';
 import { SeasonType, SeasonalStats, ItemCategory, FoodTag, WorkerData } from '../../types';
@@ -109,7 +108,7 @@ export const SeasonalReport: React.FC<SeasonalReportProps> = ({ season, nextSeas
     const { grade, color, stamp, bg } = getGrade();
 
     return (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">
             
             {/* Paper Container */}
             <div className="relative w-[900px] max-h-[85vh] h-[680px] bg-[#fdfbf7] shadow-2xl transform rotate-1 rounded-sm overflow-hidden flex flex-col font-serif-sc border border-[#e3dcd0]">

@@ -1,4 +1,3 @@
-
 import React, { useState, useMemo, useRef } from 'react';
 import { QuestInstance, QuestDef } from '../../types';
 import { QUESTS } from '../../data/quests';
@@ -94,7 +93,7 @@ export const QuestLog: React.FC<QuestLogProps> = ({ quests, completedIds, onClos
     const activeSection = SECTIONS.find(s => s.id === activeTab) || { label: '其它任务', icon: Archive };
 
     return (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
             
             {/* BOOK CONTAINER */}
             <div className="relative w-[900px] h-[650px] bg-[#fdfbf7] rounded-r-lg shadow-2xl flex font-serif-sc border-l-8 border-l-[#3e2723] overflow-hidden">

@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useRef } from 'react';
 import { X, RefreshCw, Download, Camera } from 'lucide-react';
 import { generateShareCopy } from '../../services/geminiService';
@@ -59,7 +58,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ screenshotUrl, onClose, 
     };
 
     return (
-        <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center animate-in fade-in">
+        <div className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-sm flex items-center justify-center animate-in fade-in">
             <button 
                 onClick={onClose} 
                 className="absolute top-6 right-6 text-white/70 hover:text-white transition-colors"

@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useRef } from 'react';
 import { WorkerData, AIProvider, ResourceState } from '../../types';
 import { Avatar } from './Avatar';
@@ -153,7 +152,7 @@ export const InterviewModal: React.FC<InterviewModalProps> = ({ worker, resource
 
     // Use extremely high z-index and fixed inset to ensure it's on top
     return (
-        <div className="fixed inset-0 z-[1000] bg-black/80 backdrop-blur-md flex items-center justify-center font-sans animate-in fade-in duration-300">
+        <div className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-md flex items-center justify-center font-sans animate-in fade-in duration-300">
             <div className="bg-white w-[940px] h-[640px] rounded-2xl shadow-[0_0_50px_rgba(0,0,0,0.5)] flex overflow-hidden border-4 border-white animate-in zoom-in-95 pointer-events-auto">
                 
                 {/* LEFT: Resume Panel */}
