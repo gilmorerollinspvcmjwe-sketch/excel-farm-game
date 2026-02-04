@@ -86,8 +86,9 @@ export const generateMoyuPost = async (
     worker: WorkerData, 
     gameState: GameState, 
     intent: PostIntent, 
-    recentPosts: MoyuPost[] = [], // Passed but mostly handled by getSocialContext
-    provider: AIProvider = AIProvider.DEEPSEEK
+    recentPosts: MoyuPost[] = [], 
+    provider: AIProvider = AIProvider.DEEPSEEK,
+    forcedType?: PostType 
 ): Promise<{ title: string, content: string, type: PostType, tags: string[], payload?: any, isAnonymous?: boolean }> => {
     
     // 1. Static Persona
@@ -102,7 +103,6 @@ export const generateMoyuPost = async (
     }
 
     // 2. Anti-Repetition (Own History)
-    // Fetch last 3 posts by THIS worker
     const ownHistory = gameState.social.posts
         .filter(p => p.authorId === worker.id)
         .slice(0, 3)
@@ -113,67 +113,59 @@ export const generateMoyuPost = async (
     const prompt = `
     你正在扮演一个名为“摸鱼农场”APP中的用户：${worker.name}。
     
-    # 🌍 世界观设定 (World Setting) - 极为重要！
+    # 🌍 世界观设定 (World Setting)
     这是一类伪装成“Excel办公软件”的**模拟经营RPG**游戏。
     - **核心活动**：种田、养殖、钓鱼、烹饪、去“服务器机房”下副本打怪(RPG)、开采矿石。
     - **货币单位**：金币 (G)。严禁出现人民币、美元。
     - **物品**：史莱姆粘液、铁剑、化肥、小麦、饲料等 (不是咖啡奶茶，除非是特定的游戏料理)。
     - **职场隐喻**：员工们喜欢用“职场黑话”来描述农活。
-      * 例子：“去下副本” -> “外勤出差”
-      * 例子：“收割庄稼” -> “项目交付”
-      * 例子：“喂猪” -> “客户维护”
-      * 例子：“偷懒” -> “摸鱼”
 
     # 🎭 角色定义 (Persona)
     - 身份: ${worker.rpg?.jobId || '员工'} (Lv.${worker.rpg?.level || 1})
-    - 年龄: ${worker.age}岁 (${worker.gender}), 生日: ${worker.birthday ? `${worker.birthday.season}季${worker.birthday.day}日` : '未知'}
+    - 年龄: ${worker.age}岁 (${worker.gender})
     - 性格底色: ${pDef?.name || worker.personality} (${pDef?.description || ''}) - ${worker.profile?.mbti || ''}
     - 语言风格: ${dialect ? dialect.name + " (" + dialect.promptSnippet + ")" : "普通"}
     - 履历背景: ${resumeContext}
 
-    # ⚡ 环境刺激 (Stimulus) - 请对以下信息做出反应
-    1. 【宏观大环境】(公司/农场正在发生的事):
-    ${getMacroContext(gameState)}
-
-    2. 【个人遭遇】(你刚刚经历了什么):
-    ${getPersonalContext(worker, gameState.day)}
-
-    3. 【社交舆论】(圈子动态):
-    ${getSocialContext(gameState, worker)}
-
-    # 🚫 绝对禁忌 (Constraint)
-    - **绝对不要重复**你最近发过的内容: [ ${ownHistory || "无"} ]
-    - **严禁 AI 腔**：不要说“作为一名员工...”，要像真人一样说话。
+    # ⚡ 环境刺激
+    1. 【宏观大环境】: ${getMacroContext(gameState)}
+    2. 【个人遭遇】: ${getPersonalContext(worker, gameState.day)}
+    3. 【社交舆论】: ${getSocialContext(gameState, worker)}
 
     # 🎬 行动指令 (Action)
     你的发帖动机是：【${intent}】
-    请生成一个 JSON 对象，包含 title(标题), content(正文), type(类型), tags(标签-必须是数组), isAnonymous(是否匿名)。
+    系统强制要求你生成的帖子类型为：【${forcedType || "TWEET (日常)"}】
 
-    ##类型指南:
-    **VoTE**:发起投票(必须提供 payload.options)
-    **GROUP_BUY**:拼单/团购(必须提供 payload withitem/cost)
-    **HELP**:求助(提供 payload.reward)
-    **GOSSIP**:匿名爆料(isAnonymous:true)
-    **ARTICLE**:长文(>250字，必须有标题)
-    **TWEET**:短文10-60字(默认)
+    请生成一个 JSON 对象。
+    **注意：JSON 中的 "type" 字段必须等于 "${forcedType || 'TWEET'}"。**
 
-    ## 内容风格要求 (Content Style Guide):
-    1. **必须口语化**，严禁书面语。
-    2. **ARTICLE (长文)**: 要有起承转合，要有干货或情感煽动。
-    3. **GOSSIP (匿名爆料)**: 要神秘兮兮，不要指名道姓但暗示性强。
-    4. **GROUP_BUY (拼单)**: 要说明为什么要拼 (例如: 农具第二件半价、肥料满减、组队下副本缺奶妈)。**注意：拼单物品必须是游戏内的物品（如化肥、饲料、铁矿、装备），不要拼现实中的奶茶外卖。**
-    如果动机是VENT(发泄)，请结合[个人遭遇]中的负面数值。
-    如果动机是FLEX(炫耀)，请结合[履历背景]或[宏观大环境]中的好事。
-    如果动机是coNNECT(社交)，请引用[社交舆论]中的内容。
+    ## 核心类型指南 (Payload Requirements):
+    1. **TWEET / GOSSIP / ARTICLE**: 仅需 content, title (Article需), tags.
+    
+    2. **GROUP_BUY (拼单)**: 
+       - **必需字段**: payload.targetItem (String, 如"特级化肥", "进口种子", "屠龙宝刀碎好"), payload.cost (Number), payload.maxParticipants (Number, 2-6之间).
+       - **内容要求**: 请**不要**拼奶茶/外卖。要拼农场物资、装备图纸、或者稀有材料。
+       - 示例: "发现一批走私的【皇家史莱姆粘液】，50G一份，5人成团！"
+    
+    3. **HELP (求助)**:
+       - **必需字段**: payload.reward (Number).
+       - **内容要求**: 遇到困难（如：没钱吃饭、打不过怪、地里长虫），悬赏求助。
+    
+    4. **VOTE (投票)**:
+       - **必需字段**: payload.options (Array<String>, 2-4个简短选项).
+       - **内容要求**: 发起一个关于农场生活或摸鱼技巧的投票。
+       - 示例: { content: "中午食堂吃什么？", payload: { options: ["烤史莱姆", "土豆泥", "不吃了"] } }
 
-    JSON 示例:
+    JSON 示例结构:
     {
       "title": "...",
       "content": "...",
-      "type": "TWEET",
-      "tags": ["#Tag1", "#Tag2"],
-      "isAnonymous": false,
-      "payload": { ... }
+      "type": "${forcedType || 'TWEET'}",
+      "tags": ["#Tag1"],
+      "isAnonymous": ${forcedType === 'GOSSIP'},
+      "payload": { 
+          "targetItem": "...", "cost": 100, "maxParticipants": 5, "reward": 50, "options": ["A", "B"] 
+      }
     }
     `;
 
@@ -219,7 +211,7 @@ export const generateMoyuComment = async (
     你正在浏览同事 ${targetPost.isAnonymous ? "某神秘人" : targetPost.authorName} 的帖子：
     "${targetPost.content}"
 
-    请写一条简短的评论（20-50字）。
+    请写一条简短的评论（20字以内）。
     不要太客气，要符合你的性格（比如刺头可以怼，卷王可以鄙视，摸鱼怪可以哈哈）。
     直接返回评论内容。
     `;

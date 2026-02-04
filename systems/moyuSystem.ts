@@ -47,11 +47,8 @@ const calculateIntentScores = (worker: WorkerData, state: GameState): Record<Pos
 };
 
 export const checkPostTrigger = (worker: WorkerData, state: GameState): PostIntent | null => {
-    // 1. Global Probability Check (Significantly increased for more activity)
-    // 40% chance to NOT consider posting (60% chance to consider)
-    const baseChance = 0.4; 
-    if (Math.random() > (1 - baseChance)) return null;
-
+    // 1. No Global Probability Check - We force posting in the main loop now
+    
     const scores = calculateIntentScores(worker, state);
     
     // Find highest score
@@ -67,12 +64,7 @@ export const checkPostTrigger = (worker: WorkerData, state: GameState): PostInte
         }
     });
 
-    // Threshold to actually post (Lowered to 15 to encourage posting)
-    if (maxScore > 15) {
-        return bestIntent;
-    }
-
-    return null;
+    return bestIntent;
 };
 
 // --- ACTION CREATORS ---
@@ -82,12 +74,12 @@ export const createPost = async (
     state: GameState, 
     intent: PostIntent, 
     aiProvider: AIProvider,
-    forcedType?: PostType // Support forcing a type (e.g. for Random Daily)
+    forcedType?: PostType // Support forcing a type (Mandatory now)
 ): Promise<MoyuPost> => {
     
     // Call AI Service with Recent Context (Top 3 posts)
     const recentPosts = state.social.posts.slice(0, 3);
-    const { title, content, type, tags, payload, isAnonymous } = await generateMoyuPost(worker, state, intent, recentPosts, aiProvider);
+    const { title, content, type, tags, payload, isAnonymous } = await generateMoyuPost(worker, state, intent, recentPosts, aiProvider, forcedType);
 
     const post: MoyuPost = {
         id: `post-${Date.now()}-${Math.floor(Math.random()*1000)}`,
@@ -99,7 +91,7 @@ export const createPost = async (
         intent,
         title,
         content,
-        payload, 
+        payload: payload || {}, 
         isAnonymous,
         likes: 0,
         views: Math.floor(Math.random() * 100),
@@ -110,30 +102,31 @@ export const createPost = async (
         hasTriggeredHerd: false // Init
     };
 
-    // Fix payload for forced types if AI didn't generate it correctly
-    if (forcedType === 'VOTE' && (!post.payload?.options || post.payload.options.length < 2)) {
-        post.payload = { options: ["赞成", "反对"] };
-        post.content = post.content || "大家怎么看？";
-    }
-    // Initialize vote counts if VOTE
-    if (post.type === 'VOTE' && post.payload?.options) {
+    // Sanitize Payload Logic - Only set defaults if structure is completely missing
+    if (post.type === 'VOTE') {
+        if (!post.payload.options || post.payload.options.length < 2) {
+             // Fallback only if AI fails completely
+             post.payload.options = ["赞成", "反对"];
+        }
         post.payload.voteCounts = new Array(post.payload.options.length).fill(0);
     }
 
-    if (forcedType === 'GROUP_BUY' && !post.payload?.targetItem) {
-        post.payload = { targetItem: "奶茶", cost: 15, currentParticipants: 1, maxParticipants: 10 };
-        post.content = post.content || "下午茶拼单，有人来吗？";
-    }
-    // Initialize participants for GROUP_BUY
-    if (post.type === 'GROUP_BUY' && post.payload) {
-        if (!post.payload.currentParticipants) post.payload.currentParticipants = 1;
-        if (!post.payload.maxParticipants) post.payload.maxParticipants = 10;
-        if (!post.payload.minParticipants) post.payload.minParticipants = 3;
+    if (post.type === 'GROUP_BUY') {
+        // Use AI generated item, default to generic if missing, NO MORE MILK TEA
+        if (!post.payload.targetItem) post.payload.targetItem = "神秘物资";
+        if (!post.payload.cost) post.payload.cost = 10;
+        
+        // Enforce 2-6 participants as requested, if AI didn't set reasonable bounds or omitted it
+        if (!post.payload.maxParticipants || post.payload.maxParticipants < 2 || post.payload.maxParticipants > 6) {
+             post.payload.maxParticipants = Math.floor(Math.random() * 5) + 2; // Random 2 to 6
+        }
+        post.payload.currentParticipants = 1;
+        post.payload.minParticipants = 2;
     }
 
-    if (forcedType === 'HELP' && !post.payload?.reward) {
-        post.payload = { reward: 50 };
-        post.content = post.content || "江湖救急！";
+    if (post.type === 'HELP') {
+        if (!post.payload.reward) post.payload.reward = 50;
+        // Do not force "Jianghu Jiuji", rely on AI content
     }
 
     return post;
@@ -275,54 +268,53 @@ const processInteractions = async (
 
 // --- CORE GENERATION PROCESS ---
 
+const getRandomPostType = (): PostType => {
+    const r = Math.random();
+    // Updated Probability: 4, 1, 1, 1, 1, 2 (Total 10)
+    if (r < 0.40) return 'TWEET';      // 40%
+    if (r < 0.50) return 'GOSSIP';     // 10%
+    if (r < 0.60) return 'GROUP_BUY';  // 10%
+    if (r < 0.70) return 'VOTE';       // 10%
+    if (r < 0.80) return 'HELP';       // 10%
+    return 'ARTICLE';                  // 20%
+};
+
 export const processDailySocial = async (state: GameState, aiProvider: AIProvider): Promise<SocialState> => {
     const { workers, social } = state;
     
-    // 1. Candidate Selection for Normal Posting
+    // 1. Candidate Selection
+    // FORCE select 5 distinct workers (or fewer if not enough)
     const activeWorkers = workers.filter(w => w.status !== 'HOSPITALIZED' && w.status !== 'UNPAID');
-    const potentialPosters = activeWorkers
-        .sort(() => 0.5 - Math.random())
-        .slice(0, 4);
+    const posters = activeWorkers.sort(() => 0.5 - Math.random()).slice(0, 5);
 
     const newPosts: MoyuPost[] = [];
 
-    // 2. Generate Normal Posts (Intent Driven)
-    for (const worker of potentialPosters) {
-        const intent = checkPostTrigger(worker, state);
-        if (intent) {
-            if (Math.random() < 0.8) { 
-                try {
-                    const post = await createPost(worker, state, intent, aiProvider);
-                    newPosts.push(post);
-                } catch (e) {
-                    console.error("Failed to create post", e);
-                }
-            }
-        }
-    }
-
-    // 3. Generate Random Wildcard Post (Ensure at least 1 post if empty and workers exist)
-    const wildCardWorker = activeWorkers.find(w => !potentialPosters.find(p => p.id === w.id));
-    if (wildCardWorker && (newPosts.length === 0 || Math.random() < 0.3)) {
-        const randomTypes: PostType[] = ['VOTE', 'GROUP_BUY', 'HELP', 'GOSSIP'];
-        const forcedType = randomTypes[Math.floor(Math.random() * randomTypes.length)];
+    // 2. Force Generate Posts
+    for (const worker of posters) {
+        // Still calculate intent to guide the tone (Vent vs Flex)
+        // But force the outcome to happen
+        const intent = checkPostTrigger(worker, state) || 'CONNECT';
+        
+        // Programmatically distribute types for variety
+        const forcedType = getRandomPostType();
+        
         try {
-            const wildPost = await createPost(wildCardWorker, state, 'CONNECT', aiProvider, forcedType);
-            newPosts.push(wildPost);
+            const post = await createPost(worker, state, intent, aiProvider, forcedType);
+            newPosts.push(post);
         } catch (e) {
-            console.error("Failed wild post", e);
+            console.error("Failed to create post", e);
         }
     }
 
-    // 4. Merge Posts & Process Interactions
+    // 3. Merge Posts & Process Interactions
+    // Note: processInteractions takes `potentialPosters` to exclude them from lurking immediately.
     let allPosts = [...newPosts, ...social.posts].slice(0, 200); 
-    // This populates comments/likes on OLD and NEW posts
-    allPosts = await processInteractions(state, potentialPosters, allPosts, aiProvider);
+    allPosts = await processInteractions(state, posters, allPosts, aiProvider);
 
     const newUnread = social.unreadCount + newPosts.length;
     let newTrending = [...social.trending];
     
-    // 5. Update Trending (Heat Algorithm)
+    // 4. Update Trending (Heat Algorithm)
     const trendingCandidates = allPosts
         .map(p => ({ 
             ...p, 
