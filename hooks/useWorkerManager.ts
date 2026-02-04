@@ -63,6 +63,25 @@ export function useWorkerManager(
         setState(prev => ({ ...prev, interviewTarget: null }));
     }, [setState]);
 
+    // NEW: Save generated interview script to candidate
+    const handleSaveInterviewScript = useCallback((workerId: string, script: { speaker: string, text: string }[]) => {
+        setState(prev => {
+            const newCandidates = prev.candidates.map(c => {
+                if (c.id === workerId) {
+                    return {
+                        ...c,
+                        profile: {
+                            ...c.profile!,
+                            interviewScript: script
+                        }
+                    };
+                }
+                return c;
+            });
+            return { ...prev, candidates: newCandidates };
+        });
+    }, [setState]);
+
     const handleInvestigateCandidate = useCallback(async (candidateId: string) => {
         const candidate = state.candidates.find(c => c.id === candidateId);
         if (!candidate) return;
@@ -472,6 +491,7 @@ export function useWorkerManager(
         handleEquipItem,
         handleUnequipItem,
         handleTrainWorker,
-        handleAllocateAttribute
+        handleAllocateAttribute,
+        handleSaveInterviewScript
     };
 }

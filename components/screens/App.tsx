@@ -115,6 +115,7 @@ export default function App() {
     handleJoinGroupBuy, 
     handleReplyComment, 
     handleLikeComment,
+    handleSaveInterviewScript, // NEW
     setOverlayMode,
     addLog, 
     setState,
@@ -338,6 +339,7 @@ export default function App() {
               onClose={cancelInterview}
               onHire={confirmHireWorker}
               onReject={cancelInterview}
+              onSaveScript={handleSaveInterviewScript} // NEW PROP
           />
       )}
 

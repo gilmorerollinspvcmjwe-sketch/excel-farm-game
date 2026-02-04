@@ -3,8 +3,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { WorkerData, AIProvider, ResourceState } from '../../types';
 import { Avatar } from './Avatar';
 import { generateWorkerResume, generateInterviewScript } from '../../services/geminiService';
-// Added Quote to the list of imported icons
-import { MessageSquare, User, CheckCircle, XCircle, FileText, Loader2, Sparkles, Coins, Users, Quote } from 'lucide-react';
+import { MessageSquare, User, CheckCircle, XCircle, FileText, Loader2, Sparkles, Coins, Users, Quote, Tag, Dna } from 'lucide-react';
+import { TRAITS, PERSONALITY_DEFS } from '../../data/traits';
 
 interface InterviewModalProps {
     worker: WorkerData;
@@ -13,6 +13,7 @@ interface InterviewModalProps {
     onClose: () => void;
     onHire: (workerId: string) => void;
     onReject: () => void;
+    onSaveScript?: (workerId: string, script: { speaker: string; text: string }[]) => void;
 }
 
 type InterviewState = 'LOADING_BIO' | 'LOADING_CHAT' | 'PLAYING_CHAT' | 'DECISION';
@@ -32,7 +33,7 @@ const LOADING_TIPS = [
     "服务器正在泡咖啡，请稍候..."
 ];
 
-export const InterviewModal: React.FC<InterviewModalProps> = ({ worker, resources, aiProvider, onClose, onHire, onReject }) => {
+export const InterviewModal: React.FC<InterviewModalProps> = ({ worker, resources, aiProvider, onClose, onHire, onReject, onSaveScript }) => {
     const [state, setState] = useState<InterviewState>('LOADING_BIO');
     const [resumeData, setResumeData] = useState<any>(null);
     const [script, setScript] = useState<DialogueLine[]>([]);
@@ -84,17 +85,31 @@ export const InterviewModal: React.FC<InterviewModalProps> = ({ worker, resource
         loadBio();
     }, [worker, aiProvider]);
 
-    // 2. Load Chat Script
+    // 2. Load Chat Script (With Cache Check)
     useEffect(() => {
         if (state === 'LOADING_CHAT') {
             const loadChat = async () => {
+                // Check cache first
+                if (worker.profile?.interviewScript) {
+                    setScript(worker.profile.interviewScript);
+                    setState('PLAYING_CHAT');
+                    return;
+                }
+
+                // Generate new
                 const lines = await generateInterviewScript(worker, aiProvider);
                 setScript(lines);
+                
+                // Save if prop provided
+                if (onSaveScript) {
+                    onSaveScript(worker.id, lines);
+                }
+                
                 setState('PLAYING_CHAT');
             };
             loadChat();
         }
-    }, [state, worker, aiProvider]);
+    }, [state, worker, aiProvider, onSaveScript]);
 
     // 3. Play Chat (Typewriter)
     useEffect(() => {
@@ -143,7 +158,7 @@ export const InterviewModal: React.FC<InterviewModalProps> = ({ worker, resource
                 
                 {/* LEFT: Resume Panel */}
                 <div className="w-[320px] bg-slate-50 border-r border-slate-200 p-8 flex flex-col overflow-y-auto custom-scrollbar shadow-inner">
-                    <div className="flex flex-col items-center mb-8">
+                    <div className="flex flex-col items-center mb-6">
                         <div className="relative">
                             <Avatar worker={worker} size={110} className="shadow-xl mb-4 rounded-3xl ring-4 ring-white" />
                             <div className="absolute -bottom-1 -right-1 bg-green-500 w-5 h-5 rounded-full border-4 border-white shadow-sm"></div>
@@ -155,10 +170,53 @@ export const InterviewModal: React.FC<InterviewModalProps> = ({ worker, resource
                         </div>
                     </div>
 
+                    {/* NEW SECTION: Static Details (Always visible) */}
+                    <div className="space-y-4 mb-6 border-b border-slate-200 pb-6 animate-in fade-in slide-in-from-left-2">
+                        <div className="grid grid-cols-2 gap-4 text-xs">
+                            <div className="bg-white p-2 rounded border border-slate-200">
+                                <div className="text-[10px] text-slate-400 mb-1">性别/年龄</div>
+                                <div className="font-bold text-slate-700">{worker.gender} / {worker.age}岁</div>
+                            </div>
+                            <div className="bg-white p-2 rounded border border-slate-200">
+                                <div className="text-[10px] text-slate-400 mb-1">期望薪资</div>
+                                <div className="font-bold text-amber-600">${worker.recruitCost}</div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div className="text-[10px] font-bold text-slate-400 uppercase mb-2 flex items-center gap-1">
+                                <Dna size={12}/> 性格特征
+                            </div>
+                            <div className="text-xs bg-slate-100 p-2 rounded border border-slate-200 text-slate-600 leading-relaxed italic">
+                                {PERSONALITY_DEFS[worker.personality]?.description || "普通的性格。"}
+                            </div>
+                        </div>
+
+                        <div>
+                            <div className="text-[10px] font-bold text-slate-400 uppercase mb-2 flex items-center gap-1">
+                                <Tag size={12}/> 天赋标签
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                                {worker.traits && worker.traits.length > 0 ? (
+                                    worker.traits.map(tid => {
+                                        const t = TRAITS[tid];
+                                        return t ? (
+                                            <span key={tid} className={`text-[10px] px-2 py-0.5 rounded border font-bold ${t.color}`}>
+                                                {t.name}
+                                            </span>
+                                        ) : null;
+                                    })
+                                ) : (
+                                    <span className="text-xs text-slate-300">无特殊天赋</span>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
                     <div className="flex-1 space-y-5">
                         {state === 'LOADING_BIO' ? (
-                            <div className="flex flex-col items-center justify-center py-10 text-slate-400 gap-3">
-                                <Loader2 className="animate-spin text-indigo-500" size={32}/>
+                            <div className="flex flex-col items-center justify-center py-4 text-slate-400 gap-3">
+                                <Loader2 className="animate-spin text-indigo-500" size={24}/>
                                 <div className="text-xs font-bold animate-pulse uppercase tracking-widest text-center px-4 leading-relaxed h-12 flex items-center">
                                     {currentLoadingTip}
                                 </div>
@@ -166,7 +224,6 @@ export const InterviewModal: React.FC<InterviewModalProps> = ({ worker, resource
                         ) : (
                             <div className="animate-in slide-in-from-left-4 duration-500 space-y-6">
                                  <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm relative">
-                                    {/* Fixed missing name error by adding import above */}
                                     <Quote size={12} className="text-indigo-200 absolute top-2 left-2"/>
                                     <div className="text-[10px] font-black text-slate-400 uppercase mb-2 ml-4">座右铭</div>
                                     <div className="text-sm font-serif-sc italic text-slate-700 pl-4 leading-relaxed">“{resumeData?.motto || "..."}”</div>
@@ -200,7 +257,7 @@ export const InterviewModal: React.FC<InterviewModalProps> = ({ worker, resource
                             <div className="p-1.5 bg-blue-500 rounded-lg text-white shadow-blue-200 shadow-lg"><MessageSquare size={16}/></div>
                             面试现场 / INTERVIEW ROOM
                         </div>
-                        {state === 'PLAYING_CHAT' && (
+                        {(state === 'PLAYING_CHAT' || state === 'LOADING_CHAT') && (
                             <button onClick={handleSkip} className="text-[10px] font-bold text-slate-400 hover:text-blue-600 uppercase tracking-widest flex items-center gap-1 transition-colors">
                                 跳过对话 <SkipForward size={10}/>
                             </button>
