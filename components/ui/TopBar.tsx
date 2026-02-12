@@ -20,11 +20,12 @@ interface TopBarProps {
   onManualSave?: () => void;
   isConnected?: boolean;
   userEmail?: string | null;
-  onToggleBossMode?: () => void; // New
-  onShare?: () => void; // New
+  onToggleBossMode?: () => void;
+  onShare?: () => void;
+  weatherTempModifier?: number; // New Prop
 }
 
-export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title, weather, season, day, onlineCount, players = [], strikes, hostId, onManualSave, isConnected, userEmail, onToggleBossMode, onShare }) => {
+export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title, weather, season, day, onlineCount, players = [], strikes, hostId, onManualSave, isConnected, userEmail, onToggleBossMode, onShare, weatherTempModifier }) => {
   const [showRoster, setShowRoster] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -42,8 +43,8 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title, weather, sea
           case WeatherType.RAIN: return <CloudRain size={14} className="text-blue-300"/>;
           case WeatherType.CLOUDY: return <Cloud size={14} className="text-gray-300"/>;
           case WeatherType.SNOW: return <CloudSnow size={14} className="text-white"/>;
-          case WeatherType.DROUGHT: return <Sun size={14} className="text-orange-300"/>; // Normal Drought
-          case WeatherType.HEAT_WAVE: return <Flame size={14} className="text-red-400 animate-pulse"/>; // Extreme Heat
+          case WeatherType.DROUGHT: return <Sun size={14} className="text-orange-300"/>; 
+          case WeatherType.HEAT_WAVE: return <Flame size={14} className="text-red-400 animate-pulse"/>; 
           case WeatherType.COLD_WAVE: return <Wind size={14} className="text-blue-200 animate-pulse"/>;
           default: return <Sun size={14}/>;
       }
@@ -59,7 +60,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title, weather, sea
       }
   }
 
-  const currentTemp = (season && weather) ? calculateTemperature(season, weather) : 20;
+  const currentTemp = (season && weather) ? calculateTemperature(season, weather, weatherTempModifier) : 20;
 
   return (
     <div className={`${getSeasonColor(season)} text-white px-2 h-8 flex justify-between items-center z-50 flex-shrink-0 relative select-none transition-colors duration-1000`}>

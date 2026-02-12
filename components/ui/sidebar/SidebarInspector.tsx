@@ -1,6 +1,6 @@
 
 import React, { useState } from 'react';
-import { CellData, CellType, ItemType, ResourceState, WorkerData, EnvironmentState, WeatherType, SeasonType, HazardType, OnlinePlayer, ZoneData, ZonePolicy, AnimalTag, TerrainType, ItemCategory } from '../../../types';
+import { CellData, CellType, ItemType, ResourceState, WorkerData, EnvironmentState, WeatherType, SeasonType, HazardType, OnlinePlayer, ZoneData, ZonePolicy, AnimalTag, TerrainType, ItemCategory, BuildingCategory } from '../../../types';
 import { BUILDINGS, ITEMS, TERRAINS } from '../../../data/gameData';
 import { ANIMAL_TAGS } from '../../../data/animalTags';
 import { Maximize, Map, Trash2, Users, UserPlus, MinusCircle, Sprout, Pickaxe, Settings, Anchor, Fish, AlertTriangle, TrendingUp, Flame, CheckCircle, BarChart2, ZapOff, Landmark, Gem, Split, Home, Layers, Edit3, Check, X, Skull, Utensils, Bed, DoorOpen, Plus, Clock, Move, ArrowUpCircle, Zap, Hammer, UserMinus, Search, Thermometer } from 'lucide-react';
@@ -42,7 +42,7 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
     // Local Temperature Calculation
     let localTemp = 20;
     if (environment) {
-        const ambient = calculateTemperature(environment.currentSeason, environment.currentWeather);
+        const ambient = calculateTemperature(environment.currentSeason, environment.currentWeather, environment.weatherTempModifier);
         const terrainMod = terrainDef?.baseTemperature || 0;
         localTemp = ambient + terrainMod;
     }
@@ -120,80 +120,50 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
         });
     };
 
-    // --- RESTORED HELPER: Growth Modifiers ---
+    // --- RESTORED HELPER: Growth Modifiers (Updated Logic) ---
     const calculateGrowthModifiers = (c: CellData) => {
         if (!environment || !c.item) return null;
         
         const iDef = ITEMS[c.item];
-        const weather = environment.currentWeather;
-        const season = environment.currentSeason;
-        
         const mods: { label: string, val: string, color: string }[] = [];
-        let totalMult = 1.0;
-  
-        // 1. Fertility
+        
+        // 1. Base (Fertility + Fertilizer) (Additive)
+        let baseGrowth = c.fertility;
         mods.push({ label: '基础肥力', val: `${(c.fertility * 100).toFixed(0)}%`, color: 'text-gray-700' });
-        totalMult *= c.fertility;
   
         // 2. Fertilizer
         if ((c.fertilizerTurns || 0) > 0) {
             mods.push({ label: '化肥加成', val: '+80%', color: 'text-purple-600' });
-            totalMult += 0.8;
-        }
-  
-        // 3. Weather
-        let wMod = 0;
-        if (weather === WeatherType.RAIN) wMod = 0.2;
-        if (weather === WeatherType.SUNNY) wMod = 0.1;
-        if (weather === WeatherType.CLOUDY) wMod = -0.1;
-        if (weather === WeatherType.DROUGHT) wMod = -0.3;
-        if (weather === WeatherType.HEAT_WAVE) wMod = -0.5; // New
-        if (weather === WeatherType.SNOW) wMod = -1.0;
-        if (weather === WeatherType.COLD_WAVE) wMod = -1.0; // Stop growth
-        
-        if (wMod !== 0) {
-            mods.push({ 
-                label: `天气修正 (${weather})`, 
-                val: wMod > 0 ? `+${wMod*100}%` : `${wMod*100}%`, 
-                color: wMod > 0 ? 'text-green-600' : 'text-red-600' 
-            });
-            totalMult += wMod;
-        }
-  
-        // 4. Season
-        let sMod = 0;
-        if (season === SeasonType.SPRING) sMod = 0.1;
-        if (season === SeasonType.SUMMER && iDef.type === ItemType.CORN) sMod = 0.2;
-        if (season === SeasonType.AUTUMN && iDef.type === ItemType.WHEAT) sMod = 0.2;
-        if (season === SeasonType.WINTER) sMod = -0.8;
-  
-        if (sMod !== 0) {
-            mods.push({
-                label: `季节修正 (${season})`,
-                val: sMod > 0 ? `+${sMod*100}%` : `${sMod*100}%`, 
-                color: sMod > 0 ? 'text-green-600' : 'text-amber-600'
-            });
-            totalMult += sMod;
+            baseGrowth += 0.8;
         }
 
-        // 5. Temperature Stress (NEW VISUALIZATION)
+        let multiplier = 1.0;
+
+        // 3. Zone Policy (Multiplicative)
+        if (currentZone && currentZone.policy === ZonePolicy.AGRICULTURE_SUPPORT) {
+             if (bDef && bDef.category === BuildingCategory.FOOD) {
+                 mods.push({ label: '区域政策', val: 'x1.2', color: 'text-indigo-600' });
+                 multiplier *= 1.2;
+             }
+        }
+
+        // 4. Temperature Stress (Multiplicative)
         if (iDef.tempConfig) {
             const { optimal, tolerance } = iDef.tempConfig;
-            let tempStatus = "";
-            let tempColor = "";
             
             if (localTemp >= optimal[0] && localTemp <= optimal[1]) {
                  // Perfect
             } else if (localTemp >= tolerance[0] && localTemp <= tolerance[1]) {
-                 mods.push({ label: '温度不适', val: '50% 效率', color: 'text-orange-500' });
-                 totalMult *= 0.5;
+                 mods.push({ label: '温度不适', val: 'x0.5', color: 'text-orange-500' });
+                 multiplier *= 0.5;
             } else {
                  mods.push({ label: '极端温度', val: '停止生长', color: 'text-red-600' });
-                 totalMult = 0;
+                 multiplier = 0;
             }
         }
   
-        return { mods, total: Math.max(0, totalMult) };
+        const total = baseGrowth * multiplier;
+        return { mods, total: Math.max(0, total) };
     };
 
     const getFishingCrowding = (x: number, y: number) => {

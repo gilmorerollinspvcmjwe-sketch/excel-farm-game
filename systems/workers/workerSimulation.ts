@@ -31,8 +31,8 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
                        environment?.currentWeather === WeatherType.DROUGHT || 
                        environment?.currentWeather === WeatherType.SNOW;
     
-    // Calculate Environment Temp
-    const currentTemp = environment ? calculateTemperature(environment.currentSeason, environment.currentWeather) : 20;
+    // Calculate Environment Temp with modifier
+    const currentTemp = environment ? calculateTemperature(environment.currentSeason, environment.currentWeather, environment.weatherTempModifier) : 20;
 
     // Helper: Count coworkers in same building
     const getCoworkerCount = (cellId: string | null) => {

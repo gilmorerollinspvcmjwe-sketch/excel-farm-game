@@ -141,7 +141,8 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
         nextWeather: WeatherType.SUNNY,
         disasterActive: false,
         currentSeason: SeasonType.SPRING,
-        seasonDay: 1
+        seasonDay: 1,
+        weatherTempModifier: 5 // Default for Sunny
     },
     clipboard: null,
     zones: [],
@@ -223,6 +224,8 @@ export function useGameInit() {
         
         newState.environment.currentWeather = WeatherType.SUNNY;
         newState.environment.nextWeather = EnvironmentSystem.generateNextWeather(WeatherType.SUNNY, SeasonType.SPRING);
+        // Ensure consistent initial temp modifier
+        newState.environment.weatherTempModifier = 5; 
 
         // Initialize Quests
         const questState = QuestSystem.initializeQuests(newState);
@@ -364,6 +367,12 @@ export function useGameInit() {
             merchant: saveData.merchant || null,
             // Ensure cheatMode is restored or default
             cheatMode: { ...base.cheatMode, ...(saveData.cheatMode || {}) },
+            // Ensure environment has temp modifier for old saves
+            environment: {
+                ...base.environment,
+                ...(saveData.environment || {}),
+                weatherTempModifier: saveData.environment?.weatherTempModifier ?? 5
+            },
             gamePhase: GamePhase.PLAYING,
             network: preservedNetwork,
             playerId: state.playerId, 

@@ -18,8 +18,9 @@ interface CellProps {
   overlayMode?: MapOverlay;
   playerId?: string;
   activeEffects?: EffectEvent[]; 
-  season?: SeasonType; // NEW PROP
-  weather?: WeatherType; // NEW PROP for dynamic dry check
+  season?: SeasonType; 
+  weather?: WeatherType; 
+  weatherTempModifier?: number; // New Prop
 }
 
 const getLabelCN = (key: string): string => {
@@ -31,7 +32,7 @@ const getLabelCN = (key: string): string => {
   return key;
 };
 
-export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canInteract = true, minimal = false, zoneColor, zoneName, overlayMode = MapOverlay.NONE, playerId, activeEffects = [], season = SeasonType.SPRING, weather = WeatherType.SUNNY }) => {
+export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canInteract = true, minimal = false, zoneColor, zoneName, overlayMode = MapOverlay.NONE, playerId, activeEffects = [], season = SeasonType.SPRING, weather = WeatherType.SUNNY, weatherTempModifier }) => {
   
   const isMerged = !!cell.mergeData;
   const isMaster = cell.mergeData?.isMaster;
@@ -50,7 +51,8 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
 
   // --- LOCAL TEMP CALC (Visual) ---
   const terrainMod = TERRAINS[cell.terrain]?.baseTemperature || 0;
-  const baseAmbient = calculateTemperature(season, weather);
+  // Pass weatherTempModifier to calculation
+  const baseAmbient = calculateTemperature(season, weather, weatherTempModifier);
   const localTemp = baseAmbient + terrainMod;
   
   const isFrozen = localTemp < 0 && (cell.terrain === TerrainType.WATER || cell.type === CellType.FISHING_HUT);

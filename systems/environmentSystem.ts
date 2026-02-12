@@ -14,32 +14,43 @@ const SEASON_WEATHER_WEIGHTS: Record<SeasonType, number[]> = {
 
 const WEATHER_KEYS = [WeatherType.SUNNY, WeatherType.CLOUDY, WeatherType.RAIN, WeatherType.DROUGHT, WeatherType.HEAT_WAVE, WeatherType.SNOW, WeatherType.COLD_WAVE];
 
+// Define fluctuation ranges for each weather type [min, max]
+const WEATHER_TEMP_RANGES: Record<WeatherType, [number, number]> = {
+    [WeatherType.SUNNY]: [3, 8],
+    [WeatherType.CLOUDY]: [-4, 0],
+    [WeatherType.RAIN]: [-7, -3],
+    [WeatherType.DROUGHT]: [8, 14],
+    [WeatherType.HEAT_WAVE]: [16, 28],
+    [WeatherType.SNOW]: [-14, -8],
+    [WeatherType.COLD_WAVE]: [-28, -16]
+};
+
 /**
  * Calculates the AMBIENT temperature based on season and weather.
- * Note: Local terrain temperature will add to this base.
+ * Uses a daily randomized modifier if provided, otherwise estimates using average.
  */
-export const calculateTemperature = (season: SeasonType, weather: WeatherType): number => {
-    let temp = 20; // Default Comfortable
+export const calculateTemperature = (season: SeasonType, weather: WeatherType, modifier?: number): number => {
+    let base = 20; // Default Comfortable
     
     // Season Base
     switch(season) {
-        case 'SPRING': temp = 15; break;
-        case 'SUMMER': temp = 30; break;
-        case 'AUTUMN': temp = 10; break;
-        case 'WINTER': temp = -10; break;
+        case 'SPRING': base = 15; break;
+        case 'SUMMER': base = 30; break;
+        case 'AUTUMN': base = 10; break;
+        case 'WINTER': base = -10; break;
     }
     
-    // Weather Modifier
-    switch(weather) {
-        case 'SUNNY': temp += 5; break;
-        case 'RAIN': temp -= 5; break;
-        case 'SNOW': temp -= 10; break;
-        case 'DROUGHT': temp += 10; break;    // Dry Heat
-        case 'HEAT_WAVE': temp += 20; break;  // Extreme Heat (+50°C in Summer!)
-        case 'CLOUDY': temp -= 2; break;
-        case 'COLD_WAVE': temp -= 20; break;  // Extreme Cold
+    let finalMod = 0;
+    
+    if (modifier !== undefined) {
+        finalMod = modifier;
+    } else {
+        // Fallback: Use average of the range for forecasting/UI
+        const range = WEATHER_TEMP_RANGES[weather] || [0, 0];
+        finalMod = Math.floor((range[0] + range[1]) / 2);
     }
-    return temp;
+    
+    return base + finalMod;
 };
 
 export const generateNextWeather = (current: WeatherType, season: SeasonType = SeasonType.SPRING): WeatherType => {
@@ -81,6 +92,10 @@ export const updateEnvironment = (state: EnvironmentState): { newState: Environm
     // Set Current Weather to what was "Next"
     const currentWeather = nextWeather;
     
+    // Generate Random Temp Modifier for the NEW current weather
+    const range = WEATHER_TEMP_RANGES[currentWeather] || [0, 0];
+    const weatherTempModifier = Math.floor(Math.random() * (range[1] - range[0] + 1)) + range[0];
+    
     // Generate new "Next" weather based on the (possibly new) season
     const newNextWeather = generateNextWeather(currentWeather, currentSeason);
 
@@ -90,7 +105,8 @@ export const updateEnvironment = (state: EnvironmentState): { newState: Environm
             nextWeather: newNextWeather,
             currentSeason,
             seasonDay,
-            disasterActive: false
+            disasterActive: false,
+            weatherTempModifier // Store the daily fluctuation
         },
         logs
     };
@@ -121,8 +137,8 @@ export const getWeatherName = (w: WeatherType): string => {
         case WeatherType.SUNNY: return "晴朗";
         case WeatherType.CLOUDY: return "多云";
         case WeatherType.RAIN: return "小雨";
-        case WeatherType.DROUGHT: return "干旱"; // Restore original name
-        case WeatherType.HEAT_WAVE: return "大旱"; // New extreme
+        case WeatherType.DROUGHT: return "干旱"; 
+        case WeatherType.HEAT_WAVE: return "大旱"; 
         case WeatherType.SNOW: return "降雪";
         case WeatherType.COLD_WAVE: return "寒潮";
         default: return "未知";
@@ -134,8 +150,8 @@ export const getWeatherDescription = (w: WeatherType): string => {
         case WeatherType.SUNNY: return "作物生长速度正常。";
         case WeatherType.CLOUDY: return "光照减少，生长略微放缓。";
         case WeatherType.RAIN: return "自动浇水，生长加速。";
-        case WeatherType.DROUGHT: return "土壤干涸，需水量增加，谨防火灾。"; // Restore original
-        case WeatherType.HEAT_WAVE: return "极度干燥，需水量激增，无法钓鱼。"; // New extreme
+        case WeatherType.DROUGHT: return "土壤干涸，需水量增加，谨防火灾。";
+        case WeatherType.HEAT_WAVE: return "极度干燥，需水量激增，无法钓鱼。";
         case WeatherType.SNOW: return "低温冻结，作物暂停生长。";
         case WeatherType.COLD_WAVE: return "极寒天气，水面结冰，户外极度危险。";
         default: return "";

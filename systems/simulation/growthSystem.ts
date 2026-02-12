@@ -54,7 +54,8 @@ export const processDayCycle = (
 
     const currentWeather = environment ? environment.currentWeather : WeatherType.SUNNY;
     const currentSeason = environment ? environment.currentSeason : SeasonType.SPRING;
-    const baseAmbientTemp = environment ? calculateTemperature(currentSeason, currentWeather) : 20;
+    // UPDATED: Pass modifier for daily fluctuation
+    const baseAmbientTemp = environment ? calculateTemperature(currentSeason, currentWeather, environment.weatherTempModifier) : 20;
 
     // --- 0. Weather Effects Pre-calculation ---
     let wateredCount = 0;
@@ -127,7 +128,7 @@ export const processDayCycle = (
     }
 
     // --- 2. Natural Growth & Construction Phase ---
-    const fishingResult = FishingSystem.updateFishingCells(newGrid, currentWeather, currentSeason);
+    const fishingResult = FishingSystem.updateFishingCells(newGrid, currentWeather, currentSeason, environment?.weatherTempModifier);
     newGrid = fishingResult.newGrid;
     fishingResult.logs.forEach(msg => cycleStructuredLogs.push({ message: msg, severity: 'normal' }));
 
@@ -309,7 +310,7 @@ export const processDayCycle = (
             if (!itemDef.isAnimal) {
                 if (newCell.isWatered && !newCell.readyToHarvest) {
                     
-                    // --- TEMP CHECK ---
+                    // --- TEMP CHECK (Using new Local Temp) ---
                     let tempMult = 1.0;
                     if (itemDef.tempConfig) {
                         const { optimal, tolerance } = itemDef.tempConfig;
@@ -326,7 +327,10 @@ export const processDayCycle = (
                         }
                     }
 
-                    const finalSpeed = Math.max(0, (newCell.fertility + ((newCell.fertilizerTurns || 0) > 0 ? 0.8 : 0)) * speedMultiplier * tempMult);
+                    // Base = Fertility + Fertilizer. Weather/Season modifiers removed from Base (using temp instead)
+                    const baseGrowth = newCell.fertility + ((newCell.fertilizerTurns || 0) > 0 ? 0.8 : 0);
+                    
+                    const finalSpeed = Math.max(0, baseGrowth * speedMultiplier * tempMult);
                     newCell.growth = Math.min(100, newCell.growth + (100 / (itemDef.daysToGrow || 1)) * finalSpeed);
                     
                     if (newCell.growth >= 100) {

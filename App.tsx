@@ -29,7 +29,7 @@ import { TutorialOverlay } from './components/ui/TutorialOverlay';
 import { DayTransitionOverlay } from './components/ui/DayTransitionOverlay'; 
 import { InterviewModal } from './components/ui/InterviewModal';
 import { WorkerSelectionModal } from './components/ui/WorkerSelectionModal';
-import { CheatMenu } from './components/ui/CheatMenu'; // NEW IMPORT
+import { CheatMenu } from './components/ui/CheatMenu'; 
 import { loadGameConfig } from './services/configService';
 import { onAuthStateChange } from './services/authService'; 
 import { Loader2 } from 'lucide-react';
@@ -99,7 +99,7 @@ export default function App() {
     publicRooms,
     lastSession,
     handleCraft,
-    handleCancelCraft, // Added Handler
+    handleCancelCraft, 
     handleClaimQuest, 
     handleRenameAnimal,
     handleTrainWorker,
@@ -442,6 +442,7 @@ export default function App() {
         userEmail={state.userEmail}
         onToggleBossMode={() => setShowBossMode(true)}
         onShare={handleShare}
+        weatherTempModifier={state.environment.weatherTempModifier} // Pass modifier
       />
       
       <Ribbon
@@ -498,7 +499,8 @@ export default function App() {
               hasPendingRewards={hasPendingRewards}
               activeQuests={activeQuests} 
               weather={state.environment.currentWeather}
-              season={state.environment.currentSeason} // PASS SEASON HERE
+              season={state.environment.currentSeason} 
+              weatherTempModifier={state.environment.weatherTempModifier} // Pass modifier
               zones={state.zones}
               playerId={state.playerId}
               activeEffects={state.activeEffects}
@@ -536,7 +538,7 @@ export default function App() {
               onBatchBuyLand={handleBatchBuyLand}
               onSetPreferredSeed={handleSetPreferredSeed}
               onCraft={handleCraft}
-              onCancelCraft={handleCancelCraft} // Passed here
+              onCancelCraft={handleCancelCraft} 
               onSplit={handleSplit}
               onRenameAnimal={handleRenameAnimal}
               onTrainWorker={handleTrainWorker}
@@ -588,8 +590,8 @@ export default function App() {
                 setState={setState} 
                 addLog={addLog}
                 onJumpToCell={(id) => {
-                    setPendingJumpId(id); // Set Pending
-                    setActiveView('MAP'); // Switch View
+                    setPendingJumpId(id); 
+                    setActiveView('MAP'); 
                 }}
             />
         </div>

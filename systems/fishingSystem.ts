@@ -74,7 +74,8 @@ const rollCatch = (baitType: ItemType): ItemType | null => {
 export const updateFishingCells = (
     grid: CellData[][], 
     weather: WeatherType,
-    season: SeasonType
+    season: SeasonType,
+    tempModifier?: number // NEW: Added Modifier
 ): { newGrid: CellData[][]; logs: string[] } => {
     const newGrid = grid.map(row => row.map(c => ({...c})));
     const logs: string[] = [];
@@ -95,7 +96,7 @@ export const updateFishingCells = (
         return count;
     };
 
-    const baseAmbient = calculateTemperature(season, weather);
+    const baseAmbient = calculateTemperature(season, weather, tempModifier); // Use Modifier
 
     for (let r = 0; r < newGrid.length; r++) {
         for (let c = 0; c < newGrid[0].length; c++) {

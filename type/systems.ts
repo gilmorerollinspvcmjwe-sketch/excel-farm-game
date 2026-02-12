@@ -246,6 +246,7 @@ export interface EnvironmentState {
     disasterActive: boolean;
     currentSeason: SeasonType;
     seasonDay: number; 
+    weatherTempModifier: number; // NEW: Daily fluctuating temp modifier
 }
 
 export interface EffectEvent {

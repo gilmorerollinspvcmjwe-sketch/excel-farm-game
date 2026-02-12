@@ -21,7 +21,8 @@ interface GridMapProps {
   hasPendingRewards?: boolean; 
   activeQuests?: QuestInstance[]; 
   weather?: WeatherType;
-  season?: SeasonType; // NEW PROP
+  season?: SeasonType; 
+  weatherTempModifier?: number; // New Prop
   zones?: ZoneData[];
   playerId?: string;
   activeEffects: EffectEvent[]; 
@@ -53,7 +54,7 @@ const getColLabel = (index: number) => {
 };
 
 export const GridMap: React.FC<GridMapProps> = ({ 
-    grid, selectedCell, selectedCells = [], gamePhase, onCellClick, onSpawnSelect, onBoxSelect, onJumpToCamp, onHoverCell, onOpenQuestLog, hasPendingRewards, activeQuests = [], weather, season, zones = [], playerId = "PLAYER_1", activeEffects = [], onlinePlayers = [], zoomLevel, overlayMode
+    grid, selectedCell, selectedCells = [], gamePhase, onCellClick, onSpawnSelect, onBoxSelect, onJumpToCamp, onHoverCell, onOpenQuestLog, hasPendingRewards, activeQuests = [], weather, season, weatherTempModifier, zones = [], playerId = "PLAYER_1", activeEffects = [], onlinePlayers = [], zoomLevel, overlayMode
 }) => {
   const [isCtrlPressed, setIsCtrlPressed] = useState(false);
   
@@ -437,7 +438,8 @@ export const GridMap: React.FC<GridMapProps> = ({
                                 playerId={playerId}
                                 activeEffects={effects}
                                 season={season} 
-                                weather={weather} // NEW
+                                weather={weather} 
+                                weatherTempModifier={weatherTempModifier} // Pass New Prop
                               />
                               {activeGhosts.map(ghost => {
                                   const color = stringToColor(ghost.uid);
