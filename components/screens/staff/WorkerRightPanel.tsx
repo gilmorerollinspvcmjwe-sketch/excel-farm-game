@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { WorkerData, ResourceState, WorkerEquipment, EquipmentInstance, ItemType, ItemCategory, StatLog } from '../../../types';
 import { ITEMS } from '../../../data/items';
 import { EQUIPMENT_DEFS } from '../../../data/equipment';
-import { Ban, Utensils, X, Plus, Activity, MessageSquare, Thermometer } from 'lucide-react';
+import { Ban, Utensils, X, Plus, Activity, MessageSquare, Thermometer, Package } from 'lucide-react';
 import { DynamicIcon } from '../../Icons';
 import { StaffNarrativeTab } from './StaffNarrativeTab';
 import { ATTR_NAME_CN, getLogBarColor, getLogTypeStyle, getTypeName } from './staffUtils';
@@ -36,7 +36,7 @@ export const WorkerRightPanel: React.FC<WorkerRightPanelProps> = ({
 
     const currentRPG = selectedWorker.rpg;
 
-    // Filter Logic for Equipment
+    // Filter Logic for Equipment Vault
     const filterVaultForSlot = (slot: string) => {
         return (resources.equipment || []).filter((item: EquipmentInstance) => {
             const def = EQUIPMENT_DEFS[item.defId];
@@ -127,42 +127,52 @@ export const WorkerRightPanel: React.FC<WorkerRightPanelProps> = ({
                                             <span>更换列表</span>
                                             {selectedSlot && currentRPG.equipment[selectedSlot] && <button onClick={() => onUnequipItem(selectedWorker.id, selectedSlot!)} className="text-rose-500 hover:underline">卸下</button>}
                                         </div>
-                                        <div className="flex-1 overflow-y-auto p-2 space-y-2 custom-scrollbar">
+                                        <div className="flex-1 overflow-y-auto p-2 space-y-4 custom-scrollbar">
                                             {selectedSlot ? (
-                                                filterVaultForSlot(selectedSlot).length > 0 ? (
-                                                    filterVaultForSlot(selectedSlot).map(item => {
-                                                        const def = EQUIPMENT_DEFS[item.defId];
-                                                        return (
-                                                            <button key={item.uid} onClick={() => onEquipItem(selectedWorker.id, item.uid, selectedSlot!)} className="w-full p-2 bg-white border border-slate-200 rounded-lg hover:border-indigo-400 transition-all text-left shadow-sm group">
-                                                                <div className="flex items-center gap-2 mb-1">
-                                                                    <div className="w-6 h-6 bg-slate-50 rounded flex items-center justify-center"><DynamicIcon name={def.iconName} size={14}/></div>
-                                                                    <span className="text-[10px] font-bold text-slate-700 truncate">{def.name}</span>
-                                                                </div>
-                                                                <div className="flex flex-wrap gap-1">
-                                                                    {Object.entries(def.baseStats).map(([stat, val]) => {
-                                                                        if (typeof val !== 'number') return null;
-                                                                        return (
-                                                                            <span key={stat} className="text-[8px] px-1 bg-slate-100 text-slate-500 rounded">{ATTR_NAME_CN[stat] || stat}:{val}</span>
-                                                                        );
-                                                                    })}
-                                                                    {def.bonusStats && Object.entries(def.bonusStats).map(([stat, val]) => (
-                                                                        <span key={stat} className="text-[8px] px-1 bg-indigo-50 text-indigo-500 rounded">{ATTR_NAME_CN[stat] || stat}+{val}</span>
-                                                                    ))}
-                                                                    {def.efficiency && (
-                                                                         <span className="text-[8px] px-1 bg-green-50 text-green-600 rounded font-bold border border-green-200">
-                                                                             效率: {Math.round(def.efficiency * 100)}%
-                                                                         </span>
-                                                                    )}
-                                                                    {def.warmth && (
-                                                                         <span className="text-[8px] px-1 bg-orange-50 text-orange-600 rounded font-bold border border-orange-200 flex items-center gap-0.5">
-                                                                             <Thermometer size={8}/> +{def.warmth}°
-                                                                         </span>
-                                                                    )}
-                                                                </div>
-                                                            </button>
-                                                        );
-                                                    })
-                                                ) : <div className="text-center py-20 text-[10px] text-slate-300 italic px-4">装备库中没有适合此槽位的资产</div>
+                                                <>
+                                                    {filterVaultForSlot(selectedSlot).length > 0 ? (
+                                                        <div className="space-y-1">
+                                                            <div className="text-[9px] font-bold text-slate-400 uppercase px-1">🔒 装备库 ({filterVaultForSlot(selectedSlot).length})</div>
+                                                            {filterVaultForSlot(selectedSlot).map(item => {
+                                                                const def = EQUIPMENT_DEFS[item.defId];
+                                                                return (
+                                                                    <button key={item.uid} onClick={() => onEquipItem(selectedWorker.id, item.uid, selectedSlot!)} className="w-full p-2 bg-white border border-slate-200 rounded-lg hover:border-indigo-400 transition-all text-left shadow-sm group">
+                                                                        <div className="flex items-center gap-2 mb-1">
+                                                                            <div className="w-6 h-6 bg-slate-50 rounded flex items-center justify-center"><DynamicIcon name={def.iconName} size={14}/></div>
+                                                                            <span className="text-[10px] font-bold text-slate-700 truncate">{def.name}</span>
+                                                                        </div>
+                                                                        <div className="flex flex-wrap gap-1">
+                                                                            {Object.entries(def.baseStats).map(([stat, val]) => {
+                                                                                if (typeof val !== 'number') return null;
+                                                                                return (
+                                                                                    <span key={stat} className="text-[8px] px-1 bg-slate-100 text-slate-500 rounded">{ATTR_NAME_CN[stat] || stat}:{val}</span>
+                                                                                );
+                                                                            })}
+                                                                            {def.bonusStats && Object.entries(def.bonusStats).map(([stat, val]) => (
+                                                                                <span key={stat} className="text-[8px] px-1 bg-indigo-50 text-indigo-500 rounded">{ATTR_NAME_CN[stat] || stat}+{val}</span>
+                                                                            ))}
+                                                                            {def.efficiency && (
+                                                                                <span className="text-[8px] px-1 bg-green-50 text-green-600 rounded font-bold border border-green-200">
+                                                                                    效率: {Math.round(def.efficiency * 100)}%
+                                                                                </span>
+                                                                            )}
+                                                                            {def.warmth && (
+                                                                                <span className="text-[8px] px-1 bg-orange-50 text-orange-600 rounded font-bold border border-orange-200 flex items-center gap-0.5">
+                                                                                    <Thermometer size={8}/> +{def.warmth}°
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
+                                                                    </button>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                    ) : (
+                                                        <div className="text-center py-20 text-[10px] text-slate-300 italic px-4">
+                                                            <Package size={24} className="mx-auto mb-2 opacity-20"/>
+                                                            没有可用的 {selectedSlot} 装备
+                                                        </div>
+                                                    )}
+                                                </>
                                             ) : <div className="text-center py-20 text-[10px] text-slate-300 italic px-4">请点击左侧槽位进行更换</div>}
                                         </div>
                                     </div>

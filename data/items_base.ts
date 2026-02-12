@@ -82,27 +82,78 @@ export const BASE_ITEMS: Record<string, ItemDef> = {
       buyPrice: 60, sellPrice: 20, iconName: 'Cloud'
   },
 
-  // --- GENERIC TOOLS ---
+  // --- GENERIC TOOLS (UPDATED FOR EQUIPMENT SLOT) ---
   [ItemType.WOODEN_TOOL]: {
       type: ItemType.WOODEN_TOOL,
       name: "简易工具组",
       category: ItemCategory.EQUIPMENT,
       description: "包含粗糙的木制锤、铲、镐。效率 110%。",
-      buyPrice: 50, sellPrice: 10, iconName: 'Wrench', rarity: 'COMMON'
+      buyPrice: 50, sellPrice: 10, iconName: 'Wrench', rarity: 'COMMON',
+      slot: 'MAIN_HAND',
+      efficiency: 1.1,
+      baseStats: { atk: 3 }
   },
   [ItemType.STONE_TOOL]: {
       type: ItemType.STONE_TOOL,
       name: "石制工具组",
       category: ItemCategory.EQUIPMENT,
       description: "打磨过的石器，更加耐用。效率 125%。",
-      buyPrice: 150, sellPrice: 30, iconName: 'Hammer', rarity: 'UNCOMMON'
+      buyPrice: 150, sellPrice: 30, iconName: 'Hammer', rarity: 'UNCOMMON',
+      slot: 'MAIN_HAND',
+      efficiency: 1.25,
+      baseStats: { atk: 6 }
   },
   [ItemType.IRON_TOOL]: {
       type: ItemType.IRON_TOOL,
       name: "精铁工具组",
       category: ItemCategory.EQUIPMENT,
       description: "专业的工业级工具。效率 150%。",
-      buyPrice: 500, sellPrice: 100, iconName: 'Settings', rarity: 'RARE'
+      buyPrice: 500, sellPrice: 100, iconName: 'Settings', rarity: 'RARE',
+      slot: 'MAIN_HAND',
+      efficiency: 1.5,
+      baseStats: { atk: 10 }
+  },
+  
+  // --- CLOTHING (Restored Missing Local Defs) ---
+  [ItemType.LINEN_SHIRT]: {
+      type: ItemType.LINEN_SHIRT,
+      name: "亚麻衬衫",
+      category: ItemCategory.EQUIPMENT,
+      description: "春夏装，透气凉爽。",
+      buyPrice: 50, sellPrice: 10, iconName: 'Shirt', rarity: 'COMMON',
+      slot: 'BODY',
+      warmth: 0,
+      baseStats: { def: 1 }
+  },
+  [ItemType.WOOL_SWEATER]: {
+      type: ItemType.WOOL_SWEATER,
+      name: "羊毛衫",
+      category: ItemCategory.EQUIPMENT,
+      description: "初级御寒衣物 (抗寒+15)。",
+      buyPrice: 150, sellPrice: 40, iconName: 'Shirt', rarity: 'COMMON',
+      slot: 'BODY',
+      warmth: 15,
+      baseStats: { def: 2 }
+  },
+  [ItemType.LEATHER_JACKET]: {
+      type: ItemType.LEATHER_JACKET,
+      name: "皮夹克",
+      category: ItemCategory.EQUIPMENT,
+      description: "防风保暖 (抗寒+20)。",
+      buyPrice: 300, sellPrice: 80, iconName: 'Shirt', rarity: 'UNCOMMON',
+      slot: 'BODY',
+      warmth: 20,
+      baseStats: { def: 10 }
+  },
+  [ItemType.WINTER_PARKA]: {
+      type: ItemType.WINTER_PARKA,
+      name: "风雪大衣",
+      category: ItemCategory.EQUIPMENT,
+      description: "终极抗寒装备 (抗寒+30)。",
+      buyPrice: 800, sellPrice: 200, iconName: 'Shirt', rarity: 'RARE',
+      slot: 'BODY',
+      warmth: 30,
+      baseStats: { def: 5, hp: 50 }
   },
 
   // --- Monster Drops ---

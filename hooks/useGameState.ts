@@ -13,13 +13,15 @@ import {
     SoilState,
     TransitionStage,
     ItemType,
-    WeatherType
+    WeatherType,
+    SeasonType
 } from '../types';
 import * as KitchenSystem from '../systems/kitchenSystem'; 
 import * as QuestSystem from '../systems/questSystem';
 import * as OperationSystem from '../systems/operationSystem';
 import * as SaveService from '../services/saveService';
 import * as NetworkSystem from '../systems/networkSystem';
+import * as EnvironmentSystem from '../systems/environmentSystem'; // Ensure this is imported for constants
 import { TECHS } from '../data/gameData';
 import { RECIPES } from '../data/recipes'; 
 
@@ -318,14 +320,35 @@ export function useGameState() {
     }, [setState, addLog]);
 
     const handleCheatSetDay = useCallback((newDay: number) => {
-        setState(prev => ({ ...prev, day: newDay }));
+        setState(prev => {
+            // Recalculate season based on new day (Sync with environmentSystem logic)
+            const seasonIndex = Math.floor((newDay - 1) / EnvironmentSystem.SEASON_DURATION) % 4;
+            const seasonDay = ((newDay - 1) % EnvironmentSystem.SEASON_DURATION) + 1;
+            
+            const seasons = [SeasonType.SPRING, SeasonType.SUMMER, SeasonType.AUTUMN, SeasonType.WINTER];
+            const newSeason = seasons[seasonIndex];
+
+            return {
+                ...prev,
+                day: newDay,
+                environment: {
+                    ...prev.environment,
+                    currentSeason: newSeason,
+                    seasonDay: seasonDay
+                }
+            };
+        });
         addLog(`ADMIN: 时间跳跃至第 ${newDay} 天`, { type: 'system' });
     }, [setState, addLog]);
 
     const handleCheatSetWeather = useCallback((w: WeatherType) => {
         setState(prev => ({
             ...prev,
-            environment: { ...prev.environment, currentWeather: w }
+            environment: { 
+                ...prev.environment, 
+                currentWeather: w,
+                weatherTempModifier: EnvironmentSystem.getRandomTempModifier(w) // Force new temp for new weather
+            }
         }));
         addLog(`ADMIN: 天气强制更改为 ${w}`, { type: 'system' });
     }, [setState, addLog]);

@@ -4,10 +4,11 @@ import { GameState, ItemType, LogEntry, WorkerData, CellData, WorkerEquipment, B
 import * as WorkerSystem from '../systems/workerSystem';
 import * as NetworkSystem from '../systems/networkSystem';
 import * as QuestSystem from '../systems/questSystem';
-import { equipItem, unequipItem } from '../systems/rpg/equipmentSystem';
+import { equipItem, unequipItem, createEquipmentInstance } from '../systems/rpg/equipmentSystem';
 import { learnSkill } from '../systems/rpg/trainingSystem';
 import { generateWorkerResume, generateInterviewScript } from '../services/geminiService';
-import { EQUIPMENT_DEFS } from '../data/equipment'; // Import for name lookup
+import { EQUIPMENT_DEFS } from '../data/equipment'; 
+import { ITEMS } from '../data/items';
 
 export function useWorkerManager(
     state: GameState,

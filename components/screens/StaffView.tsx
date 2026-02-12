@@ -27,8 +27,8 @@ interface StaffViewProps {
 
 export const StaffView: React.FC<StaffViewProps> = ({ 
     workers, resources, grid, onToggleFoodPolicy, onRenameWorker, onFireWorker, 
-    onManualFeed, onPraiseWorker, onEquipItem, onUnequipItem, onAllocateAttribute, 
-    onInvestigateWorker, onGenerateAllResumes, loadingWorkerIds, onJumpToCell 
+    onManualFeed, onPraiseWorker, onEquipItem, onUnequipItem,
+    onAllocateAttribute, onInvestigateWorker, onGenerateAllResumes, loadingWorkerIds, onJumpToCell 
 }) => {
     const [selectedWorkerId, setSelectedWorkerId] = useState<string | null>(null);
 

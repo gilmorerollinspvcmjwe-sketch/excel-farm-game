@@ -6,12 +6,26 @@ import * as HarvestActions from './harvestActions';
 import * as InteractionActions from './interactionActions';
 import * as ConstructionActions from './constructionActions';
 
-// Helper to determine player manual efficiency based on inventory
-const getPlayerEfficiency = (inventory: Partial<Record<ItemType, number>>): number => {
-    if ((inventory[ItemType.IRON_TOOL] || 0) > 0) return 1.5;
-    if ((inventory[ItemType.STONE_TOOL] || 0) > 0) return 1.25;
-    if ((inventory[ItemType.WOODEN_TOOL] || 0) > 0) return 1.1;
-    return 0.5; // Bare hands penalty
+// Helper to determine player manual efficiency based on inventory AND equipment vault
+const getPlayerEfficiency = (resources: ResourceState): number => {
+    let bestEff = 0.5; // Base penalty for bare hands
+
+    // 1. Check Inventory (Legacy / Fallback for stackable tools if any)
+    if ((resources.inventory[ItemType.IRON_TOOL] || 0) > 0) bestEff = Math.max(bestEff, 1.5);
+    else if ((resources.inventory[ItemType.STONE_TOOL] || 0) > 0) bestEff = Math.max(bestEff, 1.25);
+    else if ((resources.inventory[ItemType.WOODEN_TOOL] || 0) > 0) bestEff = Math.max(bestEff, 1.1);
+
+    // 2. Check Equipment Vault (New Logic)
+    // Scan all equipment for the highest efficiency value
+    if (resources.equipment) {
+        for (const equip of resources.equipment) {
+            if (equip.efficiency && equip.efficiency > bestEff) {
+                bestEff = equip.efficiency;
+            }
+        }
+    }
+    
+    return bestEff;
 };
 
 export const handleToolAction = (
@@ -26,7 +40,7 @@ export const handleToolAction = (
     // Manual Player Action Logic
     if (!options.ignoreStamina) {
         // Apply Global Tool Efficiency
-        const efficiency = getPlayerEfficiency(resources.inventory);
+        const efficiency = getPlayerEfficiency(resources);
         
         // Cost = Base / Efficiency. 
         // e.g. Base 10, Eff 0.5 -> 20. 

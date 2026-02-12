@@ -298,3 +298,7 @@ export const EQUIPMENT_DEFS: Record<string, EquipmentDef> = {
         cost: 50
     }
 };
+
+export const overrideEquipment = (newEquip: Record<string, EquipmentDef>) => {
+    Object.assign(EQUIPMENT_DEFS, newEquip);
+};

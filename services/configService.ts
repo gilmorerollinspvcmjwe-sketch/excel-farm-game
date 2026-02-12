@@ -1,6 +1,6 @@
 
 import { supabase } from './supabaseClient';
-import { ItemDef, BuildingDef, TechNode, TraitDef, RecipeDef, FoodTagDef, QuestDef, AnimalTagDef, SkillDef, MonsterDef, DungeonDef, LootEntry, PersonalityDef } from '../types';
+import { ItemDef, BuildingDef, TechNode, TraitDef, RecipeDef, FoodTagDef, QuestDef, AnimalTagDef, SkillDef, MonsterDef, DungeonDef, LootEntry, PersonalityDef, EquipmentDef } from '../types';
 import { overrideItems } from '../data/items';
 import { overrideBuildings, overrideTechs } from '../data/gameData';
 import { overrideTraits, overridePersonalities } from '../data/traits';
@@ -11,6 +11,7 @@ import { overrideSkills } from '../data/skills';
 import { overrideMonsters } from '../data/monsters';
 import { overrideDungeons } from '../data/dungeons';
 import { overrideLootTables } from '../systems/lootSystem';
+import { overrideEquipment } from '../data/equipment';
 
 // Data mapping helpers to convert Snake Case (DB) to Camel Case (App)
 const mapItem = (row: any): ItemDef => ({
@@ -25,7 +26,13 @@ const mapItem = (row: any): ItemDef => ({
     rarity: row.rarity,
     tier: row.tier,
     tags: row.tags || [], 
-    baseItem: row.base_item_id, // NEW: Map database column
+    baseItem: row.base_item_id,
+    // Unified Equipment Fields
+    slot: row.slot,
+    baseStats: row.base_stats,
+    bonusStats: row.bonus_stats,
+    efficiency: row.efficiency,
+    warmth: row.warmth,
     ...(row.config || {}) 
 });
 
@@ -44,7 +51,6 @@ const mapBuilding = (row: any): BuildingDef => ({
     iconName: row.icon_name,
     allowedTerrains: row.terrain_config?.allowed,
     forbiddenTerrains: row.terrain_config?.forbidden,
-    // Fix: Map housing properties from DB
     residentCapacity: row.resident_capacity,
     popCapBonus: row.pop_cap_bonus
 });
@@ -70,7 +76,7 @@ const mapPersonality = (row: any): PersonalityDef => ({
     name: row.name,
     description: row.description,
     behaviorFlags: row.behavior_flags || {},
-    mbtiOptions: row.mbti_options || [] // Map MBTI options from DB
+    mbtiOptions: row.mbti_options || [] 
 });
 
 const mapRecipe = (row: any): RecipeDef => ({
@@ -83,7 +89,7 @@ const mapRecipe = (row: any): RecipeDef => ({
     tags: row.tags || [],
     unlockCondition: row.unlock_condition,
     craftTime: row.craft_time,
-    category: row.category || 'KITCHEN' // Map new category field from DB
+    category: row.category || 'KITCHEN' 
 });
 
 const mapTag = (row: any): FoodTagDef => ({
@@ -124,7 +130,7 @@ const mapSkill = (row: any): SkillDef => ({
     cooldown: row.cooldown,
     target: row.target,
     iconName: row.icon_name,
-    ...(row.config || {}) // Extracts statusEffect etc.
+    ...(row.config || {}) 
 });
 
 const mapMonster = (row: any): MonsterDef => ({
@@ -150,7 +156,7 @@ const mapDungeon = (row: any): DungeonDef => ({
     minTeamSize: row.team_config?.min || 1,
     maxTeamSize: row.team_config?.max || 3,
     cost: row.cost || { stamina: 0, gold: 0 },
-    stages: [], // Dynamic dungeons use pools
+    stages: [], 
     enemyPool: row.enemy_pool || [],
     bossPool: row.boss_pool || [],
     rewardsPreview: row.rewards_preview || []
@@ -161,7 +167,7 @@ export const loadGameConfig = async (): Promise<{ success: boolean; message?: st
         console.group("📊 Supabase Config Sync");
         console.time("DB Fetch");
         
-        // Parallel Fetch including new loot table
+        // Removed separate equipment table fetch
         const [
             itemsRes, buildingsRes, techsRes, traitsRes, recipesRes, 
             tagsRes, questsRes, animalTagsRes, skillsRes, monstersRes, 
@@ -198,12 +204,37 @@ export const loadGameConfig = async (): Promise<{ success: boolean; message?: st
             return res.data;
         };
 
-        // Process Items
+        // Process Items & Extract Equipment
         const items = processData(itemsRes, "Items");
         if (items.length > 0) {
             const newItems: Record<string, ItemDef> = {};
-            items.forEach((row: any) => { newItems[row.id] = mapItem(row); });
+            const newEquipment: Record<string, EquipmentDef> = {};
+
+            items.forEach((row: any) => { 
+                const item = mapItem(row);
+                newItems[row.id] = item;
+                
+                // If it has a slot or is category EQUIPMENT, treat as equipment def too
+                if (item.slot || item.category === 'EQUIPMENT') {
+                    newEquipment[item.type] = {
+                        id: item.type,
+                        name: item.name,
+                        type: (item.baseStats && item.baseStats.atk) ? 'WEAPON' : 'ARMOR', // Basic inference
+                        slot: item.slot || 'ACC', // Fallback
+                        rarity: item.rarity || 'COMMON',
+                        baseStats: item.baseStats || {},
+                        bonusStats: item.bonusStats || {},
+                        efficiency: item.efficiency,
+                        warmth: item.warmth,
+                        iconName: item.iconName,
+                        description: item.description,
+                        cost: item.buyPrice || 0
+                    } as EquipmentDef;
+                }
+            });
+            
             overrideItems(newItems);
+            overrideEquipment(newEquipment);
         }
 
         // Process Buildings

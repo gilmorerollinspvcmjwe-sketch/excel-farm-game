@@ -1,5 +1,8 @@
+
 import { ResourceState, ItemType, EffectEvent, ToolType, CellData, SeasonalStats } from '../../types';
 import { QuestGoalType } from '../../type/quests'; // Import properly
+import { EQUIPMENT_DEFS } from '../../data/equipment';
+import { createEquipmentInstance } from '../rpg/equipmentSystem';
 
 export interface QuestEvent {
     type: QuestGoalType;
@@ -46,13 +49,37 @@ export const createEffect = (cellId: string, content: string, type: 'RESOURCE' |
 });
 
 export const addToInventory = (resources: ResourceState, item: ItemType, amount: number): { success: boolean, newResources: ResourceState } => {
+    // --- EQUIPMENT AUTO-INSTANTIATION ---
+    // If the item is defined as equipment, create instances immediately instead of stacking.
+    if (EQUIPMENT_DEFS[item]) {
+        // Hard limit for equipment vault to prevent bloat (50 items)
+        if (resources.equipment.length + amount > 50) {
+             return { success: false, newResources: resources };
+        }
+        
+        const newEquipment = [...resources.equipment];
+        for(let i=0; i<amount; i++) {
+            const inst = createEquipmentInstance(item);
+            if (inst) newEquipment.push(inst);
+        }
+        
+        return {
+            success: true,
+            newResources: {
+                ...resources,
+                equipment: newEquipment
+            }
+        };
+    }
+
+    // --- STANDARD STACKABLE ITEMS ---
     const currentUsed = resources.storageUsed;
     if (currentUsed + amount > resources.storageCapacity) {
         return { success: false, newResources: resources };
     }
     
     let newWood = resources.wood;
-    if (item === ItemType.WOOD) {
+    if (item === 'WOOD') {
         newWood += amount;
     }
 

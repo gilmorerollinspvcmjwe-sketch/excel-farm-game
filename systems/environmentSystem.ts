@@ -26,6 +26,14 @@ const WEATHER_TEMP_RANGES: Record<WeatherType, [number, number]> = {
 };
 
 /**
+ * Helper to get a random temperature modifier for a specific weather type
+ */
+export const getRandomTempModifier = (weather: WeatherType): number => {
+    const range = WEATHER_TEMP_RANGES[weather] || [0, 0];
+    return Math.floor(Math.random() * (range[1] - range[0] + 1)) + range[0];
+};
+
+/**
  * Calculates the AMBIENT temperature based on season and weather.
  * Uses a daily randomized modifier if provided, otherwise estimates using average.
  */
@@ -93,8 +101,7 @@ export const updateEnvironment = (state: EnvironmentState): { newState: Environm
     const currentWeather = nextWeather;
     
     // Generate Random Temp Modifier for the NEW current weather
-    const range = WEATHER_TEMP_RANGES[currentWeather] || [0, 0];
-    const weatherTempModifier = Math.floor(Math.random() * (range[1] - range[0] + 1)) + range[0];
+    const weatherTempModifier = getRandomTempModifier(currentWeather);
     
     // Generate new "Next" weather based on the (possibly new) season
     const newNextWeather = generateNextWeather(currentWeather, currentSeason);

@@ -1,6 +1,6 @@
 
 import { ItemType, ItemCategory, FoodTag, AnimalTag, TerrainType } from './enums';
-import { EquipmentInstance } from './rpg';
+import { EquipmentInstance, CombatStats, BaseStats } from './rpg';
 
 export interface ResourceState {
   gold: number;
@@ -100,5 +100,12 @@ export interface ItemDef {
   baseItem?: ItemType;
   
   // Skill Books
-  learnSkillId?: string; // NEW: The skill ID this item teaches
+  learnSkillId?: string; 
+
+  // --- UNIFIED EQUIPMENT FIELDS ---
+  slot?: 'MAIN_HAND' | 'OFF_HAND' | 'HEAD' | 'BODY' | 'ACC';
+  baseStats?: Partial<CombatStats>;
+  bonusStats?: Partial<BaseStats>;
+  efficiency?: number;
+  warmth?: number;
 }
