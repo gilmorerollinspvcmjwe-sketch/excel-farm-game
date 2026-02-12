@@ -4,7 +4,7 @@ import { GameState, ItemType } from '../../types';
 import { RECIPES } from '../../data/recipes';
 import { ITEMS } from '../../data/items';
 import { EQUIPMENT_DEFS } from '../../data/equipment';
-import { Anvil, Hammer, Sword, Shield, Lock, ArrowRight, Check, Clock } from 'lucide-react';
+import { Anvil, Hammer, Sword, Shield, Lock, ArrowRight, Check, Clock, Thermometer, Zap } from 'lucide-react';
 import { DynamicIcon } from '../Icons';
 
 interface SmithyViewProps {
@@ -131,6 +131,18 @@ export const SmithyView: React.FC<SmithyViewProps> = ({ state, setState, addLog,
                                 {outputDef.baseStats.atk && <div className="text-red-600 font-bold">攻击 +{outputDef.baseStats.atk}</div>}
                                 {outputDef.baseStats.def && <div className="text-blue-600 font-bold">防御 +{outputDef.baseStats.def}</div>}
                                 {outputDef.baseStats.spd && <div className="text-yellow-600 font-bold">速度 +{outputDef.baseStats.spd}</div>}
+                                
+                                {/* NEW: Efficiency & Warmth Display */}
+                                {outputDef.efficiency && (
+                                    <div className="text-green-600 font-bold flex items-center justify-end gap-1">
+                                        <Zap size={10}/> 效率 {Math.round(outputDef.efficiency * 100)}%
+                                    </div>
+                                )}
+                                {outputDef.warmth && (
+                                    <div className="text-orange-600 font-bold flex items-center justify-end gap-1">
+                                        <Thermometer size={10}/> 抗寒 +{outputDef.warmth}°C
+                                    </div>
+                                )}
                             </div>
                         </div>
 

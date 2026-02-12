@@ -1,5 +1,6 @@
+
 import React, { useState } from 'react';
-import { CellData, VisibilityState, GamePhase, CellType, ItemType, ResourceState, ZoneData, WorkerData, EnvironmentState, OnlinePlayer, ToolType } from '../../types';
+import { CellData, VisibilityState, GamePhase, CellType, ItemType, ResourceState, ZoneData, WorkerData, EnvironmentState, OnlinePlayer, ToolType, Merchant } from '../../types';
 import { Info, ChevronRight, ChevronLeft, Pickaxe } from 'lucide-react';
 import { SidebarUnknown } from './sidebar/SidebarUnknown';
 import { SidebarUnowned } from './sidebar/SidebarUnowned';
@@ -12,6 +13,8 @@ import { SidebarZoneEditor } from './sidebar/SidebarZoneEditor';
 import { SidebarLibrary } from './sidebar/SidebarLibrary';
 import { SidebarSmithy } from './sidebar/SidebarSmithy';
 import { SidebarOperationsCenter } from './sidebar/SidebarOperationsCenter';
+import { SidebarTailor } from './sidebar/SidebarTailor';
+import { SidebarWorkshop } from './sidebar/SidebarWorkshop';
 import { BUILDINGS } from '../../data/gameData';
 import { SheetView } from './SheetTabs';
 
@@ -24,11 +27,13 @@ interface SidebarProps {
   resources: ResourceState;
   workers: any[];
   candidates?: WorkerData[]; 
-  manualRefreshCount?: number; // Added
+  manualRefreshCount?: number; 
+  merchant?: Merchant | null; 
+  currentDay?: number; 
   onAssignWorker: (cellId: string) => void;
   onRemoveWorker?: (workerId: string) => void; 
   onRecruitWorker?: () => void;
-  onHireWorker?: (candidate: WorkerData) => void; // Updated
+  onHireWorker?: (candidate: WorkerData) => void; 
   onInvestigateCandidate?: (id: string) => void; 
   onBuyItem: (item: ItemType, amount: number) => void;
   onSellItem: (item: ItemType, amount: number) => void;
@@ -42,6 +47,7 @@ interface SidebarProps {
   onBatchBuyLand?: (cells: {x: number, y: number}[]) => void; 
   onSetPreferredSeed: (cellId: string, seed: ItemType | undefined) => void;
   onCraft?: (recipeId: string) => void; 
+  onCancelCraft?: (cellId: string) => void; // Added Prop
   onSplit?: (cellId: string) => void; 
   onRenameAnimal?: (cellId: string, name: string) => void; 
   onTrainWorker?: (workerId: string, bookItemId: string) => void;
@@ -59,9 +65,9 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ 
-    selectedCell, selectedCells, grid, resources, workers, candidates = [], manualRefreshCount = 0, playerId, environment,
+    selectedCell, selectedCells, grid, resources, workers, candidates = [], manualRefreshCount = 0, merchant = null, currentDay = 1, playerId, environment,
     onAssignWorker, onHireWorker, onInvestigateCandidate, onBuyItem, onSellItem, onExplore, onDemolish, zones,
-    onMergeBuildings, onBuyLand, onBatchBuyLand, onSetPreferredSeed, onCraft, onCreateZone, onUpdateZonePolicy, onSplit, onRenameAnimal, onTrainWorker,
+    onMergeBuildings, onBuyLand, onBatchBuyLand, onSetPreferredSeed, onCraft, onCancelCraft, onCreateZone, onUpdateZonePolicy, onSplit, onRenameAnimal, onTrainWorker,
     onAssignResident, onEvictResident, onRelocateStart, onUpgrade, onAssist, onOpenView, onRemoveWorker, onRecruitWorker,
     onlinePlayers = [], selectedTool
 }) => {
@@ -172,6 +178,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           return (
               <SidebarMarket 
                   resources={resources} 
+                  merchant={merchant} 
+                  currentDay={currentDay}
                   onBuyItem={onBuyItem} 
                   onSellItem={onSellItem} 
                   onUpgrade={() => onUpgrade && onUpgrade(cell.id)}
@@ -232,6 +240,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onRelocate={() => onRelocateStart && onRelocateStart(cell.id)}
                   onDemolish={onDemolish}
                   onAssist={() => onAssist && onAssist(cell.id)}
+                  onCancelCraft={() => onCancelCraft && onCancelCraft(cell.id)}
               />
           );
       }
@@ -262,6 +271,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onDemolish={onDemolish}
                   onEnter={() => onOpenView && onOpenView('SMITHY')}
                   onAssist={() => onAssist && onAssist(cell.id)}
+                  onCancelCraft={() => onCancelCraft && onCancelCraft(cell.id)}
               />
           );
       }
@@ -280,7 +290,47 @@ export const Sidebar: React.FC<SidebarProps> = ({
           );
       }
 
-      // 11. General Inspector
+      // 11. Tailor
+      if (cell.type === CellType.TAILOR) {
+          return (
+              <SidebarTailor
+                  cell={cell}
+                  resources={resources}
+                  workers={workers}
+                  onAssignWorker={onAssignWorker}
+                  onRemoveWorker={onRemoveWorker}
+                  playerId={playerId}
+                  onCraft={onCraft || (() => {})}
+                  onUpgrade={() => onUpgrade && onUpgrade(cell.id)}
+                  onRelocate={() => onRelocateStart && onRelocateStart(cell.id)}
+                  onDemolish={onDemolish}
+                  onAssist={() => onAssist && onAssist(cell.id)}
+                  onCancelCraft={() => onCancelCraft && onCancelCraft(cell.id)}
+              />
+          );
+      }
+
+      // 12. Workshop
+      if (cell.type === CellType.WORKSHOP) {
+          return (
+              <SidebarWorkshop
+                  cell={cell}
+                  resources={resources}
+                  workers={workers}
+                  onAssignWorker={onAssignWorker}
+                  onRemoveWorker={onRemoveWorker}
+                  playerId={playerId}
+                  onCraft={onCraft || (() => {})}
+                  onUpgrade={() => onUpgrade && onUpgrade(cell.id)}
+                  onRelocate={() => onRelocateStart && onRelocateStart(cell.id)}
+                  onDemolish={onDemolish}
+                  onAssist={() => onAssist && onAssist(cell.id)}
+                  onCancelCraft={() => onCancelCraft && onCancelCraft(cell.id)}
+              />
+          );
+      }
+
+      // 13. General Inspector
       return (
           <SidebarInspector 
               cell={cell} 
@@ -297,7 +347,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onUpdateZonePolicy={onUpdateZonePolicy} 
               onRenameAnimal={onRenameAnimal}
               onAssignResident={onAssignResident}
-              // Fix: Removed duplicate onSetPreferredSeed attribute which was previously below onAssignResident
               onEvictResident={onEvictResident}
               onRelocateStart={onRelocateStart}
               onUpgrade={onUpgrade}

@@ -24,9 +24,10 @@ export const AGRI_ITEMS: Record<string, ItemDef> = {
     name: "小麦",
     category: ItemCategory.CROP,
     buyPrice: 40, sellPrice: 8, nutrition: 4, 
-    description: "基础主食 (营养: 4)。",
+    description: "凉爽季节生长最佳。 (适宜 5~25°C)",
     maxStages: 4, daysToGrow: 3, regrows: false, harvestItem: ItemType.WHEAT, harvestMin: 2, harvestMax: 4, iconName: 'Wheat',
-    tags: [FoodTag.STAPLE, FoodTag.VEGGIE]
+    tags: [FoodTag.STAPLE, FoodTag.VEGGIE],
+    tempConfig: { optimal: [5, 25], tolerance: [-5, 30] }
   },
   [ItemType.WHEAT_PREM]: {
     type: ItemType.WHEAT_PREM,
@@ -34,7 +35,8 @@ export const AGRI_ITEMS: Record<string, ItemDef> = {
     category: ItemCategory.CROP,
     description: "色泽金黄，蛋白质含量极高，面点师的最爱。",
     buyPrice: 999, sellPrice: 75, nutrition: 8, iconName: 'Wheat', rarity: 'UNCOMMON', tier: 2,
-    baseItem: ItemType.WHEAT
+    baseItem: ItemType.WHEAT,
+    tempConfig: { optimal: [5, 25], tolerance: [-5, 30] }
   },
 
   [ItemType.CORN]: {
@@ -42,9 +44,10 @@ export const AGRI_ITEMS: Record<string, ItemDef> = {
     name: "玉米",
     category: ItemCategory.CROP,
     buyPrice: 60, sellPrice: 12, nutrition: 8, 
-    description: "高热量作物，抗饿神器 (营养: 8)。",
+    description: "喜热作物。 (适宜 20~35°C)",
     maxStages: 5, daysToGrow: 5, regrows: true, regrowDays: 3, harvestItem: ItemType.CORN, harvestMin: 2, harvestMax: 3, iconName: 'CloudSun',
-    tags: [FoodTag.STAPLE, FoodTag.VEGGIE, FoodTag.SWEET]
+    tags: [FoodTag.STAPLE, FoodTag.VEGGIE, FoodTag.SWEET],
+    tempConfig: { optimal: [20, 35], tolerance: [10, 40] }
   },
   [ItemType.CORN_PREM]: {
     type: ItemType.CORN_PREM,
@@ -52,7 +55,8 @@ export const AGRI_ITEMS: Record<string, ItemDef> = {
     category: ItemCategory.CROP,
     description: "甚至可以直接生吃，甜度爆表。",
     buyPrice: 999, sellPrice: 125, nutrition: 12, iconName: 'CloudSun', rarity: 'UNCOMMON', tier: 2,
-    baseItem: ItemType.CORN
+    baseItem: ItemType.CORN,
+    tempConfig: { optimal: [20, 35], tolerance: [10, 40] }
   },
 
   [ItemType.CARROT]: {
@@ -60,9 +64,10 @@ export const AGRI_ITEMS: Record<string, ItemDef> = {
     name: "胡萝卜",
     category: ItemCategory.CROP,
     buyPrice: 50, sellPrice: 10, nutrition: 5, 
-    description: "营养均衡 (营养: 5)。",
+    description: "适应力强，较耐寒。 (适宜 10~25°C)",
     maxStages: 3, daysToGrow: 3, regrows: false, harvestItem: ItemType.CARROT, harvestMin: 2, harvestMax: 3, iconName: 'Carrot',
-    tags: [FoodTag.VEGGIE, FoodTag.CRISPY]
+    tags: [FoodTag.VEGGIE, FoodTag.CRISPY],
+    tempConfig: { optimal: [10, 25], tolerance: [0, 30] }
   },
   [ItemType.CARROT_PREM]: {
     type: ItemType.CARROT_PREM,
@@ -70,7 +75,8 @@ export const AGRI_ITEMS: Record<string, ItemDef> = {
     category: ItemCategory.CROP,
     description: "根须像人参一样，据说非常滋补。",
     buyPrice: 999, sellPrice: 150, nutrition: 10, iconName: 'Carrot', rarity: 'UNCOMMON', tier: 2,
-    baseItem: ItemType.CARROT
+    baseItem: ItemType.CARROT,
+    tempConfig: { optimal: [10, 25], tolerance: [0, 30] }
   },
 
   [ItemType.YUCCA]: {
@@ -78,8 +84,18 @@ export const AGRI_ITEMS: Record<string, ItemDef> = {
     name: "丝兰",
     category: ItemCategory.MATERIAL,
     buyPrice: 80, sellPrice: 15,
-    description: "坚韧的纤维来源。",
-    maxStages: 3, daysToGrow: 4, regrows: true, regrowDays: 2, harvestItem: ItemType.FIBER, harvestMin: 2, harvestMax: 5, iconName: 'Sprout'
+    description: "坚韧的纤维来源。耐热。",
+    maxStages: 3, daysToGrow: 4, regrows: true, regrowDays: 2, harvestItem: ItemType.FIBER, harvestMin: 2, harvestMax: 5, iconName: 'Sprout',
+    tempConfig: { optimal: [20, 40], tolerance: [5, 45] }
+  },
+  [ItemType.COTTON]: {
+    type: ItemType.COTTON,
+    name: "棉花",
+    category: ItemCategory.MATERIAL,
+    buyPrice: 100, sellPrice: 20,
+    description: "白色的软金。喜温。",
+    maxStages: 4, daysToGrow: 5, regrows: false, harvestItem: ItemType.COTTON, harvestMin: 2, harvestMax: 3, iconName: 'Cloud',
+    tempConfig: { optimal: [20, 30], tolerance: [10, 35] }
   },
 
   [ItemType.FIRE_PEPPER]: {
@@ -87,9 +103,10 @@ export const AGRI_ITEMS: Record<string, ItemDef> = {
     name: "火焰椒",
     category: ItemCategory.CROP,
     buyPrice: 150, sellPrice: 35, nutrition: 2,
-    description: "极辣的调味品，也可以御寒。",
+    description: "极辣的调味品。非高温不长。 (适宜 25~45°C)",
     maxStages: 4, daysToGrow: 6, regrows: true, regrowDays: 3, harvestItem: ItemType.FIRE_PEPPER, harvestMin: 2, harvestMax: 4, iconName: 'Flame',
-    tags: [FoodTag.SPICY, FoodTag.HOT, FoodTag.VEGGIE]
+    tags: [FoodTag.SPICY, FoodTag.HOT, FoodTag.VEGGIE],
+    tempConfig: { optimal: [25, 45], tolerance: [15, 50] }
   },
   [ItemType.FIRE_PEPPER_PREM]: {
       type: ItemType.FIRE_PEPPER_PREM,
@@ -98,7 +115,8 @@ export const AGRI_ITEMS: Record<string, ItemDef> = {
       description: "像吞下了一口岩浆，充满能量。",
       buyPrice: 1500, sellPrice: 400, nutrition: 8, iconName: 'Flame', rarity: 'RARE', tier: 2,
       tags: [FoodTag.SPICY, FoodTag.HOT, FoodTag.VEGGIE],
-      baseItem: ItemType.FIRE_PEPPER
+      baseItem: ItemType.FIRE_PEPPER,
+      tempConfig: { optimal: [25, 45], tolerance: [15, 50] }
   },
   [ItemType.FIRE_PEPPER_ELITE]: {
       type: ItemType.FIRE_PEPPER_ELITE,
@@ -107,7 +125,8 @@ export const AGRI_ITEMS: Record<string, ItemDef> = {
       description: "传说中能让人重获新生的神话辣椒。",
       buyPrice: 9999, sellPrice: 2000, nutrition: 30, iconName: 'Flame', rarity: 'LEGENDARY', tier: 3,
       tags: [FoodTag.SPICY, FoodTag.HOT, FoodTag.FANCY],
-      baseItem: ItemType.FIRE_PEPPER_PREM
+      baseItem: ItemType.FIRE_PEPPER_PREM,
+      tempConfig: { optimal: [25, 45], tolerance: [15, 50] }
   },
 
   [ItemType.SNOW_LOTUS]: {
@@ -115,9 +134,10 @@ export const AGRI_ITEMS: Record<string, ItemDef> = {
     name: "雪莲",
     category: ItemCategory.MEDICINE,
     buyPrice: 300, sellPrice: 80, nutrition: 20,
-    description: "珍贵的药材，治疗效果极佳。",
+    description: "极寒之地的珍宝。 (适宜 -20~0°C)",
     maxStages: 5, daysToGrow: 8, regrows: false, harvestItem: ItemType.SNOW_LOTUS, harvestMin: 1, harvestMax: 1, iconName: 'Flower',
-    tags: [FoodTag.BITTER, FoodTag.COLD]
+    tags: [FoodTag.BITTER, FoodTag.COLD],
+    tempConfig: { optimal: [-20, 0], tolerance: [-30, 5] }
   },
   [ItemType.SNOW_LOTUS_PREM]: {
       type: ItemType.SNOW_LOTUS_PREM,
@@ -126,7 +146,8 @@ export const AGRI_ITEMS: Record<string, ItemDef> = {
       description: "通体透明，仿佛由纯冰雕刻而成。恢复 50 健康。",
       buyPrice: 2000, sellPrice: 800, nutrition: 50, iconName: 'Flower', rarity: 'RARE', tier: 2,
       tags: [FoodTag.COLD, FoodTag.BITTER],
-      baseItem: ItemType.SNOW_LOTUS
+      baseItem: ItemType.SNOW_LOTUS,
+      tempConfig: { optimal: [-20, 0], tolerance: [-30, 5] }
   },
   [ItemType.SNOW_LOTUS_ELITE]: {
       type: ItemType.SNOW_LOTUS_ELITE,
@@ -135,7 +156,8 @@ export const AGRI_ITEMS: Record<string, ItemDef> = {
       description: "花瓣永远不会凋谢。恢复 100 健康。",
       buyPrice: 9999, sellPrice: 4000, nutrition: 100, iconName: 'Flower', rarity: 'LEGENDARY', tier: 3,
       tags: [FoodTag.COLD, FoodTag.FANCY],
-      baseItem: ItemType.SNOW_LOTUS_PREM
+      baseItem: ItemType.SNOW_LOTUS_PREM,
+      tempConfig: { optimal: [-20, 0], tolerance: [-30, 5] }
   },
 
   [ItemType.FROZEN_FRUIT]: {
@@ -143,9 +165,10 @@ export const AGRI_ITEMS: Record<string, ItemDef> = {
     name: "冰冻果",
     category: ItemCategory.FOOD,
     buyPrice: 120, sellPrice: 30, nutrition: 6,
-    description: "自带冰镇效果的水果。",
+    description: "自带冰镇效果的水果。 (适宜 -10~10°C)",
     maxStages: 3, daysToGrow: 5, regrows: true, regrowDays: 3, harvestItem: ItemType.FROZEN_FRUIT, harvestMin: 2, harvestMax: 4, iconName: 'Snowflake',
-    tags: [FoodTag.COLD, FoodTag.SWEET, FoodTag.FRUIT]
+    tags: [FoodTag.COLD, FoodTag.SWEET, FoodTag.FRUIT],
+    tempConfig: { optimal: [-10, 10], tolerance: [-20, 15] }
   },
   [ItemType.FROZEN_FRUIT_PREM]: {
       type: ItemType.FROZEN_FRUIT_PREM,
@@ -154,7 +177,8 @@ export const AGRI_ITEMS: Record<string, ItemDef> = {
       description: "吃下去连思维都会冻结片刻。",
       buyPrice: 1200, sellPrice: 300, nutrition: 15, iconName: 'Snowflake', rarity: 'RARE', tier: 2,
       tags: [FoodTag.COLD, FoodTag.SWEET, FoodTag.FRUIT],
-      baseItem: ItemType.FROZEN_FRUIT
+      baseItem: ItemType.FROZEN_FRUIT,
+      tempConfig: { optimal: [-10, 10], tolerance: [-20, 15] }
   },
   [ItemType.FROZEN_FRUIT_ELITE]: {
       type: ItemType.FROZEN_FRUIT_ELITE,
@@ -163,6 +187,7 @@ export const AGRI_ITEMS: Record<string, ItemDef> = {
       description: "封印了时间的果实，口感无与伦比。",
       buyPrice: 9999, sellPrice: 1500, nutrition: 50, iconName: 'Snowflake', rarity: 'LEGENDARY', tier: 3,
       tags: [FoodTag.COLD, FoodTag.SWEET, FoodTag.FRUIT, FoodTag.FANCY],
-      baseItem: ItemType.FROZEN_FRUIT_PREM
+      baseItem: ItemType.FROZEN_FRUIT_PREM,
+      tempConfig: { optimal: [-10, 10], tolerance: [-20, 15] }
   },
 };

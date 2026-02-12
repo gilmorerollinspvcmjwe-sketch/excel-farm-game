@@ -4,6 +4,7 @@ import { GameState, ItemType, LogEntry, CellType, VisibilityState, CellData, Mar
 import { ITEMS } from '../data/items';
 import * as TechSystem from '../systems/techSystem';
 import * as NetworkSystem from '../systems/networkSystem';
+import { getMerchantBuyPrice } from '../systems/merchantSystem';
 
 export function useEconomy(
     state: GameState,
@@ -13,16 +14,47 @@ export function useEconomy(
 ) {
     const handleBuyItem = (item: ItemType, amount: number) => {
         setState(prev => {
-            const def = ITEMS[item];
-            const cost = def.buyPrice * amount;
-            if (prev.resources.gold < cost) return prev; 
-            if (prev.resources.storageUsed + amount > prev.resources.storageCapacity) return prev;
+            if (!prev.merchant) {
+                addLog("集市目前没有人 (请等待商人到来)。", { severity: 'warning' });
+                return prev;
+            }
+
+            // Find Item in Merchant Inventory
+            const tradeItemIdx = prev.merchant.inventory.findIndex(i => i.itemId === item);
+            if (tradeItemIdx === -1) {
+                addLog(`商人不卖 ${ITEMS[item].name}。`, { severity: 'warning' });
+                return prev;
+            }
+             
+            const tradeItem = prev.merchant.inventory[tradeItemIdx];
+            if (tradeItem.stock < amount) {
+                addLog(`商人库存不足 (剩 ${tradeItem.stock})。`, { severity: 'warning' });
+                return prev;
+            }
+
+            const cost = tradeItem.price * amount;
+
+            if (prev.resources.gold < cost) {
+                addLog("资金不足。", { severity: 'warning' });
+                return prev;
+            }
+
+            if (prev.resources.storageUsed + amount > prev.resources.storageCapacity) {
+                addLog("仓库已满。", { severity: 'warning' });
+                return prev;
+            }
+
+            // Update Merchant Stock
+            const newMerchantInv = [...prev.merchant.inventory];
+            newMerchantInv[tradeItemIdx] = { ...tradeItem, stock: tradeItem.stock - amount };
+            const newMerchant = { ...prev.merchant, inventory: newMerchantInv };
 
             const newInventory = { ...prev.resources.inventory };
             newInventory[item] = (newInventory[item] || 0) + amount;
 
             return {
                 ...prev,
+                merchant: newMerchant,
                 currentSeasonStats: {
                     ...prev.currentSeasonStats,
                     tradeExpense: prev.currentSeasonStats.tradeExpense + cost
@@ -43,8 +75,10 @@ export function useEconomy(
             const current = prev.resources.inventory[item] || 0;
             if (current < amount) return prev;
 
-            const def = ITEMS[item];
-            const value = def.sellPrice * amount;
+            // Use Dynamic Price from Merchant
+            const price = getMerchantBuyPrice(prev.merchant, item);
+            const value = price * amount;
+            
             const newInventory = { ...prev.resources.inventory };
             newInventory[item] = current - amount;
             if (newInventory[item] === 0) delete newInventory[item];
@@ -116,7 +150,6 @@ export function useEconomy(
                         if (base) {
                             distance = Math.abs(cell.x - base.x) + Math.abs(cell.y - base.y);
                         }
-                        // If no base, use distance from "center" or spawn (fallback to 0 if starting fresh)
                         
                         const dynamicCost = Math.floor(BASE_COST * Math.pow(1.5, Math.max(0, distance - 2))); // -2 buffer for initial circle
 

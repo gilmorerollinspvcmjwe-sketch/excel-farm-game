@@ -182,6 +182,15 @@ export function useZoneManager(
                 }
             };
 
+            // FIX: Update Workers' Assigned ID to point to the new Master Cell
+            // This prevents workers from getting stuck on "Member" cells that no longer have logic
+            const updatedWorkers = prev.workers.map(w => {
+                if (aggregatedWorkers.includes(w.id)) {
+                    return { ...w, assignedCellId: masterCellId };
+                }
+                return w;
+            });
+
             // Apply to Grid
             cells.forEach(c => {
                 const isMaster = c.x === minX && c.y === minY;
@@ -226,7 +235,11 @@ export function useZoneManager(
             addLog(`成功合并了 ${width}x${height} 的建筑群！效率提升。`, { severity: 'success' });
             
             // QUEST TRIGGER
-            const next = QuestSystem.checkQuestProgress({ ...prev, grid: newGrid }, { type: 'ACTION', targetId: 'MERGE', amount: 1 });
+            const next = QuestSystem.checkQuestProgress({ 
+                ...prev, 
+                grid: newGrid,
+                workers: updatedWorkers // Include updated workers
+            }, { type: 'ACTION', targetId: 'MERGE', amount: 1 });
             return next;
         });
     }, [setState, addLog, syncNetworkCell]);

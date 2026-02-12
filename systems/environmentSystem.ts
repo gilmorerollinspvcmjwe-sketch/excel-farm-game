@@ -5,14 +5,42 @@ export const SEASON_DURATION = 10;
 
 // Probability Matrix for Weather Transitions based on Season
 const SEASON_WEATHER_WEIGHTS: Record<SeasonType, number[]> = {
-    // [SUNNY, CLOUDY, RAIN, DROUGHT, SNOW]
-    [SeasonType.SPRING]: [0.45, 0.25, 0.30, 0.00, 0.00], // Rainy
-    [SeasonType.SUMMER]: [0.60, 0.10, 0.05, 0.25, 0.00], // Hot, Droughts
-    [SeasonType.AUTUMN]: [0.40, 0.40, 0.20, 0.00, 0.00], // Balanced
-    [SeasonType.WINTER]: [0.20, 0.50, 0.05, 0.00, 0.25]  // Cold, Snow
+    // [SUNNY, CLOUDY, RAIN, DROUGHT, HEAT_WAVE, SNOW, COLD_WAVE]
+    [SeasonType.SPRING]: [0.45, 0.25, 0.30, 0.00, 0.00, 0.00, 0.00], 
+    [SeasonType.SUMMER]: [0.50, 0.10, 0.05, 0.25, 0.10, 0.00, 0.00], // Drought 25%, Heat Wave 10%
+    [SeasonType.AUTUMN]: [0.40, 0.40, 0.20, 0.00, 0.00, 0.00, 0.00], 
+    [SeasonType.WINTER]: [0.20, 0.40, 0.05, 0.00, 0.00, 0.25, 0.10]  // Snow 25%, Cold Wave 10%
 };
 
-const WEATHER_KEYS = [WeatherType.SUNNY, WeatherType.CLOUDY, WeatherType.RAIN, WeatherType.DROUGHT, WeatherType.SNOW];
+const WEATHER_KEYS = [WeatherType.SUNNY, WeatherType.CLOUDY, WeatherType.RAIN, WeatherType.DROUGHT, WeatherType.HEAT_WAVE, WeatherType.SNOW, WeatherType.COLD_WAVE];
+
+/**
+ * Calculates the AMBIENT temperature based on season and weather.
+ * Note: Local terrain temperature will add to this base.
+ */
+export const calculateTemperature = (season: SeasonType, weather: WeatherType): number => {
+    let temp = 20; // Default Comfortable
+    
+    // Season Base
+    switch(season) {
+        case 'SPRING': temp = 15; break;
+        case 'SUMMER': temp = 30; break;
+        case 'AUTUMN': temp = 10; break;
+        case 'WINTER': temp = -10; break;
+    }
+    
+    // Weather Modifier
+    switch(weather) {
+        case 'SUNNY': temp += 5; break;
+        case 'RAIN': temp -= 5; break;
+        case 'SNOW': temp -= 10; break;
+        case 'DROUGHT': temp += 10; break;    // Dry Heat
+        case 'HEAT_WAVE': temp += 20; break;  // Extreme Heat (+50°C in Summer!)
+        case 'CLOUDY': temp -= 2; break;
+        case 'COLD_WAVE': temp -= 20; break;  // Extreme Cold
+    }
+    return temp;
+};
 
 export const generateNextWeather = (current: WeatherType, season: SeasonType = SeasonType.SPRING): WeatherType => {
     // Default to simple transition if season not provided (fallback)
@@ -93,8 +121,10 @@ export const getWeatherName = (w: WeatherType): string => {
         case WeatherType.SUNNY: return "晴朗";
         case WeatherType.CLOUDY: return "多云";
         case WeatherType.RAIN: return "小雨";
-        case WeatherType.DROUGHT: return "干旱";
+        case WeatherType.DROUGHT: return "干旱"; // Restore original name
+        case WeatherType.HEAT_WAVE: return "大旱"; // New extreme
         case WeatherType.SNOW: return "降雪";
+        case WeatherType.COLD_WAVE: return "寒潮";
         default: return "未知";
     }
 };
@@ -104,8 +134,10 @@ export const getWeatherDescription = (w: WeatherType): string => {
         case WeatherType.SUNNY: return "作物生长速度正常。";
         case WeatherType.CLOUDY: return "光照减少，生长略微放缓。";
         case WeatherType.RAIN: return "自动浇水，生长加速。";
-        case WeatherType.DROUGHT: return "土壤干涸，需水量增加，谨防火灾。";
+        case WeatherType.DROUGHT: return "土壤干涸，需水量增加，谨防火灾。"; // Restore original
+        case WeatherType.HEAT_WAVE: return "极度干燥，需水量激增，无法钓鱼。"; // New extreme
         case WeatherType.SNOW: return "低温冻结，作物暂停生长。";
+        case WeatherType.COLD_WAVE: return "极寒天气，水面结冰，户外极度危险。";
         default: return "";
     }
 };
@@ -121,10 +153,11 @@ export const checkDisasters = (grid: CellData[][], weather: WeatherType): { newG
     let fireChance = 0;
     let pestChance = 0.01; // Base 1%
 
-    if (weather === WeatherType.DROUGHT) fireChance = 0.02; // 2% chance per flammable cell in drought
-    if (weather === WeatherType.RAIN) pestChance = 0.03; // Pests like humidity
+    if (weather === WeatherType.DROUGHT) fireChance = 0.01; 
+    if (weather === WeatherType.HEAT_WAVE) fireChance = 0.03; // Higher chance in Heat Wave
+    if (weather === WeatherType.RAIN) pestChance = 0.03; 
     if (weather === WeatherType.SUNNY) fireChance = 0.001; 
-    if (weather === WeatherType.SNOW) fireChance = 0;
+    if (weather === WeatherType.SNOW || weather === WeatherType.COLD_WAVE) fireChance = 0;
 
     // Simulation
     for (let r = 0; r < newGrid.length; r++) {

@@ -6,6 +6,14 @@ import * as HarvestActions from './harvestActions';
 import * as InteractionActions from './interactionActions';
 import * as ConstructionActions from './constructionActions';
 
+// Helper to determine player manual efficiency based on inventory
+const getPlayerEfficiency = (inventory: Partial<Record<ItemType, number>>): number => {
+    if ((inventory[ItemType.IRON_TOOL] || 0) > 0) return 1.5;
+    if ((inventory[ItemType.STONE_TOOL] || 0) > 0) return 1.25;
+    if ((inventory[ItemType.WOODEN_TOOL] || 0) > 0) return 1.1;
+    return 0.5; // Bare hands penalty
+};
+
 export const handleToolAction = (
     cell: CellData, 
     tool: ToolType, 
@@ -13,11 +21,26 @@ export const handleToolAction = (
     resources: ResourceState,
     options: { ignoreStamina?: boolean, unlockedTechs?: string[], hasBase?: boolean, playerId?: string, workerTraits?: string[] } = {}
 ): ToolResult => {
-    const staminaCost = options.ignoreStamina ? 0 : (STAMINA_COSTS[tool] || 0);
+    let staminaCost = STAMINA_COSTS[tool] || 0;
     
-    // Explicitly check ignoreStamina to avoid blocking AI when player stamina is 0
-    if (!options.ignoreStamina && resources.stamina < staminaCost) {
-        return { success: false, newCell: cell, newResources: resources, actionLog: "体力不足！请等待明天恢复。" };
+    // Manual Player Action Logic
+    if (!options.ignoreStamina) {
+        // Apply Global Tool Efficiency
+        const efficiency = getPlayerEfficiency(resources.inventory);
+        
+        // Cost = Base / Efficiency. 
+        // e.g. Base 10, Eff 0.5 -> 20. 
+        // e.g. Base 10, Eff 1.5 -> 7.
+        staminaCost = Math.ceil(staminaCost / efficiency);
+
+        if (resources.stamina < staminaCost) {
+            const toolMsg = efficiency < 1.0 ? "(未持有工具，效率低下)" : "";
+            return { success: false, newCell: cell, newResources: resources, actionLog: `体力不足！需要 ${staminaCost} 点 ${toolMsg}` };
+        }
+    } else {
+        // If ignoring stamina (Automation/Batch), cost is 0 here. 
+        // Automation handles its own deduction logic in workerAutomation.ts
+        staminaCost = 0;
     }
 
     if (cell.disasterType && cell.disasterType !== DisasterType.NONE) {

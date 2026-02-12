@@ -41,6 +41,8 @@ export interface EquipmentDef {
     rarity: 'COMMON' | 'UNCOMMON' | 'RARE' | 'EPIC' | 'LEGENDARY';
     baseStats: Partial<CombatStats>; // Direct combat stats (ATK, DEF)
     bonusStats?: Partial<BaseStats>; // Attribute bonuses (STR, VIT)
+    efficiency?: number; // Tool Efficiency (e.g., 1.2 for 20% bonus)
+    warmth?: number; // NEW: Environmental Protection
     iconName?: string;
     description?: string;
     cost: number;
@@ -55,6 +57,8 @@ export interface EquipmentInstance {
     maxDurability: number;
     baseStats: Partial<CombatStats>; // Copied from Def + RNG
     bonusStats: Partial<BaseStats>;  // Copied from Def + RNG
+    efficiency?: number; // Instance specific efficiency
+    warmth?: number; // Instance specific warmth
     affixes: EquipmentAffix[];
 }
 

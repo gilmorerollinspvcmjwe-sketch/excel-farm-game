@@ -1,3 +1,4 @@
+
 import { GameState, WorkerData, ItemType, CellType, ItemCategory, FoodTag, WorkerRarity, WorkerProfile, SeasonType, StatLog } from '../../types';
 import { ITEMS } from '../../data/items';
 import { BIO_DATA, getRandomTrait, PERSONALITY_DEFS } from '../../data/traits';
@@ -233,7 +234,7 @@ export const hireWorker = (state: GameState, candidateId: string): { success: bo
 
 export const recruitWorker = (state: GameState) => hireWorker(state, '');
 
-export const dismissWorker = (state: GameState, workerId: string): { success: boolean, newState: GameState, message: string } => {
+export const dismissWorker = (state: GameState, workerId: string): { success: boolean; newState: GameState; message: string } => {
     const workerIndex = state.workers.findIndex(w => w.id === workerId);
     if (workerIndex === -1) return { success: false, newState: state, message: "员工不存在。" };
     const worker = state.workers[workerIndex];
@@ -263,11 +264,11 @@ export const dismissWorker = (state: GameState, workerId: string): { success: bo
     return {
         success: true,
         newState: { ...state, grid: newGrid, workers: newWorkers, resources: { ...state.resources, population: newWorkers.length } },
-        message: `员工 ${worker.name} 已被解雇。`
+        message: `员工 ${worker.name} 已已被解雇。`
     };
 };
 
-export const renameWorker = (state: GameState, workerId: string, newName: string): { success: boolean, newState: GameState } => {
+export const renameWorker = (state: GameState, workerId: string, newName: string): { success: boolean; newState: GameState } => {
     const newWorkers = state.workers.map(w => {
         if (w.id === workerId) return { ...w, name: newName };
         return w;
@@ -275,7 +276,7 @@ export const renameWorker = (state: GameState, workerId: string, newName: string
     return { success: true, newState: { ...state, workers: newWorkers } };
 };
 
-export const manualFeedWorker = (state: GameState, workerId: string, foodType: ItemType): { success: boolean, newState: GameState, message: string } => {
+export const manualFeedWorker = (state: GameState, workerId: string, foodType: ItemType): { success: boolean; newState: GameState; message: string } => {
     const workerIndex = state.workers.findIndex(w => w.id === workerId);
     if (workerIndex === -1) return { success: false, newState: state, message: "员工不存在" };
     if ((state.resources.inventory[foodType] || 0) <= 0) return { success: false, newState: state, message: "物品库存不足" };
@@ -347,7 +348,7 @@ export const manualFeedWorker = (state: GameState, workerId: string, foodType: I
     return { success: true, newState: { ...state, workers: newWorkers, resources: { ...state.resources, inventory: newInventory, storageUsed: state.resources.storageUsed - 1 } }, message: `喂食成功。${feedback}` };
 };
 
-export const praiseWorker = (state: GameState, workerId: string): { success: boolean, newState: GameState, message: string } => {
+export const praiseWorker = (state: GameState, workerId: string): { success: boolean; newState: GameState; message: string } => {
     const workerIndex = state.workers.findIndex(w => w.id === workerId);
     if (workerIndex === -1) return { success: false, newState: state, message: "员工不存在" };
     if (state.resources.stamina < 5) return { success: false, newState: state, message: "体力不足 (需要5点)" };
@@ -376,14 +377,27 @@ export const praiseWorker = (state: GameState, workerId: string): { success: boo
 };
 
 // ... assign/remove functions ...
-export const assignWorkerToCell = (state: GameState, cellId: string): { success: boolean; newState: GameState; message: string } => {
-    // ... existing impl ...
+export const assignWorkerToCell = (state: GameState, cellId: string, specificWorkerId?: string): { success: boolean; newState: GameState; message: string } => {
+    // Redirect to Master if it's a merged building
+    let targetCellId = cellId;
+    let rawCell = null;
+    for(let r=0; r<state.grid.length; r++) {
+        for(let c=0; c<state.grid[0].length; c++) {
+            if (state.grid[r][c].id === cellId) { rawCell = state.grid[r][c]; break; }
+        }
+        if (rawCell) break;
+    }
+    if (rawCell?.mergeData && !rawCell.mergeData.isMaster && rawCell.mergeData.masterId) {
+        targetCellId = rawCell.mergeData.masterId;
+    }
+
     let cell = null;
     let cellX = -1, cellY = -1;
     for(let r=0; r<state.grid.length; r++) {
         for(let c=0; c<state.grid[0].length; c++) {
-            if (state.grid[r][c].id === cellId) { cell = state.grid[r][c]; cellX = c; cellY = r; break; }
+            if (state.grid[r][c].id === targetCellId) { cell = state.grid[r][c]; cellX = c; cellY = r; break; }
         }
+        if (cell) break;
     }
     if (!cell) return { success: false, newState: state, message: "地块错误。" };
 
@@ -399,16 +413,23 @@ export const assignWorkerToCell = (state: GameState, cellId: string): { success:
         return { success: false, newState: state, message: `该建筑人员已满 (${maxCapacity}/${maxCapacity})。` };
     }
 
-    const idleWorkerIndex = state.workers.findIndex(w => w.assignedCellId === null);
-    if (idleWorkerIndex === -1) return { success: false, newState: state, message: "没有空闲员工。" };
+    // NEW LOGIC: Require specific worker ID
+    if (!specificWorkerId) {
+        return { success: false, newState: state, message: "请指定要分配的员工。" };
+    }
+
+    const workerIndex = state.workers.findIndex(w => w.id === specificWorkerId);
+    if (workerIndex === -1) return { success: false, newState: state, message: "员工不存在。" };
     
-    const worker = state.workers[idleWorkerIndex];
+    const worker = state.workers[workerIndex];
+    if (worker.assignedCellId) return { success: false, newState: state, message: "该员工已有工作，请先从原岗位撤回。" };
+    
     if (worker.status === 'UNPAID') return { success: false, newState: state, message: "该员工因被拖欠工资拒绝工作。" };
     if (cell.type !== CellType.CLINIC && (worker.health <= 30 || worker.status === 'HOSPITALIZED')) return { success: false, newState: state, message: "该员工病重，无法从事该工作！" };
     if (worker.satiety <= 0) return { success: false, newState: state, message: "该员工因极度饥饿无法工作！" };
 
     const newWorkers = [...state.workers];
-    newWorkers[idleWorkerIndex] = { ...worker, assignedCellId: cellId };
+    newWorkers[workerIndex] = { ...worker, assignedCellId: targetCellId };
 
     const newGrid = state.grid.map(row => row.map(c => ({...c})));
     const newWorkerList = [...currentWorkers, worker.id];
@@ -425,20 +446,34 @@ export const assignWorkerToCell = (state: GameState, cellId: string): { success:
     };
 };
 
-export const removeWorkerFromCell = (state: GameState, workerId: string): { success: boolean; newState: GameState; message: string } => {
+export const removeWorkerFromCell = (state: GameState, workerId: string): { success: boolean; newState: GameState; message: string; removedCellId?: string } => {
     const workerIndex = state.workers.findIndex(w => w.id === workerId);
     if (workerIndex === -1) return { success: false, newState: state, message: "员工不存在。" };
     
     const worker = state.workers[workerIndex];
-    const cellId = worker.assignedCellId;
+    const initialCellId = worker.assignedCellId;
     
-    if (!cellId) return { success: false, newState: state, message: "该员工当前没有工作。" };
+    if (!initialCellId) return { success: false, newState: state, message: "该员工当前没有工作。" };
+
+    // Redirect to Master if needed
+    let targetCellId = initialCellId;
+    let rawCell = null;
+    for(let r=0; r<state.grid.length; r++) {
+        for(let c=0; c<state.grid[0].length; c++) {
+            if (state.grid[r][c].id === initialCellId) { rawCell = state.grid[r][c]; break; }
+        }
+        if (rawCell) break;
+    }
+    if (rawCell?.mergeData && !rawCell.mergeData.isMaster && rawCell.mergeData.masterId) {
+        targetCellId = rawCell.mergeData.masterId;
+    }
 
     let cellX = -1, cellY = -1;
     for(let r=0; r<state.grid.length; r++) {
         for(let c=0; c<state.grid[0].length; c++) {
-            if (state.grid[r][c].id === cellId) { cellX = c; cellY = r; break; }
+            if (state.grid[r][c].id === targetCellId) { cellX = c; cellY = r; break; }
         }
+        if (cellX !== -1) break;
     }
 
     const newWorkers = [...state.workers];
@@ -460,16 +495,31 @@ export const removeWorkerFromCell = (state: GameState, workerId: string): { succ
     return { 
         success: true, 
         newState: { ...state, workers: newWorkers, grid: newGrid }, 
-        message: `${worker.name} 已撤离岗位。` 
+        message: `${worker.name} 已撤离岗位。`,
+        removedCellId: targetCellId || undefined
     };
 };
 
 export const toggleWorkerAssignment = (state: GameState, cellId: string): { success: boolean; newState: GameState; message: string } => {
+    // Redirect to Master if needed for capacity check
+    let targetCellId = cellId;
+    let rawCell = null;
+    for(let r=0; r<state.grid.length; r++) {
+        for(let c=0; c<state.grid[0].length; c++) {
+            if (state.grid[r][c].id === cellId) { rawCell = state.grid[r][c]; break; }
+        }
+        if (rawCell) break;
+    }
+    if (rawCell?.mergeData && !rawCell.mergeData.isMaster && rawCell.mergeData.masterId) {
+        targetCellId = rawCell.mergeData.masterId;
+    }
+
     let cell = null;
     for(let r=0; r<state.grid.length; r++) {
         for(let c=0; c<state.grid[0].length; c++) {
-            if (state.grid[r][c].id === cellId) { cell = state.grid[r][c]; break; }
+            if (state.grid[r][c].id === targetCellId) { cell = state.grid[r][c]; break; }
         }
+        if (cell) break;
     }
     if (!cell) return { success: false, newState: state, message: "地块错误。" };
 
@@ -483,8 +533,12 @@ export const toggleWorkerAssignment = (state: GameState, cellId: string): { succ
     }
 
     if (currentWorkers.length < maxCapacity) {
-        return assignWorkerToCell(state, cellId);
+        const worker = state.workers.find(w => !w.assignedCellId && w.status === 'ACTIVE');
+        if (worker) {
+            return assignWorkerToCell(state, targetCellId, worker.id);
+        }
+        return { success: false, newState: state, message: "没有空闲员工。" };
     } else {
-        return { success: false, newState: state, message: "该建筑人员已满。请在右侧面板管理员工。" };
+        return { success: false, newState: state, message: "该建筑人员已满。请在右侧面板管理。" };
     }
 };

@@ -177,8 +177,11 @@ export function useFacilityManager(
         setState(prev => {
             let currentState = { ...prev };
             let successCount = 0;
+            let availableWorkers = currentState.workers.filter(w => !w.assignedCellId && w.status === 'ACTIVE');
 
             facilityIds.forEach(id => {
+                if (availableWorkers.length === 0) return;
+
                 // 1. Find facility
                 let cellData = null;
                 for(let r=0; r<currentState.grid.length; r++) {
@@ -202,11 +205,13 @@ export function useFacilityManager(
 
                 // 3. Try Assign if room available
                 if (currentCount < capacity) {
-                    // Use assignWorkerToCell to find ANY idle worker
-                    const res = WorkerSystem.assignWorkerToCell(currentState, id);
+                    const worker = availableWorkers[0];
+                    const res = WorkerSystem.assignWorkerToCell(currentState, id, worker.id);
                     if (res.success) {
                         currentState = res.newState;
                         successCount++;
+                        // Refresh available list from new state
+                        availableWorkers = currentState.workers.filter(w => !w.assignedCellId && w.status === 'ACTIVE');
                     }
                 }
             });

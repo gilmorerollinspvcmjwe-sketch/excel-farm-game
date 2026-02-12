@@ -1,10 +1,11 @@
 
 import React from 'react';
-import { GameState, GamePhase, ToolType, VisibilityState, CellType, DiscoveryType, LogEntry, CellData, ResourceState, HazardType, SeasonalStats } from '../types';
+import { GameState, GamePhase, ToolType, VisibilityState, CellType, DiscoveryType, LogEntry, CellData, ResourceState, HazardType, SeasonalStats, Merchant } from '../types';
 import * as FarmingSystem from '../systems/farmingSystem';
 import * as QuestSystem from '../systems/questSystem';
 import * as BuildingSystem from '../systems/buildingSystem';
 import { BUILDINGS } from '../data/gameData'; // Needed for build time lookup
+import { generateMerchant } from '../systems/merchantSystem';
 
 export function useGridInteraction(
     state: GameState,
@@ -115,7 +116,7 @@ export function useGridInteraction(
     };
 
     const handleCellClick = (x: number, y: number, isMultiSelect: boolean) => {
-        const { grid, selectedTool, selectedSeed, selectedBuilding, resources, gamePhase, playerId, selectedCells, unlockedTechs, hasBase, movingSourceId } = state;
+        const { grid, selectedTool, selectedSeed, selectedBuilding, resources, gamePhase, playerId, selectedCells, unlockedTechs, hasBase, movingSourceId, cheatMode } = state;
         
         // --- RELOCATE LOGIC (Time-Based Update) ---
         if (selectedTool === ToolType.RELOCATE && movingSourceId) {
@@ -164,7 +165,7 @@ export function useGridInteraction(
 
             // 4. Execute Move (Start Construction)
             const STAMINA_COST = 10;
-            if (resources.stamina < STAMINA_COST) {
+            if (!cheatMode.infiniteStamina && resources.stamina < STAMINA_COST) {
                 addLog("体力不足！搬迁需要 10 点体力。", 'system');
                 return;
             }
@@ -175,7 +176,7 @@ export function useGridInteraction(
 
             setState((prev: GameState) => {
                 const newGrid = prev.grid.map(row => row.map(c => ({...c})));
-                const newRes = { ...prev.resources, stamina: prev.resources.stamina - STAMINA_COST };
+                const newRes = { ...prev.resources, stamina: prev.cheatMode.infiniteStamina ? prev.resources.stamina : prev.resources.stamina - STAMINA_COST };
                 
                 // Copy properties to Target, but set as CONSTRUCTION
                 const movedCell = {
@@ -343,6 +344,7 @@ export function useGridInteraction(
             let lastLog = "";
             let claimedCellsCount = 0;
             let collectedQuestEvents: any[] = [];
+            let newMerchant: Merchant | null = null; // Track if we spawn a merchant
 
             for (const pos of uniqueTargets) {
                 const targetCell = currentGrid[pos.y][pos.x];
@@ -355,10 +357,17 @@ export function useGridInteraction(
                 const result = FarmingSystem.handleToolAction(targetCell, selectedTool, targetId, currentRes, { 
                     unlockedTechs,
                     hasBase, 
-                    playerId 
+                    playerId,
+                    ignoreStamina: cheatMode.infiniteStamina // Pass infinite stamina flag
                 });
                 
                 if (result.success) {
+                    // Check for Merchant Spawn Logic (Market finished building)
+                    if (result.newCell.type === CellType.MARKET && targetCell.type === CellType.CONSTRUCTION) {
+                        newMerchant = generateMerchant(state.environment.currentSeason, state.day, 'SEED_TRADER');
+                        lastLog = "集市建成！种子商闻讯赶来。";
+                    }
+
                     if (currentGrid[pos.y] === grid[pos.y]) currentGrid[pos.y] = [...grid[pos.y]];
                     currentGrid[pos.y][pos.x] = result.newCell;
                     if (onSyncCell) onSyncCell(result.newCell);
@@ -393,7 +402,7 @@ export function useGridInteraction(
                         });
                     }
 
-                    lastLog = result.actionLog || "";
+                    if (!newMerchant) lastLog = result.actionLog || ""; // Don't overwrite merchant log
                     successCount++;
                     
                     if (isClaimingBase && result.newCell.type === CellType.CAMP) {
@@ -442,6 +451,11 @@ export function useGridInteraction(
                         activeEffects: accumulatedEffects,
                         currentSeasonStats: newStats
                     };
+                    
+                    // APPLY MERCHANT SPAWN
+                    if (newMerchant) {
+                        nextState.merchant = newMerchant;
+                    }
 
                     collectedQuestEvents.forEach(evt => {
                         nextState = QuestSystem.checkQuestProgress(nextState, evt);
@@ -471,7 +485,7 @@ export function useGridInteraction(
 
     const handleExplore = async (x: number, y: number) => {
         const EXPLORE_COST = 10;
-        if (state.resources.stamina < EXPLORE_COST) {
+        if (!state.cheatMode.infiniteStamina && state.resources.stamina < EXPLORE_COST) {
             addLog("体力不足！", 'system');
             return;
         }
@@ -481,7 +495,7 @@ export function useGridInteraction(
             return {
                 ...prev,
                 grid: newGrid,
-                resources: { ...prev.resources, stamina: prev.resources.stamina - EXPLORE_COST }
+                resources: { ...prev.resources, stamina: prev.cheatMode.infiniteStamina ? prev.resources.stamina : prev.resources.stamina - EXPLORE_COST }
             };
         });
         addLog(`探索了未知区域 (${x},${y})。`, 'system');

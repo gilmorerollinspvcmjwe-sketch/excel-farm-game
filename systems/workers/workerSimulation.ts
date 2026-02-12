@@ -1,9 +1,10 @@
 
-import { WorkerData, ResourceState, CellData, CellType, ItemType, WeatherType, LogEntry, EnvironmentState, BuildingCategory, BiomeType, StatLog } from '../../types';
+import { WorkerData, ResourceState, CellData, CellType, ItemType, WeatherType, LogEntry, EnvironmentState, BuildingCategory, BiomeType, StatLog, SeasonType } from '../../types';
 import { ITEMS } from '../../data/items';
 import { BUILDINGS } from '../../data/gameData';
 import { TRAITS, PERSONALITY_DEFS } from '../../data/traits';
 import { calculateConsumption, HUNGER_THRESHOLD, CRITICAL_HUNGER, calculateWorkerSalary } from './utils';
+import { calculateTemperature } from '../environmentSystem';
 
 export interface StructuredLog {
     message: string;
@@ -30,6 +31,9 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
                        environment?.currentWeather === WeatherType.DROUGHT || 
                        environment?.currentWeather === WeatherType.SNOW;
     
+    // Calculate Environment Temp
+    const currentTemp = environment ? calculateTemperature(environment.currentSeason, environment.currentWeather) : 20;
+
     // Helper: Count coworkers in same building
     const getCoworkerCount = (cellId: string | null) => {
         if (!cellId) return 0;
@@ -53,13 +57,8 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
         const pDef = PERSONALITY_DEFS[w.personality];
 
         // --- 0. Salary Check (Handled in growthSystem but impacts worker here) ---
-        // Just checking status for logs if UNPAID
         if (w.status === 'UNPAID') {
-             // Already deducted mood in growthSystem, but let's record it if needed?
-             // Actually growthSystem modifies mood directly. 
-             // We should let growthSystem handle salary logic to avoid double processing, 
-             // or move logic here. Currently salary is deducted in growthSystem.
-             // Let's assume growthSystem handles the mood penalty for UNPAID.
+             // Logic handled elsewhere
         }
 
         // --- 1. 岗位逻辑与环境检查 (对应截图1) ---
@@ -172,7 +171,40 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
             w.consecutiveWorkDays = 0;
         }
 
-        // --- 2. 生成工作日记 (对应截图2) ---
+        // --- 2. 生存逻辑 (Temperature Check) ---
+        // Calculate total warmth from equipment
+        let totalWarmth = 0;
+        const equip = w.rpg?.equipment;
+        if (equip) {
+            Object.values(equip).forEach(item => {
+                if (item && item.warmth) totalWarmth += item.warmth;
+            });
+        }
+        
+        // Effective Temp = Environment + Warmth
+        // Only check freezing if outdoors or if the building has no heating (assuming simple houses have heating, farms don't)
+        // For simplicity: Outdoors = Full Cold, Indoors = Half Cold penalty?
+        // Let's say indoors adds +15 warmth implicitly.
+        const structureWarmth = isOutdoors ? 0 : 15;
+        const effectiveTemp = currentTemp + totalWarmth + structureWarmth;
+
+        if (effectiveTemp < 0) {
+            const damage = Math.ceil(Math.abs(effectiveTemp) * 0.5); // Damage scales with coldness
+            healthChange -= damage;
+            moodChange -= 5;
+            
+            dailyLogs.push({ day, type: 'HEALTH', change: -damage, reason: `低温冻伤 (${effectiveTemp}°C)` });
+            dailyLogs.push({ day, type: 'MOOD', change: -5, reason: '寒冷' });
+            diaryEntries.push("太冷了...感觉手指都不听使唤了。");
+            
+            // Chance to get SICK directly
+            if (Math.random() < 0.1 && w.status === 'ACTIVE') {
+                w.status = 'SICK';
+                structuredLogs.push({ message: `${w.name} 因受冻生病了。`, severity: 'warning', workerId: w.id });
+            }
+        }
+
+        // --- 3. 生成工作日记 (对应截图2) ---
         if (workDone) {
             const mood = w.mood || 50;
             if (mood > 80) diaryEntries.push(`今天在${buildingName}干劲十足！工作效率很高。`);
@@ -189,13 +221,18 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
             diaryEntries.push("该死的天气，淋得浑身湿透。");
         }
 
-        // --- 3. 进食逻辑 (对应截图4) ---
+        // --- 4. 进食逻辑 (对应截图4) ---
         let consumption = calculateConsumption(w.traits || []);
         
         // TRAIT: PHOTOSYNTH
         if (w.traits.includes('PHOTOSYNTH') && environment?.currentWeather === WeatherType.SUNNY) {
             consumption *= 0.5;
             diaryEntries.push("晒了太阳，感觉不是很饿。");
+        }
+        
+        // Cold increases hunger (Body burning calories to stay warm)
+        if (effectiveTemp < 5) {
+             consumption *= 1.5;
         }
 
         w.satiety -= consumption;
@@ -267,7 +304,7 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
             diaryEntries.push(`饿得头晕眼花，根本没力气干活。已经饿了 ${w.starvationDays} 天了。`);
         }
 
-        // --- 4. 体力恢复与状态更新 (对应截图3) ---
+        // --- 5. 体力恢复与状态更新 (对应截图3) ---
         let recoveryPct = 0.2; 
         let hasHome = false;
         if (w.homeCellId && grid) {

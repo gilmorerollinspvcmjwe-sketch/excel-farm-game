@@ -1,10 +1,11 @@
 
 import React, { useMemo } from 'react';
-import { CellData, CellType, VisibilityState, TerrainType, BiomeType, DisasterType, MapOverlay, EffectEvent, HazardType, AnimalTag, SoilState } from '../../types';
-import { BUILDINGS, ITEMS } from '../../data/gameData';
-import { Flag, Mountain, Trees, Waves, PackageCheck, Utensils, Zap, Flame, Hammer, User, AlertTriangle, Snowflake, Sun, Castle, Skull } from 'lucide-react';
+import { CellData, CellType, VisibilityState, TerrainType, BiomeType, DisasterType, MapOverlay, EffectEvent, HazardType, AnimalTag, SoilState, SeasonType, WeatherType } from '../../types';
+import { BUILDINGS, ITEMS, TERRAINS } from '../../data/gameData';
+import { Flag, Mountain, Trees, Waves, PackageCheck, Utensils, Zap, Flame, Hammer, User, AlertTriangle, Snowflake, Sun, Castle, Skull, Thermometer } from 'lucide-react';
 import { FloatingBubble } from './FloatingBubble';
 import { RoamingAnimal, AnimalStatus } from './RoamingAnimal';
+import { calculateTemperature } from '../../systems/environmentSystem';
 
 interface CellProps {
   cell: CellData;
@@ -17,6 +18,8 @@ interface CellProps {
   overlayMode?: MapOverlay;
   playerId?: string;
   activeEffects?: EffectEvent[]; 
+  season?: SeasonType; // NEW PROP
+  weather?: WeatherType; // NEW PROP for dynamic dry check
 }
 
 const getLabelCN = (key: string): string => {
@@ -28,7 +31,7 @@ const getLabelCN = (key: string): string => {
   return key;
 };
 
-export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canInteract = true, minimal = false, zoneColor, zoneName, overlayMode = MapOverlay.NONE, playerId, activeEffects = [] }) => {
+export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canInteract = true, minimal = false, zoneColor, zoneName, overlayMode = MapOverlay.NONE, playerId, activeEffects = [], season = SeasonType.SPRING, weather = WeatherType.SUNNY }) => {
   
   const isMerged = !!cell.mergeData;
   const isMaster = cell.mergeData?.isMaster;
@@ -45,6 +48,16 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
       return { flipMain };
   }, [cell.x, cell.y]);
 
+  // --- LOCAL TEMP CALC (Visual) ---
+  const terrainMod = TERRAINS[cell.terrain]?.baseTemperature || 0;
+  const baseAmbient = calculateTemperature(season, weather);
+  const localTemp = baseAmbient + terrainMod;
+  
+  const isFrozen = localTemp < 0 && (cell.terrain === TerrainType.WATER || cell.type === CellType.FISHING_HUT);
+  // Using explicit Heat Wave check OR temp > 35 for visual dry effect
+  const isDry = (weather === WeatherType.HEAT_WAVE || localTemp > 35) && (cell.terrain === TerrainType.WATER || cell.type === CellType.FISHING_HUT);
+
+  // --- DYNAMIC SEASONAL PALETTE ---
   const getCellBg = () => {
     if (minimal) {
         if (cell.terrain === TerrainType.WATER) return 'bg-blue-400';
@@ -56,7 +69,7 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
 
     if (cell.visibility === VisibilityState.HIDDEN) return `bg-slate-200`; 
     
-    if (cell.type === CellType.DUNGEON_ENTRANCE) return "bg-purple-900"; // Dungeon Dark BG
+    if (cell.type === CellType.DUNGEON_ENTRANCE) return "bg-purple-900"; 
 
     if (playerId && cell.ownerId !== playerId && cell.type === CellType.EMPTY) {
         return "bg-gray-200"; 
@@ -65,19 +78,47 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
     if (cell.type === CellType.CONSTRUCTION) {
         return "bg-[repeating-linear-gradient(45deg,#fcd34d,#fcd34d_10px,#fbbf24_10px,#fbbf24_20px)]"; 
     }
+    
+    // --- 1. SPECIAL TERRAINS (Water, Mountain, etc) ---
+    if (cell.terrain === TerrainType.WATER) {
+        if (isFrozen) return "bg-blue-100"; // Frozen White-ish
+        if (isDry) return "bg-stone-300";   // Dried Mud
+        if (season === SeasonType.WINTER) return "bg-blue-200"; // Icy
+        if (season === SeasonType.AUTUMN) return "bg-cyan-200"; // Cooler
+        return "bg-cyan-100"; // Default
+    }
+    
+    if (cell.terrain === TerrainType.MOUNTAIN) {
+        if (season === SeasonType.WINTER) return "bg-slate-300"; // Snowy peaks
+        if (season === SeasonType.AUTUMN) return "bg-stone-300";
+        return "bg-stone-200"; 
+    }
 
-    if (cell.terrain === TerrainType.WATER) return `bg-cyan-100`; 
-    if (cell.terrain === TerrainType.MOUNTAIN) return `bg-stone-200`; 
-    if (cell.terrain === TerrainType.DESERT) return `bg-orange-100`;
-    if (cell.terrain === TerrainType.SNOW) return `bg-slate-100`;
+    if (cell.terrain === TerrainType.DESERT) {
+        if (season === SeasonType.WINTER) return "bg-orange-50"; // Cold sand
+        return "bg-orange-100";
+    }
 
-    let base = "bg-white"; 
-    if (cell.biome === BiomeType.DESERT) base = "bg-yellow-100";
-    else if (cell.biome === BiomeType.FOREST) base = "bg-green-50";
-    else if (cell.biome === BiomeType.GRASSLAND) base = "bg-emerald-50/30";
-    else if (cell.biome === BiomeType.SNOW) base = "bg-blue-50";
+    if (cell.terrain === TerrainType.SNOW) return "bg-slate-100";
 
-    return base;
+    // --- 2. BIOME COLORS (Plains/Forest) ---
+    // Autumn
+    if (season === SeasonType.AUTUMN) {
+        if (cell.biome === BiomeType.FOREST) return "bg-orange-100"; // Fall colors
+        return "bg-amber-100"; // Withered grass
+    }
+
+    // Winter
+    if (season === SeasonType.WINTER) {
+        if (cell.biome === BiomeType.FOREST) return "bg-stone-200"; // Dead forest
+        return "bg-slate-100"; // Snow covered plains
+    }
+
+    // Spring / Summer (Default Green)
+    if (cell.biome === BiomeType.FOREST) return "bg-green-50";
+    if (cell.biome === BiomeType.GRASSLAND) return "bg-emerald-50/30";
+    
+    return "bg-white"; // Fallback
   };
 
   const getCellBorder = () => {
@@ -126,9 +167,7 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
     // --- STYLE GENERATION ---
     const style: React.CSSProperties = {
         transition: 'transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s',
-        zIndex: isSelected ? 100 : undefined, // Row-based z-index is handled by GridMap order naturally? 
-        // Actually, we need explicit z-index for overlapping shadows if next row is rendered later.
-        // But standard DOM order (later on top) works for standard "downward" shadows.
+        zIndex: isSelected ? 100 : undefined, 
     };
 
     if (isWater) {
@@ -138,13 +177,10 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
     } else if (y > 0) {
         // Solid Block Effect
         style.transform = `translateY(-${y}px)`;
-        // Layer 1: The "Side" (Solid Color)
-        // Layer 2: The "Cast Shadow" (Blurry Black)
         style.boxShadow = `
             0 ${y}px 0 ${sideColor},
             0 ${y + 4}px 6px rgba(0,0,0,0.15)
         `;
-        // Top Highlight to emphasize 3D edge
         style.borderTop = '1px solid rgba(255,255,255,0.6)';
     }
 
@@ -172,6 +208,20 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
            return <div className="absolute inset-0 z-0 opacity-20 pointer-events-none" style={{backgroundColor: zoneColor}} />;
       }
       return null;
+  };
+
+  // --- DYNAMIC ICON COLORS ---
+  const getTreeColor = () => {
+      if (season === SeasonType.AUTUMN) return "text-orange-700";
+      if (season === SeasonType.WINTER) return "text-stone-500";
+      return "text-green-800";
+  };
+
+  const getWaterColor = () => {
+      if (isFrozen) return "text-white opacity-80";
+      if (isDry) return "text-stone-500";
+      if (season === SeasonType.WINTER) return "text-blue-300";
+      return "text-cyan-600";
   };
 
   const renderContent = () => {
@@ -232,15 +282,20 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
       if (cell.terrain === TerrainType.DESERT) return <div className="flex items-center justify-center h-full opacity-20"><Sun size={24} className="text-orange-500"/></div>;
       if (cell.terrain === TerrainType.SNOW) return <div className="flex items-center justify-center h-full opacity-20"><Snowflake size={24} className="text-blue-300"/></div>;
       
-      if (cell.terrain === TerrainType.WATER) return (
-          <div className="flex items-center justify-center h-full opacity-20 animate-float" style={delayStyle}>
-              <Waves size={24} className="text-cyan-600"/>
-          </div>
-      );
+      if (cell.terrain === TerrainType.WATER) {
+          if (isFrozen) return <div className="flex items-center justify-center h-full opacity-60"><Snowflake size={20} className="text-white drop-shadow-sm"/></div>;
+          if (isDry) return <div className="flex items-center justify-center h-full opacity-30"><AlertTriangle size={20} className="text-amber-800"/></div>;
+
+          return (
+              <div className="flex items-center justify-center h-full opacity-20 animate-float" style={delayStyle}>
+                  <Waves size={24} className={getWaterColor()}/>
+              </div>
+          );
+      }
       
       if (cell.biome === BiomeType.FOREST) return (
           <div className="flex items-center justify-center h-full opacity-15 animate-sway" style={delayStyle}>
-              <Trees size={24} className="text-green-800"/>
+              <Trees size={24} className={getTreeColor()}/>
           </div>
       );
       
@@ -265,7 +320,9 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
 
     if (cell.type === CellType.FISHING_HUT) {
         if (cell.fishingData) {
-            if (cell.fishingData.caughtItem) { label = "有鱼!"; } 
+            if (isFrozen) { label = "已结冰"; }
+            else if (isDry) { label = "已干涸"; }
+            else if (cell.fishingData.caughtItem) { label = "有鱼!"; } 
             else if (cell.fishingData.isFishing) { label = "捕鱼中"; } 
             else { label = "需诱饵"; }
         }
@@ -282,6 +339,13 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
     const isReady = cell.readyToHarvest || cell.productReady;
     const isAnimal = cell.item && ITEMS[cell.item].isAnimal;
     const isHungry = isAnimal && !cell.fedToday;
+    
+    // Check Temperature Stress on Plant
+    let tempStress = 'NORMAL';
+    if (itemDef?.tempConfig) {
+        if (localTemp < itemDef.tempConfig.optimal[0]) tempStress = 'COLD';
+        if (localTemp > itemDef.tempConfig.optimal[1]) tempStress = 'HOT';
+    }
     
     // --- Animal Status Logic ---
     let animalStatus: AnimalStatus = 'ROAMING';
@@ -332,11 +396,9 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
                 background: 'inherit', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
                 borderRadius: '0.2rem', border: '2px solid rgba(0,0,0,0.1)',
                 backgroundColor: (zoneColor && overlayMode === MapOverlay.ZONES) ? `${zoneColor}20` : '#fff',
-                pointerEvents: 'none' // Allow clicking through the big master cell to select individual grid cells underneath
+                pointerEvents: 'none' 
             } : {}),
-            // Apply Elevation 2.5D Styles
             ...getElevationStyle(),
-            // Ensure merged master is on top of neighbors if needed (though usually grid order handles it)
             zIndex: isSelected ? 100 : (isMerged && isMaster ? 30 : undefined)
         }}
         onClick={onClick}
@@ -366,7 +428,7 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
                                             containerH={mergeH}
                                             seed={(cell.x * 13 + cell.y * 7) + (i * 999)}
                                             happiness={cell.happiness}
-                                            status={animalStatus} // PASS STATUS
+                                            status={animalStatus} 
                                         />
                                     );
                                 }
@@ -391,6 +453,14 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
                         >
                             {label}
                         </span>
+                    )}
+                    
+                    {/* Temperature Stress Icon (Only for crops) */}
+                    {!isAnimal && cell.type === CellType.FARM && (
+                         <>
+                            {tempStress === 'COLD' && <div className="absolute top-1 right-1 text-blue-500 bg-white/80 rounded-full p-0.5 animate-pulse"><Snowflake size={10}/></div>}
+                            {tempStress === 'HOT' && <div className="absolute top-1 right-1 text-red-500 bg-white/80 rounded-full p-0.5 animate-pulse"><Thermometer size={10}/></div>}
+                         </>
                     )}
                 </div>
             ) : (

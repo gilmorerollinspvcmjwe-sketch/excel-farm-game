@@ -58,11 +58,21 @@ export const calculateWorkerSalary = (worker: WorkerData): number => {
 
 /**
  * 重构体力消耗算法 (平衡调整版)
- * 每 5 点对应属性减少 1 点消耗，保底消耗为原先的 50%
+ * 每 5 点对应属性减少 1 点消耗
+ * 引入工具效率系数 (efficiency): 消耗 = 基础消耗 / 效率
+ * 保底消耗为 1
  */
-export const getAdjustedStaminaCost = (baseCost: number, attrValue: number = 0): number => {
-    const minCost = Math.ceil(baseCost * 0.5);
-    const discount = Math.floor(attrValue / 5);
-    const finalCost = Math.max(minCost, baseCost - discount);
-    return finalCost;
+export const getAdjustedStaminaCost = (baseCost: number, attrValue: number = 0, toolEfficiency: number = 1.0): number => {
+    // 1. Attribute Discount
+    const minCostAttr = Math.ceil(baseCost * 0.5);
+    const attrDiscount = Math.floor(attrValue / 5);
+    let cost = Math.max(minCostAttr, baseCost - attrDiscount);
+
+    // 2. Tool Efficiency Divisor
+    // e.g. Efficiency 1.2 (20% bonus) -> Cost / 1.2
+    if (toolEfficiency > 0) {
+        cost = Math.ceil(cost / toolEfficiency);
+    }
+    
+    return Math.max(1, cost);
 };

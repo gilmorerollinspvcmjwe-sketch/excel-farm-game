@@ -1,5 +1,6 @@
+
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { CellData, GamePhase, VisibilityState, WeatherType, ZoneData, MapOverlay, EffectEvent, OnlinePlayer, QuestInstance } from '../../types';
+import { CellData, GamePhase, VisibilityState, WeatherType, ZoneData, MapOverlay, EffectEvent, OnlinePlayer, QuestInstance, SeasonType } from '../../types';
 import { Cell } from './Cell';
 import { Home, MousePointer2, BookOpen } from 'lucide-react';
 import { QUESTS } from '../../data/quests';
@@ -20,6 +21,7 @@ interface GridMapProps {
   hasPendingRewards?: boolean; 
   activeQuests?: QuestInstance[]; 
   weather?: WeatherType;
+  season?: SeasonType; // NEW PROP
   zones?: ZoneData[];
   playerId?: string;
   activeEffects: EffectEvent[]; 
@@ -51,7 +53,7 @@ const getColLabel = (index: number) => {
 };
 
 export const GridMap: React.FC<GridMapProps> = ({ 
-    grid, selectedCell, selectedCells = [], gamePhase, onCellClick, onSpawnSelect, onBoxSelect, onJumpToCamp, onHoverCell, onOpenQuestLog, hasPendingRewards, activeQuests = [], weather, zones = [], playerId = "PLAYER_1", activeEffects = [], onlinePlayers = [], zoomLevel, overlayMode
+    grid, selectedCell, selectedCells = [], gamePhase, onCellClick, onSpawnSelect, onBoxSelect, onJumpToCamp, onHoverCell, onOpenQuestLog, hasPendingRewards, activeQuests = [], weather, season, zones = [], playerId = "PLAYER_1", activeEffects = [], onlinePlayers = [], zoomLevel, overlayMode
 }) => {
   const [isCtrlPressed, setIsCtrlPressed] = useState(false);
   
@@ -434,6 +436,8 @@ export const GridMap: React.FC<GridMapProps> = ({
                                 overlayMode={overlayMode}
                                 playerId={playerId}
                                 activeEffects={effects}
+                                season={season} 
+                                weather={weather} // NEW
                               />
                               {activeGhosts.map(ghost => {
                                   const color = stringToColor(ghost.uid);

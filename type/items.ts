@@ -1,5 +1,5 @@
 
-import { ItemType, ItemCategory, FoodTag, AnimalTag } from './enums';
+import { ItemType, ItemCategory, FoodTag, AnimalTag, TerrainType } from './enums';
 import { EquipmentInstance } from './rpg';
 
 export interface ResourceState {
@@ -46,6 +46,11 @@ export interface AnimalTagDef {
     effects?: AnimalTagEffects;
 }
 
+export interface TemperatureConfig {
+    optimal: [number, number]; // [min, max] Growth 100%
+    tolerance: [number, number]; // [min, max] Growth 50%, outside this = 0% + Withering
+}
+
 export interface ItemDef {
   type: ItemType;
   name: string;
@@ -72,6 +77,20 @@ export interface ItemDef {
   lifespan?: { min: number, max: number }; // NEW: Days
   lootTable?: LootRule[]; // NEW: Multi-drop system
   slaughterWorkload?: number; // NEW: Processing time for slaughter (Work Points)
+
+  // Configuration for Data-Driven Logic
+  plantConfig?: {
+      resultItemId: string;
+      allowedTerrains: TerrainType[];
+  };
+  
+  // NEW: Temperature Sensitivity
+  tempConfig?: TemperatureConfig;
+
+  baitConfig?: {
+      duration: number;
+      catchRates: Record<string, number>;
+  };
 
   iconName?: string; 
   imageUrl?: string; 

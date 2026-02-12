@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react';
 import { 
     GameState, 
@@ -103,6 +104,7 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
     lastTavernRefreshDay: 0, 
     tavernManualRefreshCount: 0, // Initialize
     interviewTarget: null, // Init
+    targetAssignmentCellId: null, // Init
     
     // Quest Init
     quests: [],
@@ -119,6 +121,12 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
         lastUpdateDay: 0,
         followingIds: []
     },
+
+    // Merchant System
+    merchant: null, // Initial merchant is null
+
+    // Cheat System
+    cheatMode: { enabled: false, uiOpen: false, infiniteStamina: false },
 
     network: NetworkSystem.initialNetworkState,
     mapConfig: config,
@@ -352,6 +360,10 @@ export function useGameInit() {
             ...saveData,
             resources: { ...base.resources, ...saveData.resources, equipment },
             social: mergedSocial,
+            // Ensure merchant is restored if present, or null
+            merchant: saveData.merchant || null,
+            // Ensure cheatMode is restored or default
+            cheatMode: { ...base.cheatMode, ...(saveData.cheatMode || {}) },
             gamePhase: GamePhase.PLAYING,
             network: preservedNetwork,
             playerId: state.playerId, 

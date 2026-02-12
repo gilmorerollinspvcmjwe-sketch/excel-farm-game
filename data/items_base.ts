@@ -59,6 +59,52 @@ export const BASE_ITEMS: Record<string, ItemDef> = {
       buyPrice: 5, sellPrice: 0 
   },
   
+  // --- NEW MATERIALS ---
+  [ItemType.COTTON]: {
+      type: ItemType.COTTON,
+      name: "棉花",
+      category: ItemCategory.MATERIAL,
+      description: "柔软洁白，纺织业的核心原料。",
+      buyPrice: 40, sellPrice: 10, iconName: 'Cloud'
+  },
+  [ItemType.CLOTH]: {
+      type: ItemType.CLOTH,
+      name: "布料",
+      category: ItemCategory.MATERIAL,
+      description: "由纤维或棉花织成，用于制作衣物。",
+      buyPrice: 80, sellPrice: 25, iconName: 'Scroll'
+  },
+  [ItemType.FLOUR]: {
+      type: ItemType.FLOUR,
+      name: "面粉",
+      category: ItemCategory.MATERIAL,
+      description: "小麦或玉米研磨而成，烘焙的基础。",
+      buyPrice: 60, sellPrice: 20, iconName: 'Cloud'
+  },
+
+  // --- GENERIC TOOLS ---
+  [ItemType.WOODEN_TOOL]: {
+      type: ItemType.WOODEN_TOOL,
+      name: "简易工具组",
+      category: ItemCategory.EQUIPMENT,
+      description: "包含粗糙的木制锤、铲、镐。效率 110%。",
+      buyPrice: 50, sellPrice: 10, iconName: 'Wrench', rarity: 'COMMON'
+  },
+  [ItemType.STONE_TOOL]: {
+      type: ItemType.STONE_TOOL,
+      name: "石制工具组",
+      category: ItemCategory.EQUIPMENT,
+      description: "打磨过的石器，更加耐用。效率 125%。",
+      buyPrice: 150, sellPrice: 30, iconName: 'Hammer', rarity: 'UNCOMMON'
+  },
+  [ItemType.IRON_TOOL]: {
+      type: ItemType.IRON_TOOL,
+      name: "精铁工具组",
+      category: ItemCategory.EQUIPMENT,
+      description: "专业的工业级工具。效率 150%。",
+      buyPrice: 500, sellPrice: 100, iconName: 'Settings', rarity: 'RARE'
+  },
+
   // --- Monster Drops ---
   [ItemType.SLIME_GEL]: {
       type: ItemType.SLIME_GEL,
@@ -234,20 +280,44 @@ export const BASE_ITEMS: Record<string, ItemDef> = {
     name: "面团饵",
     category: ItemCategory.BAIT,
     description: "普通的面团，草鱼的最爱。",
-    buyPrice: 15, sellPrice: 2, iconName: 'Cookie'
+    buyPrice: 15, sellPrice: 2, iconName: 'Cookie',
+    baitConfig: {
+        duration: 1,
+        catchRates: {
+            [ItemType.GRASS_CARP]: 0.7,
+            [ItemType.BASS]: 0.2,
+            'JUNK': 0.1
+        }
+    }
   },
   [ItemType.WORM_BAIT]: {
     type: ItemType.WORM_BAIT,
     name: "红虫饵",
     category: ItemCategory.BAIT,
     description: "鲜活的虫饵，容易钓到鲈鱼。",
-    buyPrice: 30, sellPrice: 5, iconName: 'Bug'
+    buyPrice: 30, sellPrice: 5, iconName: 'Bug',
+    baitConfig: {
+        duration: 2,
+        catchRates: {
+            [ItemType.BASS]: 0.6,
+            [ItemType.GRASS_CARP]: 0.3,
+            [ItemType.CRAB]: 0.1
+        }
+    }
   },
   [ItemType.STINKY_BAIT]: {
     type: ItemType.STINKY_BAIT,
     name: "腥味饵",
     category: ItemCategory.BAIT,
     description: "气味刺鼻，但螃蟹无法抗拒。",
-    buyPrice: 50, sellPrice: 10, iconName: 'Biohazard'
+    buyPrice: 50, sellPrice: 10, iconName: 'Biohazard',
+    baitConfig: {
+        duration: 3,
+        catchRates: {
+            [ItemType.CRAB]: 0.5,
+            [ItemType.BASS]: 0.3,
+            [ItemType.GRASS_CARP]: 0.2
+        }
+    }
   },
 };

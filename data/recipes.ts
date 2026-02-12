@@ -1,7 +1,77 @@
 
-import { RecipeDef, FoodTagDef, FoodTag, ItemType } from '../types';
+import { RecipeDef, FoodTagDef, FoodTag, ItemType, CellType } from '../types';
 
 export const RECIPES: Record<string, RecipeDef> = {
+    // --- WORKSHOP: BASIC TOOLS ---
+    'RECIPE_WOODEN_TOOL': {
+        id: 'RECIPE_WOODEN_TOOL', name: '简易工具组', description: '基础生产工具。',
+        inputs: [{ item: ItemType.WOOD, count: 5 }], outputItemId: ItemType.WOODEN_TOOL,
+        baseStats: { calories: 0, delicacy: 0, cost: 0 }, tags: [], craftTime: 60, category: 'WORKSHOP'
+    },
+    'RECIPE_STONE_TOOL': {
+        id: 'RECIPE_STONE_TOOL', name: '石制工具组', description: '更耐用的工具。',
+        inputs: [{ item: ItemType.WOOD, count: 5 }, { item: ItemType.STONE, count: 5 }], outputItemId: ItemType.STONE_TOOL,
+        baseStats: { calories: 0, delicacy: 0, cost: 0 }, tags: [], craftTime: 100, category: 'WORKSHOP'
+    },
+
+    // --- SMITHY: ADVANCED TOOLS & WEAPONS ---
+    'RECIPE_IRON_TOOL': {
+        id: 'RECIPE_IRON_TOOL', name: '精铁工具组', description: '专业级生产工具。',
+        inputs: [{ item: ItemType.WOOD, count: 5 }, { item: ItemType.IRON_ORE, count: 5 }], outputItemId: ItemType.IRON_TOOL,
+        baseStats: { calories: 0, delicacy: 0, cost: 0 }, tags: [], craftTime: 240, category: 'SMITHY'
+    },
+
+    // --- MILL: FLOUR ---
+    'RECIPE_FLOUR': {
+        id: 'RECIPE_FLOUR', name: '面粉', description: '将小麦磨成粉。',
+        inputs: [{ item: ItemType.WHEAT, count: 3 }], outputItemId: ItemType.FLOUR,
+        baseStats: { calories: 0, delicacy: 0, cost: 0 }, tags: [], craftTime: 20, category: 'MILL'
+    },
+
+    // --- TAILOR: MATERIALS & CLOTHING ---
+    'RECIPE_CLOTH': {
+        id: 'RECIPE_CLOTH', name: '布料', description: '纺织纤维。',
+        inputs: [{ item: ItemType.FIBER, count: 3 }], outputItemId: ItemType.CLOTH,
+        baseStats: { calories: 0, delicacy: 0, cost: 0 }, tags: [], craftTime: 40, category: 'TAILOR'
+    },
+    'RECIPE_CLOTH_COTTON': {
+        id: 'RECIPE_CLOTH_COTTON', name: '精制棉布', description: '使用棉花纺织。',
+        inputs: [{ item: ItemType.COTTON, count: 2 }], outputItemId: ItemType.CLOTH,
+        baseStats: { calories: 0, delicacy: 0, cost: 0 }, tags: [], craftTime: 40, category: 'TAILOR'
+    },
+    'RECIPE_LINEN_SHIRT': {
+        id: 'RECIPE_LINEN_SHIRT', name: '亚麻衬衫', description: '简单的夏季衣物。',
+        inputs: [{ item: ItemType.CLOTH, count: 2 }], outputItemId: ItemType.LINEN_SHIRT,
+        baseStats: { calories: 0, delicacy: 0, cost: 0 }, tags: [], craftTime: 120, category: 'TAILOR'
+    },
+    'RECIPE_WOOL_SWEATER': {
+        id: 'RECIPE_WOOL_SWEATER', name: '羊毛衫', description: '暖和的毛衣 (抗寒+15)。',
+        inputs: [{ item: ItemType.WOOL, count: 5 }], outputItemId: ItemType.WOOL_SWEATER,
+        baseStats: { calories: 0, delicacy: 0, cost: 0 }, tags: [], craftTime: 180, category: 'TAILOR'
+    },
+    'RECIPE_LEATHER_JACKET': {
+        id: 'RECIPE_LEATHER_JACKET', name: '皮夹克', description: '防风抗寒 (抗寒+20)。',
+        inputs: [{ item: ItemType.LEATHER, count: 5 }, { item: ItemType.IRON_ORE, count: 1 }], outputItemId: ItemType.LEATHER_JACKET,
+        baseStats: { calories: 0, delicacy: 0, cost: 0 }, tags: [], craftTime: 300, category: 'TAILOR'
+    },
+    'RECIPE_WINTER_PARKA': {
+        id: 'RECIPE_WINTER_PARKA', name: '风雪大衣', description: '终极抗寒装备 (抗寒+30)。',
+        inputs: [{ item: ItemType.CLOTH, count: 5 }, { item: ItemType.FEATHER, count: 10 }], outputItemId: ItemType.WINTER_PARKA,
+        baseStats: { calories: 0, delicacy: 0, cost: 0 }, tags: [], craftTime: 480, category: 'TAILOR'
+    },
+
+    // --- BREWERY: DRINKS ---
+    'RECIPE_ALE': {
+        id: 'RECIPE_ALE', name: '麦芽酒', description: '酿造啤酒。',
+        inputs: [{ item: ItemType.WHEAT, count: 5 }, { item: ItemType.WATER, count: 2 }], outputItemId: ItemType.WHEAT_ALE,
+        baseStats: { calories: 0, delicacy: 0, cost: 0 }, tags: [], craftTime: 80, category: 'BREWERY'
+    },
+    'RECIPE_WINE': {
+        id: 'RECIPE_WINE', name: '浆果甜酒', description: '酿造果酒。',
+        inputs: [{ item: ItemType.BERRY, count: 10 }, { item: ItemType.WATER, count: 1 }], outputItemId: ItemType.BERRY_WINE,
+        baseStats: { calories: 0, delicacy: 0, cost: 0 }, tags: [], craftTime: 80, category: 'BREWERY'
+    },
+
     // --- EQUIPMENT (Smithy: High Workload) ---
     'RECIPE_SLIME_SWORD': {
         id: 'RECIPE_SLIME_SWORD',
@@ -15,7 +85,8 @@ export const RECIPES: Record<string, RecipeDef> = {
         outputItemId: 'SLIME_SWORD', 
         baseStats: { calories: 0, delicacy: 0, cost: 0 },
         tags: [],
-        craftTime: 60 // ~3 Days
+        craftTime: 360,
+        category: 'SMITHY'
     },
     'RECIPE_SLIME_SHIELD': {
         id: 'RECIPE_SLIME_SHIELD',
@@ -29,7 +100,8 @@ export const RECIPES: Record<string, RecipeDef> = {
         outputItemId: 'SLIME_SHIELD',
         baseStats: { calories: 0, delicacy: 0, cost: 0 },
         tags: [],
-        craftTime: 60 // ~3 Days
+        craftTime: 360,
+        category: 'SMITHY'
     },
     'RECIPE_SLIME_ARMOR': {
         id: 'RECIPE_SLIME_ARMOR',
@@ -43,7 +115,8 @@ export const RECIPES: Record<string, RecipeDef> = {
         outputItemId: 'SLIME_ARMOR',
         baseStats: { calories: 0, delicacy: 0, cost: 0 },
         tags: [],
-        craftTime: 120 // ~6 Days
+        craftTime: 600,
+        category: 'SMITHY'
     },
     'RECIPE_POISON_DAGGER': {
         id: 'RECIPE_POISON_DAGGER',
@@ -53,10 +126,17 @@ export const RECIPES: Record<string, RecipeDef> = {
         outputItemId: 'POISON_DAGGER',
         baseStats: { calories: 0, delicacy: 0, cost: 0 },
         tags: [],
-        craftTime: 120 // ~6 Days
+        craftTime: 500,
+        category: 'SMITHY'
     },
 
     // --- FOOD (Kitchen: Low/Medium Workload) ---
+    // 0. BREAD (NEW)
+    'RECIPE_BREAD': {
+        id: 'RECIPE_BREAD', name: '面包', description: '烘焙。',
+        inputs: [{ item: ItemType.FLOUR, count: 1 }, { item: ItemType.WATER, count: 1 }], outputItemId: ItemType.BREAD,
+        baseStats: { calories: 10, delicacy: 2, cost: 0 }, tags: [FoodTag.STAPLE], craftTime: 20, category: 'KITCHEN'
+    },
     
     // 1. VEG SOUP
     'RECIPE_VEG_SOUP': {
@@ -67,7 +147,8 @@ export const RECIPES: Record<string, RecipeDef> = {
         outputItemId: ItemType.CUISINE_VEG_SOUP,
         baseStats: { calories: 15, delicacy: 5, cost: 0 },
         tags: [FoodTag.SOUP],
-        craftTime: 10 // ~0.5 Day
+        craftTime: 15,
+        category: 'KITCHEN'
     },
     // 2. STEAK
     'RECIPE_STEAK': {
@@ -78,7 +159,8 @@ export const RECIPES: Record<string, RecipeDef> = {
         outputItemId: ItemType.CUISINE_STEAK,
         baseStats: { calories: 40, delicacy: 20, cost: 0 },
         tags: [FoodTag.MEAT, FoodTag.FANCY],
-        craftTime: 40 // ~2 Days
+        craftTime: 60,
+        category: 'KITCHEN'
     },
     // 3. SALAD
     'RECIPE_SALAD': {
@@ -89,7 +171,8 @@ export const RECIPES: Record<string, RecipeDef> = {
         outputItemId: ItemType.CUISINE_SALAD,
         baseStats: { calories: 12, delicacy: 5, cost: 0 },
         tags: [FoodTag.VEGGIE, FoodTag.COLD],
-        craftTime: 10 // ~0.5 Day
+        craftTime: 15,
+        category: 'KITCHEN'
     },
     // 4. FISH SOUP (ADDED)
     'RECIPE_FISH_SOUP': {
@@ -100,7 +183,8 @@ export const RECIPES: Record<string, RecipeDef> = {
         outputItemId: ItemType.CUISINE_FISH_SOUP,
         baseStats: { calories: 25, delicacy: 20, cost: 0 },
         tags: [FoodTag.SOUP, FoodTag.HOT, FoodTag.SEAFOOD],
-        craftTime: 10
+        craftTime: 20,
+        category: 'KITCHEN'
     },
     // 5. EGG TART (ADDED)
     'RECIPE_EGG_TART': {
@@ -110,8 +194,9 @@ export const RECIPES: Record<string, RecipeDef> = {
         inputs: [{ item: ItemType.EGG, count: 2 }, { item: ItemType.WHEAT, count: 1 }],
         outputItemId: ItemType.CUISINE_EGG_TART,
         baseStats: { calories: 20, delicacy: 40, cost: 0 },
-        tags: [FoodTag.SWEET, FoodTag.SNACK, FoodTag.SOFT],
-        craftTime: 10
+        tags: [FoodTag.SWEET, FoodTag.SNACK, FoodTag.CRISPY],
+        craftTime: 25,
+        category: 'KITCHEN'
     },
     // 6. SPICY POT (ADDED)
     'RECIPE_SPICY_POT': {
@@ -123,7 +208,8 @@ export const RECIPES: Record<string, RecipeDef> = {
         outputItemId: ItemType.CUISINE_SPICY_POT,
         baseStats: { calories: 50, delicacy: 30, cost: 0 },
         tags: [FoodTag.SPICY, FoodTag.HOT, FoodTag.HEARTY],
-        craftTime: 10
+        craftTime: 30,
+        category: 'KITCHEN'
     }
 };
 
@@ -146,7 +232,8 @@ export const FOOD_TAGS: Record<string, FoodTagDef> = {
     [FoodTag.SNACK]: { id: FoodTag.SNACK, name: "小吃", category: 'STYLE' },
     [FoodTag.FANCY]: { id: FoodTag.FANCY, name: "精致", category: 'STYLE' },
     [FoodTag.HEARTY]: { id: FoodTag.HEARTY, name: "顶饱", category: 'STYLE' },
-    [FoodTag.FRUIT]: { id: FoodTag.FRUIT, name: "水果", category: 'TYPE' }
+    [FoodTag.FRUIT]: { id: FoodTag.FRUIT, name: "水果", category: 'TYPE' },
+    [FoodTag.DRINK]: { id: FoodTag.DRINK, name: "饮品", category: 'TYPE' }
 };
 
 export const registerRecipe = (def: RecipeDef) => {

@@ -16,6 +16,8 @@ export const createEquipmentInstance = (defId: string): EquipmentInstance | null
         maxDurability: 100,
         baseStats: { ...def.baseStats },
         bonusStats: { ...def.bonusStats },
+        efficiency: def.efficiency,
+        warmth: def.warmth,
         affixes: [] // Future: Generate random affixes based on rarity
     };
 };

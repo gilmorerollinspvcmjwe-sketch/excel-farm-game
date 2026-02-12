@@ -235,6 +235,69 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     workerCapacity: 0, 
     buildTime: 3,
     iconName: 'Swords'
+  },
+  // --- NEW INDUSTRY BUILDINGS ---
+  [CellType.WORKSHOP]: {
+      type: CellType.WORKSHOP,
+      name: "工坊",
+      category: BuildingCategory.INDUSTRY,
+      cost: { gold: 200, wood: 100 },
+      maintenanceCost: 10,
+      description: "制作基础工具和手工艺品。",
+      effectDescription: "提供工具制造能力。",
+      workerCapacity: 1,
+      buildTime: 2,
+      iconName: 'Hammer'
+  },
+  [CellType.MILL]: {
+      type: CellType.MILL,
+      name: "磨坊",
+      category: BuildingCategory.FOOD,
+      cost: { gold: 300, wood: 150 },
+      maintenanceCost: 15,
+      description: "加工谷物。",
+      effectDescription: "将小麦玉米磨成面粉。",
+      requiredTech: "AGRICULTURE_1",
+      workerCapacity: 1,
+      buildTime: 2,
+      iconName: 'Windmill'
+  },
+  [CellType.TAILOR]: {
+      type: CellType.TAILOR,
+      name: "裁缝铺",
+      category: BuildingCategory.INDUSTRY,
+      cost: { gold: 400, wood: 100 },
+      maintenanceCost: 20,
+      description: "纺织与制衣。",
+      effectDescription: "制作布料和衣物。",
+      workerCapacity: 1,
+      buildTime: 3,
+      iconName: 'Scissors'
+  },
+  [CellType.BREWERY]: {
+      type: CellType.BREWERY,
+      name: "酿造厂",
+      category: BuildingCategory.FOOD,
+      cost: { gold: 600, wood: 300 },
+      maintenanceCost: 40,
+      description: "发酵饮品。",
+      effectDescription: "将作物转化为高价值酒水。",
+      requiredTech: "SUSTAINABILITY_1",
+      workerCapacity: 1,
+      buildTime: 4,
+      iconName: 'Beer'
+  },
+  [CellType.PUB]: {
+      type: CellType.PUB,
+      name: "员工酒吧",
+      category: BuildingCategory.COMMERCIAL,
+      cost: { gold: 800, wood: 400 },
+      maintenanceCost: 50,
+      description: "社交与娱乐场所。",
+      effectDescription: "员工可在此消费酒水回复心情。",
+      workerCapacity: 1,
+      buildTime: 3,
+      iconName: 'Martini'
   }
 };
 
@@ -290,30 +353,35 @@ export const TERRAINS: Record<string, TerrainDef> = {
     type: TerrainType.PLAINS,
     name: "平原",
     buildable: true,
-    description: "肥沃的平坦土地。"
+    description: "肥沃的平坦土地。",
+    baseTemperature: 0
   },
   [TerrainType.MOUNTAIN]: {
     type: TerrainType.MOUNTAIN,
     name: "山脉",
     buildable: false,
-    description: "险峻的岩石地带。"
+    description: "险峻的岩石地带。",
+    baseTemperature: -5
   },
   [TerrainType.WATER]: {
     type: TerrainType.WATER,
     name: "水域",
     buildable: false,
-    description: "河流或湖泊。"
+    description: "河流或湖泊。",
+    baseTemperature: -2
   },
   [TerrainType.DESERT]: {
     type: TerrainType.DESERT,
     name: "荒漠",
     buildable: true,
-    description: "干燥炎热，适合耐旱作物。"
+    description: "干燥炎热，适合耐旱作物。",
+    baseTemperature: 15
   },
   [TerrainType.SNOW]: {
     type: TerrainType.SNOW,
     name: "雪地",
     buildable: true,
-    description: "寒冷冻土，作物生长缓慢。"
+    description: "寒冷冻土，作物生长缓慢。",
+    baseTemperature: -20
   }
 };

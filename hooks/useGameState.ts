@@ -11,7 +11,9 @@ import {
     EffectEvent,
     MapOverlay,
     SoilState,
-    TransitionStage
+    TransitionStage,
+    ItemType,
+    WeatherType
 } from '../types';
 import * as KitchenSystem from '../systems/kitchenSystem'; 
 import * as QuestSystem from '../systems/questSystem';
@@ -36,7 +38,8 @@ import { useClipboard } from './useClipboard';
 import { useAIEvents } from './useAIEvents';
 import { useNetworkSync } from './useNetworkSync';
 import { useGameLoop } from './useGameLoop';
-import { useMoyuManager } from './useMoyuManager'; // NEW IMPORT
+import { useMoyuManager } from './useMoyuManager';
+import { addToInventory } from '../systems/actions/utils'; // Import utils
 
 export function useGameState() {
     const { state, setState, initializeGame, startTutorial, hydrateGame, setGamePhase, setAIProvider } = useGameInit();
@@ -73,7 +76,7 @@ export function useGameState() {
     // 3. AI Atmospheric Events
     useAIEvents(state, setState);
 
-    // 4. Social System (Moyu Circle) - NEW
+    // 4. Social System (Moyu Circle)
     const { handleLikePost, handleReadPosts, handlePostComment, handleToggleFollow, handlePlayerPost, handleVote, handleJoinGroupBuy, handleReplyComment, handleLikeComment } = useMoyuManager(state, setState, addLog);
 
     // 5. Multiplayer Actions (Join/Create)
@@ -89,7 +92,7 @@ export function useGameState() {
     const { handleBuild, handlePlant, handleHarvest, selectTool, selectSeed, handleSetHotbarSlot } = usePlayerTools(setState, addLog);
     
     const { 
-        handleRecruitWorker, handleHireWorker, handleAssignWorker, handleFireWorker, 
+        handleRecruitWorker, handleHireWorker, handleAssignWorker, cancelAssignWorker, handleFireWorker, 
         handleRenameWorker, handleManualFeed, handlePraiseWorker,
         handleEquipItem, handleUnequipItem, handleTrainWorker,
         handleAssignResident, handleEvictResident, handleAllocateAttribute,
@@ -98,7 +101,8 @@ export function useGameState() {
         handleGenerateAllResumes, 
         loadingWorkerIds,
         confirmHireWorker, 
-        cancelInterview 
+        cancelInterview,
+        handleRemoveWorker
     } = useWorkerManager(state, setState, addLog, syncNetworkWorker, syncNetworkCell);
 
     const { handleDemolish, handleRelocateStart, handleUpgrade, handleAssist } = useBuildingManager(state, setState, addLog, syncNetworkCell, syncNetworkWorker);
@@ -154,6 +158,71 @@ export function useGameState() {
         });
     }, [setState, syncNetworkCell]);
 
+    const handleCancelCraft = useCallback((cellId: string) => {
+        setState(prev => {
+            let cellX = -1, cellY = -1;
+            let cell = null;
+            // Find cell
+            for(let r=0; r<prev.grid.length; r++) {
+                for(let c=0; c<prev.grid[0].length; c++) {
+                    if (prev.grid[r][c].id === cellId) {
+                        cell = prev.grid[r][c];
+                        cellX = c; cellY = r;
+                        break;
+                    }
+                }
+                if (cell) break;
+            }
+
+            if (!cell || !cell.processingData || !cell.processingData.isWorking) {
+                return prev;
+            }
+
+            const recipeId = cell.processingData.recipeId;
+            const recipe = RECIPES[recipeId];
+            let newRes = { ...prev.resources };
+            let refundMsg = "";
+
+            if (recipe) {
+                // Refund ingredients
+                for (const input of recipe.inputs) {
+                    const currentCount = newRes.inventory[input.item] || 0;
+                    const newInventory = { ...newRes.inventory };
+                    newInventory[input.item] = currentCount + input.count;
+                    // Force add (ignoring minimal overfill potential for refund UX)
+                    newRes = { 
+                        ...newRes, 
+                        inventory: newInventory, 
+                        storageUsed: newRes.storageUsed + input.count 
+                    };
+                }
+                refundMsg = `已取消制作: ${recipe.name}，材料已返还。`;
+            } else if (recipeId === 'SLAUGHTER') {
+                 refundMsg = `已停止宰杀。`;
+            } else {
+                refundMsg = `已取消当前任务。`;
+            }
+
+            const newGrid = prev.grid.map(row => row.map(c => ({...c})));
+            newGrid[cellY][cellX] = {
+                ...cell,
+                processingData: undefined
+            };
+            
+            if (prev.network.isConnected && prev.network.roomId) {
+                NetworkSystem.syncCell(prev.network.roomId, newGrid[cellY][cellX]);
+            }
+
+            addLog(refundMsg, { severity: 'normal' });
+
+            return {
+                ...prev,
+                grid: newGrid,
+                resources: newRes
+            };
+        });
+    }, [setState, addLog]);
+
     const onActionSuccess = useCallback((update: GameState | ((prev: GameState) => GameState)) => {
         setState(prev => {
             let next = typeof update === 'function' ? update(prev) : update;
@@ -186,23 +255,79 @@ export function useGameState() {
         });
     }, [setState]);
 
+    // --- CHEAT FUNCTIONS ---
+
     const handleDevCheat = useCallback(() => {
+        setState(prev => ({
+            ...prev,
+            cheatMode: { ...prev.cheatMode, enabled: true }
+        }));
+        addLog("SYSTEM: 开发者权限已激活。按 'U' 打开控制台。", { severity: 'success', isSticky: true });
+    }, [setState, addLog]);
+
+    const toggleCheatMenu = useCallback(() => {
+        setState(prev => ({
+            ...prev,
+            cheatMode: { ...prev.cheatMode, uiOpen: !prev.cheatMode.uiOpen }
+        }));
+    }, [setState]);
+
+    const toggleInfiniteStamina = useCallback(() => {
+        setState(prev => ({
+            ...prev,
+            cheatMode: { ...prev.cheatMode, infiniteStamina: !prev.cheatMode.infiniteStamina }
+        }));
+        addLog(state.cheatMode.infiniteStamina ? "无限体力已关闭。" : "无限体力已开启。", { type: 'system' });
+    }, [state.cheatMode.infiniteStamina, setState, addLog]);
+
+    const handleCheatAddResource = useCallback((type: 'GOLD' | 'WOOD' | 'POP', amount: number) => {
         setState(prev => {
-            const allTechIds = Object.keys(TECHS);
-            const newGrid = prev.grid.map(row => row.map(c => ({...c, visibility: VisibilityState.VISIBLE})));
-            return {
-                ...prev,
-                grid: newGrid,
-                resources: {
-                    ...prev.resources,
-                    gold: 99999, 
-                    wood: prev.resources.wood + 5000,
-                    stamina: prev.resources.maxStamina
-                },
-                unlockedTechs: Array.from(new Set([...prev.unlockedTechs, ...allTechIds])),
-            };
+            const newRes = { ...prev.resources };
+            if (type === 'GOLD') newRes.gold += amount;
+            if (type === 'WOOD') newRes.wood += amount;
+            if (type === 'POP') newRes.maxPopulation += amount;
+            return { ...prev, resources: newRes };
         });
-        addLog("DEBUG: 已启用开发者权限。", { severity: 'success', isSticky: true });
+    }, [setState]);
+
+    const handleCheatAddItem = useCallback((itemId: string, amount: number) => {
+        setState(prev => {
+            const res = addToInventory(prev.resources, itemId as ItemType, amount);
+            // Force add even if full? For now standard add, but increase capacity if needed or ignore check?
+            // Let's rely on standard logic but maybe increase capacity if cheat mode is on? 
+            // Nah, just standard add.
+            return { ...prev, resources: res.newResources };
+        });
+        addLog(`ADMIN: 添加了 ${itemId} x${amount}`, { type: 'system' });
+    }, [setState, addLog]);
+
+    const handleRevealMap = useCallback(() => {
+        setState(prev => {
+             const newGrid = prev.grid.map(row => row.map(c => ({...c, visibility: VisibilityState.VISIBLE})));
+             return { ...prev, grid: newGrid };
+        });
+        addLog("ADMIN: 地图全开。", { type: 'system' });
+    }, [setState, addLog]);
+
+    const handleCheatUnlockAllTech = useCallback(() => {
+        setState(prev => ({
+            ...prev,
+            unlockedTechs: Object.keys(TECHS)
+        }));
+        addLog("ADMIN: 已解锁所有科技树。", { type: 'system', severity: 'success' });
+    }, [setState, addLog]);
+
+    const handleCheatSetDay = useCallback((newDay: number) => {
+        setState(prev => ({ ...prev, day: newDay }));
+        addLog(`ADMIN: 时间跳跃至第 ${newDay} 天`, { type: 'system' });
+    }, [setState, addLog]);
+
+    const handleCheatSetWeather = useCallback((w: WeatherType) => {
+        setState(prev => ({
+            ...prev,
+            environment: { ...prev.environment, currentWeather: w }
+        }));
+        addLog(`ADMIN: 天气强制更改为 ${w}`, { type: 'system' });
     }, [setState, addLog]);
 
     // Handle Craft (Operation Mode)
@@ -210,27 +335,40 @@ export function useGameState() {
         setState(prev => {
             const selectedPos = prev.selectedCells[prev.selectedCells.length - 1];
             if (!selectedPos) {
-                addLog("请先选择一个工坊 (食堂或铁匠铺)。", { severity: 'warning' });
+                addLog("请先选择一个工坊。", { severity: 'warning' });
                 return prev;
             }
             
             const cell = prev.grid[selectedPos.y][selectedPos.x];
-            if (cell.type !== CellType.KITCHEN && cell.type !== CellType.SMITHY) {
+            // SUPPORT FOR ALL CRAFTING BUILDINGS
+            const validBuildings = [
+                CellType.KITCHEN, 
+                CellType.SMITHY, 
+                CellType.WORKSHOP, 
+                CellType.TAILOR, 
+                CellType.MILL, 
+                CellType.BREWERY
+            ];
+
+            if (!validBuildings.includes(cell.type as any)) {
                 addLog("选中的设施不支持制作。", { severity: 'warning' });
                 return prev;
             }
 
             if (cell.processingData?.isWorking) {
-                addLog("该工坊正在忙碌中。", { severity: 'warning' });
+                addLog("该设施正在忙碌中。", { severity: 'warning' });
                 return prev;
             }
 
             const recipe = RECIPES[recipeId];
-            if (!recipe) return prev;
+            if (!recipe) {
+                addLog("配方数据丢失或未定义。", { severity: 'warning' });
+                return prev;
+            }
 
             const check = KitchenSystem.canCraftRecipe(recipeId, prev.resources);
             if (!check.allowed) {
-                addLog(`材料不足: ${check.missing.join(', ')}`, { severity: 'warning' });
+                addLog(`无法制作: ${check.missing.join(', ')}`, { severity: 'warning' });
                 return prev;
             }
 
@@ -343,9 +481,11 @@ export function useGameState() {
         loadingWorkerIds,
         confirmHireWorker, 
         cancelInterview, 
+        cancelAssignWorker, 
+        handleRemoveWorker, 
         handleLikePost, 
         handleReadPosts, 
-        handlePostComment,
+        handlePostComment, 
         handleToggleFollow, 
         handlePlayerPost, 
         handleVote, 
@@ -380,6 +520,7 @@ export function useGameState() {
         handleRelocateStart, 
         handleUpgrade,
         handleAssist, 
+        handleCancelCraft, // Export cancel function
         setAIProvider, handleCreateRoom, handleJoinRoom, handleLeaveRoom, 
         handleHoverCell, fetchRooms, publicRooms, lastSession,
         handlePlaceOrder, handleFillOrder, handleCancelOrder, handleClaimEarnings,
@@ -389,6 +530,15 @@ export function useGameState() {
         setState,
         transitionStage,
         handleCopy, 
-        handlePaste 
+        handlePaste,
+        // Cheat Exports
+        toggleCheatMenu,
+        toggleInfiniteStamina,
+        handleCheatAddItem,
+        handleCheatAddResource,
+        handleRevealMap,
+        handleCheatUnlockAllTech,
+        handleCheatSetDay,
+        handleCheatSetWeather
     };
 }

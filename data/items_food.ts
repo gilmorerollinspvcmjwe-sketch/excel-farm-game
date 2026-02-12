@@ -126,6 +126,48 @@ export const FOOD_ITEMS: Record<string, ItemDef> = {
     tags: [FoodTag.SEAFOOD, FoodTag.MEAT, FoodTag.CRISPY]
   },
 
+  // --- PROCESSED FOOD / DRINKS (NEW) ---
+  [ItemType.BREAD]: {
+    type: ItemType.BREAD,
+    name: "面包",
+    category: ItemCategory.FOOD,
+    description: "蓬松柔软的主食 (营养: 10)。",
+    buyPrice: 80, sellPrice: 30, nutrition: 10, iconName: 'Croissant',
+    tags: [FoodTag.STAPLE, FoodTag.SOFT]
+  },
+  [ItemType.CAKE]: {
+    type: ItemType.CAKE,
+    name: "蛋糕",
+    category: ItemCategory.FOOD,
+    description: "令人心情愉悦的甜点 (营养: 20)。",
+    buyPrice: 200, sellPrice: 80, nutrition: 20, iconName: 'Cake',
+    tags: [FoodTag.SWEET, FoodTag.SOFT, FoodTag.SNACK]
+  },
+  [ItemType.WHEAT_ALE]: {
+    type: ItemType.WHEAT_ALE,
+    name: "麦芽酒",
+    category: ItemCategory.DRINK,
+    description: "普通的酒，能回复心情，但喝多误事。",
+    buyPrice: 100, sellPrice: 40, nutrition: 5, iconName: 'Beer',
+    tags: [FoodTag.DRINK]
+  },
+  [ItemType.BERRY_WINE]: {
+    type: ItemType.BERRY_WINE,
+    name: "浆果甜酒",
+    category: ItemCategory.DRINK,
+    description: "深受大家喜爱的果酒。",
+    buyPrice: 150, sellPrice: 60, nutrition: 5, iconName: 'Wine',
+    tags: [FoodTag.DRINK, FoodTag.SWEET]
+  },
+  [ItemType.CORN_WHISKEY]: {
+    type: ItemType.CORN_WHISKEY,
+    name: "玉米威士忌",
+    category: ItemCategory.DRINK,
+    description: "烈酒，极易醉酒。",
+    buyPrice: 300, sellPrice: 120, nutrition: 5, iconName: 'GlassWater',
+    tags: [FoodTag.DRINK]
+  },
+
   // --- CUISINE PLACEHOLDERS ---
   [ItemType.CUISINE_VEG_SOUP]: {
       type: ItemType.CUISINE_VEG_SOUP,

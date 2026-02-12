@@ -2,8 +2,8 @@
 import React, { useState } from 'react';
 import { IconSheet } from '../Icons';
 import { WeatherType, ResourceState, SeasonType, OnlinePlayer } from '../../types';
-import { Minus, Square, X, Calendar, Sun, Cloud, CloudRain, CloudSnow, Flame, Users, Wifi, Crown, Save, Briefcase, Camera } from 'lucide-react';
-import { getWeatherName, getSeasonName, SEASON_DURATION } from '../../systems/environmentSystem';
+import { Minus, Square, X, Calendar, Sun, Cloud, CloudRain, CloudSnow, Flame, Users, Wifi, Crown, Save, Briefcase, Camera, Thermometer, Wind, AlertOctagon } from 'lucide-react';
+import { getWeatherName, getSeasonName, SEASON_DURATION, calculateTemperature } from '../../systems/environmentSystem';
 
 interface TopBarProps {
   onMenuClick: () => void;
@@ -42,7 +42,9 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title, weather, sea
           case WeatherType.RAIN: return <CloudRain size={14} className="text-blue-300"/>;
           case WeatherType.CLOUDY: return <Cloud size={14} className="text-gray-300"/>;
           case WeatherType.SNOW: return <CloudSnow size={14} className="text-white"/>;
-          case WeatherType.DROUGHT: return <Flame size={14} className="text-orange-400"/>;
+          case WeatherType.DROUGHT: return <Sun size={14} className="text-orange-300"/>; // Normal Drought
+          case WeatherType.HEAT_WAVE: return <Flame size={14} className="text-red-400 animate-pulse"/>; // Extreme Heat
+          case WeatherType.COLD_WAVE: return <Wind size={14} className="text-blue-200 animate-pulse"/>;
           default: return <Sun size={14}/>;
       }
   }
@@ -56,6 +58,8 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title, weather, sea
           default: return "bg-[#217346]";
       }
   }
+
+  const currentTemp = (season && weather) ? calculateTemperature(season, weather) : 20;
 
   return (
     <div className={`${getSeasonColor(season)} text-white px-2 h-8 flex justify-between items-center z-50 flex-shrink-0 relative select-none transition-colors duration-1000`}>
@@ -148,6 +152,10 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, title, weather, sea
                    <span>{getSeasonName(season)}</span>
                    <span className="opacity-50">|</span>
                    <span className="flex items-center gap-1">{getWeatherIcon(weather)} {getWeatherName(weather || WeatherType.SUNNY)}</span>
+                   <span className="opacity-50">|</span>
+                   <span className={`flex items-center gap-0.5 ${currentTemp < 0 ? 'text-blue-200 animate-pulse' : (currentTemp > 30 ? 'text-red-200' : 'text-white')}`}>
+                       <Thermometer size={12}/> {currentTemp}°C
+                   </span>
                </div>
            )}
       </div>

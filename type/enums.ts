@@ -20,6 +20,12 @@ export const CellType = {
   LIBRARY: 'LIBRARY',
   OPERATIONS_CENTER: 'OPERATIONS_CENTER',
   DUNGEON_ENTRANCE: 'DUNGEON_ENTRANCE',
+  // --- INDUSTRY BUILDINGS ---
+  WORKSHOP: 'WORKSHOP',   
+  MILL: 'MILL',           
+  BREWERY: 'BREWERY',     
+  TAILOR: 'TAILOR',       
+  PUB: 'PUB',             
 } as const;
 export type CellType = typeof CellType[keyof typeof CellType] | string;
 
@@ -114,7 +120,25 @@ export const ItemType = {
   CUISINE_SALAD: 'CUISINE_SALAD',
   CUISINE_FISH_SOUP: 'CUISINE_FISH_SOUP',
   CUISINE_EGG_TART: 'CUISINE_EGG_TART',
-  CUISINE_SPICY_POT: 'CUISINE_SPICY_POT'
+  CUISINE_SPICY_POT: 'CUISINE_SPICY_POT',
+  COTTON_SEED: 'COTTON_SEED',
+  COTTON: 'COTTON',
+  CLOTH: 'CLOTH',
+  FLOUR: 'FLOUR',
+  BREAD: 'BREAD',
+  CAKE: 'CAKE',
+  WHEAT_ALE: 'WHEAT_ALE',
+  BERRY_WINE: 'BERRY_WINE',
+  CORN_WHISKEY: 'CORN_WHISKEY',
+  // --- GENERIC TOOLS ---
+  WOODEN_TOOL: 'WOODEN_TOOL',
+  STONE_TOOL: 'STONE_TOOL',
+  IRON_TOOL: 'IRON_TOOL',
+  // --- CLOTHING ---
+  LINEN_SHIRT: 'LINEN_SHIRT',
+  WOOL_SWEATER: 'WOOL_SWEATER',
+  LEATHER_JACKET: 'LEATHER_JACKET',
+  WINTER_PARKA: 'WINTER_PARKA',
 } as const;
 export type ItemType = typeof ItemType[keyof typeof ItemType] | string;
 
@@ -131,7 +155,9 @@ export const ItemCategory = {
   MEDICINE: 'MEDICINE',
   CUISINE: 'CUISINE',
   BLUEPRINT: 'BLUEPRINT',
-  LEARNING: 'LEARNING'
+  LEARNING: 'LEARNING',
+  DRINK: 'DRINK',       
+  EQUIPMENT: 'EQUIPMENT' 
 } as const;
 export type ItemCategory = typeof ItemCategory[keyof typeof ItemCategory] | string;
 
@@ -149,8 +175,8 @@ export enum ToolType {
   BUILD = 'BUILD',
   ZONE = 'ZONE', 
   MERGE = 'MERGE',
-  RELOCATE = 'RELOCATE', // 新增：搬迁建筑
-  UPGRADE = 'UPGRADE'    // 新增：升级建筑
+  RELOCATE = 'RELOCATE',
+  UPGRADE = 'UPGRADE'
 }
 
 export enum SoilState {
@@ -207,8 +233,10 @@ export enum WeatherType {
   SUNNY = 'SUNNY',
   RAIN = 'RAIN',
   CLOUDY = 'CLOUDY',
-  DROUGHT = 'DROUGHT',
-  SNOW = 'SNOW' 
+  DROUGHT = 'DROUGHT',       // Normal Drought
+  HEAT_WAVE = 'HEAT_WAVE',   // Extreme Drought (New)
+  SNOW = 'SNOW',
+  COLD_WAVE = 'COLD_WAVE' 
 }
 
 export enum SeasonType {
@@ -264,7 +292,8 @@ export enum FoodTag {
     SNACK = 'SNACK',
     FANCY = 'FANCY',
     HEARTY = 'HEARTY', 
-    FRUIT = 'FRUIT'
+    FRUIT = 'FRUIT',
+    DRINK = 'DRINK' // NEW
 }
 
 export enum AnimalTag {

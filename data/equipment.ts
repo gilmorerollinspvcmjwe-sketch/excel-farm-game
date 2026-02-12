@@ -1,5 +1,5 @@
 
-import { EquipmentDef } from '../types';
+import { EquipmentDef, ItemType } from '../types';
 
 export const EQUIPMENT_DEFS: Record<string, EquipmentDef> = {
     // --- WEAPONS ---
@@ -76,6 +76,44 @@ export const EQUIPMENT_DEFS: Record<string, EquipmentDef> = {
         cost: 200
     },
 
+    // --- GENERIC TOOLS ---
+    [ItemType.WOODEN_TOOL]: {
+        id: ItemType.WOODEN_TOOL,
+        name: '简易工具组',
+        type: 'WEAPON',
+        slot: 'MAIN_HAND',
+        rarity: 'COMMON',
+        baseStats: { atk: 3 },
+        efficiency: 1.1,
+        description: '一组基础的木制工具，包含锄头、斧头等。工作效率 +10%。',
+        iconName: 'Wrench',
+        cost: 50
+    },
+    [ItemType.STONE_TOOL]: {
+        id: ItemType.STONE_TOOL,
+        name: '石制工具组',
+        type: 'WEAPON',
+        slot: 'MAIN_HAND',
+        rarity: 'UNCOMMON',
+        baseStats: { atk: 6 },
+        efficiency: 1.25,
+        description: '打磨过的石器工具。工作效率 +25%。',
+        iconName: 'Hammer',
+        cost: 150
+    },
+    [ItemType.IRON_TOOL]: {
+        id: ItemType.IRON_TOOL,
+        name: '精铁工具组',
+        type: 'WEAPON',
+        slot: 'MAIN_HAND',
+        rarity: 'RARE',
+        baseStats: { atk: 10 },
+        efficiency: 1.5,
+        description: '工业级标准的铁制工具箱。工作效率 +50%。',
+        iconName: 'Settings',
+        cost: 500
+    },
+
     // --- OFF-HAND ---
     'WOODEN_SHIELD': {
         id: 'WOODEN_SHIELD',
@@ -147,10 +185,10 @@ export const EQUIPMENT_DEFS: Record<string, EquipmentDef> = {
         cost: 120
     },
 
-    // --- BODY ---
+    // --- BODY (CLOTHING) ---
     'CLOTH_TUNIC': {
         id: 'CLOTH_TUNIC',
-        name: '亚麻长袍',
+        name: '粗布长袍',
         type: 'ARMOR',
         slot: 'BODY',
         rarity: 'COMMON',
@@ -159,7 +197,7 @@ export const EQUIPMENT_DEFS: Record<string, EquipmentDef> = {
         iconName: 'Shirt',
         cost: 50
     },
-    'LEATHER_ARMOR': {
+    'LEATHER_ARMOR': { // Keep legacy ID but treat as equipment
         id: 'LEATHER_ARMOR',
         name: '硬皮甲',
         type: 'ARMOR',
@@ -182,6 +220,56 @@ export const EQUIPMENT_DEFS: Record<string, EquipmentDef> = {
         description: '用硬化粘液编织的护甲，防御力不俗。',
         iconName: 'ShieldCheck',
         cost: 300
+    },
+
+    // --- NEW CLOTHING ---
+    [ItemType.LINEN_SHIRT]: {
+        id: ItemType.LINEN_SHIRT,
+        name: '亚麻衬衫',
+        type: 'ARMOR',
+        slot: 'BODY',
+        rarity: 'COMMON',
+        baseStats: { def: 1 },
+        warmth: 0,
+        description: '春夏装，透气凉爽，微量提升心情。',
+        iconName: 'Shirt',
+        cost: 50
+    },
+    [ItemType.WOOL_SWEATER]: {
+        id: ItemType.WOOL_SWEATER,
+        name: '羊毛衫',
+        type: 'ARMOR',
+        slot: 'BODY',
+        rarity: 'COMMON',
+        baseStats: { def: 2 },
+        warmth: 15,
+        description: '初级御寒衣物，秋冬必备。',
+        iconName: 'Shirt',
+        cost: 150
+    },
+    [ItemType.LEATHER_JACKET]: {
+        id: ItemType.LEATHER_JACKET,
+        name: '皮夹克',
+        type: 'ARMOR',
+        slot: 'BODY',
+        rarity: 'UNCOMMON',
+        baseStats: { def: 10 },
+        warmth: 20,
+        description: '防风保暖，还能提供不错的防御力。',
+        iconName: 'Shirt',
+        cost: 300
+    },
+    [ItemType.WINTER_PARKA]: {
+        id: ItemType.WINTER_PARKA,
+        name: '风雪大衣',
+        type: 'ARMOR',
+        slot: 'BODY',
+        rarity: 'RARE',
+        baseStats: { def: 5, hp: 50 },
+        warmth: 30,
+        description: '终极抗寒装备，可以在极地生存。',
+        iconName: 'Shirt',
+        cost: 800
     },
 
     // --- ACCESSORIES ---

@@ -24,4 +24,6 @@ export interface TerrainDef {
   name: string;
   buildable: boolean;
   description: string;
+  tempMod?: number; // Microclimate modifier
+  baseTemperature?: number; // Base temperature offset
 }

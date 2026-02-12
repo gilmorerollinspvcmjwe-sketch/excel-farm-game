@@ -37,69 +37,61 @@ export const RoamingAnimal: React.FC<RoamingAnimalProps> = ({ src, label, contai
     
     // Refs for timeout management to avoid leaks
     const timeoutRef = useRef<any>(null);
-    const isMounted = useRef(true);
 
     useEffect(() => {
-        isMounted.current = true;
-        
-        // STOP MOVEMENT IF NOT ROAMING
+        // Clear any existing timer on dependency change/cleanup
+        if (timeoutRef.current) clearTimeout(timeoutRef.current);
+
+        // 1. STOP LOGIC: If not roaming, ensure we stop and do nothing
         if (status !== 'ROAMING') {
             setIsMoving(false);
-            if (timeoutRef.current) clearTimeout(timeoutRef.current);
             return;
         }
 
-        const scheduleNextMove = (delay: number) => {
-            if (timeoutRef.current) clearTimeout(timeoutRef.current);
-            timeoutRef.current = setTimeout(move, delay);
-        };
-
-        const move = () => {
-            if (!isMounted.current) return;
-            if (status !== 'ROAMING') return; // Double check inside closure
-
-            // 1. Decide: Move or Stay?
-            // If currently moving, we must stop first.
-            if (isMoving) {
+        // 2. STATE MACHINE LOGIC
+        if (isMoving) {
+            // --- STATE: MOVING ---
+            // Calculate distance to current target (pos is already updated to target by the time we are here)
+            // But we need the previous pos to calculate speed? 
+            // Actually, in this logic flow, 'pos' is the TARGET. 
+            // We need to wait for the transition time (which was set previously) to finish.
+            
+            // Wait for transition to finish, then stop
+            timeoutRef.current = setTimeout(() => {
                 setIsMoving(false);
-                setTransitionTime(0);
-                // Idle for 2-6 seconds
-                scheduleNextMove(2000 + Math.random() * 4000);
-                return;
-            }
+                setTransitionTime(0); // Reset for instant turn if needed
+            }, transitionTime * 1000);
 
-            // 2. Start Moving
-            const nextX = PADDING_X + Math.random() * (100 - PADDING_X * 2);
-            const nextY = MIN_Y + Math.random() * (MAX_Y - MIN_Y);
-            
-            // Calculate distance to determine speed
-            const dx = nextX - pos.x;
-            const dy = nextY - pos.y;
-            const dist = Math.sqrt(dx*dx + dy*dy);
-            
-            // Speed: ~10% per second?
-            const speed = 5; // % per sec
-            const durationSec = Math.max(1, dist / speed);
-            
-            setFacingRight(nextX > pos.x);
-            setTransitionTime(durationSec);
-            setIsMoving(true);
-            setPos({ x: nextX, y: nextY });
+        } else {
+            // --- STATE: IDLE ---
+            // Wait for a random delay, then pick a new target and start moving
+            const idleTime = 2000 + Math.random() * 4000; // 2-6s idle
 
-            // Schedule stop after movement finishes
-            scheduleNextMove(durationSec * 1000);
-        };
+            timeoutRef.current = setTimeout(() => {
+                // Calculate new Target
+                const nextX = PADDING_X + Math.random() * (100 - PADDING_X * 2);
+                const nextY = MIN_Y + Math.random() * (MAX_Y - MIN_Y);
 
-        // Initial Kickoff (only if currently idle)
-        if (!isMoving) {
-            scheduleNextMove(Math.random() * 3000);
+                // Calculate Speed/Duration
+                const dx = nextX - pos.x;
+                const dy = nextY - pos.y;
+                const dist = Math.sqrt(dx*dx + dy*dy);
+                const speed = 5; // % per sec
+                const durationSec = Math.max(1, dist / speed);
+
+                // Update State -> Triggers Re-render -> Triggers Effect(isMoving=true)
+                setFacingRight(nextX > pos.x);
+                setTransitionTime(durationSec);
+                setPos({ x: nextX, y: nextY });
+                setIsMoving(true);
+
+            }, idleTime);
         }
 
         return () => {
-            isMounted.current = false;
             if (timeoutRef.current) clearTimeout(timeoutRef.current);
         };
-    }, [isMoving, pos, containerW, containerH, status]); // Dependencies include status
+    }, [isMoving, status, containerW, containerH, seed]); // Removed 'pos' from dep array to avoid loop during calculation, but 'pos' is stable in idle block
 
     // Dynamic Z-Index based on Y (simple depth sort)
     // Higher Y (lower on screen) = Higher Z

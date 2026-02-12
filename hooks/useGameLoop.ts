@@ -1,3 +1,4 @@
+
 import { useState, useRef, useEffect } from 'react';
 import { GameState, EnvironmentState, LogEntry, CellType, ItemType, TransitionStage, SoilState, SeasonalStats } from '../types';
 import * as FarmingSystem from '../systems/farmingSystem';
@@ -11,6 +12,7 @@ import { processDailyExpeditions } from '../systems/rpg/expeditionSystem';
 import { generateNewspaperContent } from '../services/geminiService';
 import { evaluateWorkerTriggers, processSocialNetwork } from '../systems/narrativeSystem';
 import { createEffect } from '../systems/actions/utils';
+import { generateMerchant } from '../systems/merchantSystem';
 
 export function useGameLoop(
     state: GameState,
@@ -171,7 +173,39 @@ export function useGameLoop(
             });
         }
 
-        // 10. Seasonal Report & Stats
+        // 10. MERCHANT LIFECYCLE (NEW)
+        let currentMerchant = nextState.merchant;
+        
+        // Departure
+        if (currentMerchant) {
+            if (nextDay >= currentMerchant.departDay) {
+                newDayLogs.push({
+                    id: `merchant-depart-${nextDay}`,
+                    timestamp: `第 ${nextDay} 天`,
+                    message: `商人 ${currentMerchant.name} 离开了农场。`,
+                    type: 'system',
+                    severity: 'normal'
+                });
+                currentMerchant = null;
+            }
+        }
+
+        // Arrival (if empty) - 30% chance per day if no merchant
+        if (!currentMerchant) {
+            if (Math.random() < 0.3) {
+                 currentMerchant = generateMerchant(nextState.environment.currentSeason, nextDay);
+                 newDayLogs.push({
+                    id: `merchant-arrive-${nextDay}`,
+                    timestamp: `第 ${nextDay} 天`,
+                    message: `新的商人 ${currentMerchant.name} (${currentMerchant.type}) 到达了集市！`,
+                    type: 'system',
+                    severity: 'success'
+                });
+            }
+        }
+        nextState.merchant = currentMerchant;
+
+        // 11. Seasonal Report & Stats
         const isNewSeason = environmentState.currentSeason !== prev.environment.currentSeason;
         let showReport = prev.showReport;
         let seasonalStartGold = prev.seasonalStartGold;
@@ -229,7 +263,7 @@ export function useGameLoop(
             });
         }
 
-        // 11. Final Assembly
+        // 12. Final Assembly
         const flatGrid = newGrid?.flat() || [];
         const hasBase = flatGrid.some(c => c.type === CellType.CAMP && c.ownerId === prev.playerId);
         const ownedLand = flatGrid.filter(c => c.ownerId === prev.playerId).length;
@@ -254,7 +288,7 @@ export function useGameLoop(
         nextState = QuestSystem.checkQuestProgress(nextState, { type: 'HAVE', targetId: 'WATER', amount: hasWater });
         nextState = QuestSystem.checkQuestProgress(nextState, { type: 'HAVE_TILLED_SOIL' as any, targetId: 'FARM', amount: tilledLand });
 
-        // 12. Auto Save
+        // 13. Auto Save
         if (!prev.network.isConnected && prev.userEmail && prev.playerId) {
             SaveService.saveGameToCloud(prev.playerId, nextState).then(res => {
                 if (!res.success) console.error("Auto-save failed", res.error);

@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { GamePhase, SeasonType, CellType } from './types';
 import { useGameState } from './hooks/useGameState';
@@ -27,6 +28,8 @@ import { ShareModal } from './components/ui/ShareModal';
 import { TutorialOverlay } from './components/ui/TutorialOverlay'; 
 import { DayTransitionOverlay } from './components/ui/DayTransitionOverlay'; 
 import { InterviewModal } from './components/ui/InterviewModal';
+import { WorkerSelectionModal } from './components/ui/WorkerSelectionModal';
+import { CheatMenu } from './components/ui/CheatMenu'; // NEW IMPORT
 import { loadGameConfig } from './services/configService';
 import { onAuthStateChange } from './services/authService'; 
 import { Loader2 } from 'lucide-react';
@@ -47,6 +50,7 @@ export default function App() {
     handleSpawnSelect,
     handleUnlockTech,
     handleAssignWorker,
+    cancelAssignWorker,
     handleRecruitWorker,
     handleNextDay,
     handleBuyItem,
@@ -95,6 +99,7 @@ export default function App() {
     publicRooms,
     lastSession,
     handleCraft,
+    handleCancelCraft, // Added Handler
     handleClaimQuest, 
     handleRenameAnimal,
     handleTrainWorker,
@@ -104,6 +109,7 @@ export default function App() {
     handleUpgrade,
     handleAssist, 
     handleAllocateAttribute,
+    handleRemoveWorker, 
     handleLikePost, 
     handleReadPosts, 
     handlePostComment, 
@@ -116,7 +122,18 @@ export default function App() {
     setOverlayMode,
     addLog, 
     setState,
-    transitionStage 
+    transitionStage,
+    handleCopy,
+    handlePaste,
+    // Cheat Handlers
+    toggleCheatMenu,
+    toggleInfiniteStamina,
+    handleCheatAddItem,
+    handleCheatAddResource,
+    handleRevealMap,
+    handleCheatUnlockAllTech,
+    handleCheatSetDay,
+    handleCheatSetWeather
   } = useGameState();
 
   const [activeView, setActiveView] = useState<SheetView | 'STAFF'>('MAP'); 
@@ -143,17 +160,26 @@ export default function App() {
               const isInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA';
               
               if (!isInput) {
-                  if (state.showReport || showQuestLog || showShareModal || state.tutorial.isActive) {
+                  if (state.showReport || showQuestLog || showShareModal || state.tutorial.isActive || state.cheatMode.uiOpen) {
                       return; 
                   }
                   setShowBossMode(true);
+              }
+          }
+
+          // Toggle Cheat Menu
+          if (e.key.toLowerCase() === 'u' && state.cheatMode.enabled) {
+              const target = e.target as HTMLElement;
+              const isInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA';
+              if (!isInput) {
+                  toggleCheatMenu();
               }
           }
       };
 
       window.addEventListener('keydown', handleGlobalKeyDown);
       return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [showBossMode, state.showReport, showQuestLog, showShareModal, state.tutorial.isActive]);
+  }, [showBossMode, state.showReport, showQuestLog, showShareModal, state.tutorial.isActive, state.cheatMode.enabled, state.cheatMode.uiOpen, toggleCheatMenu]);
 
   useEffect(() => {
       if (state.gamePhase === GamePhase.MAIN_MENU) {
@@ -176,7 +202,7 @@ export default function App() {
           const canvas = await html2canvas(target, {
               useCORS: true,
               ignoreElements: (element) => {
-                  return element.classList.contains('z-[100]') || element.classList.contains('z-[200]') || element.classList.contains('z-[9999]');
+                  return element.classList.contains('z-[100]') || element.classList.contains('z-[200]') || element.classList.contains('z-[9999]') || element.classList.contains('z-[99999]');
               }
           });
           setScreenshotUrl(canvas.toDataURL('image/png'));
@@ -324,6 +350,21 @@ export default function App() {
       
       {showBossMode && <BossModeOverlay />}
       
+      {/* Cheat Menu Overlay */}
+      {state.cheatMode.uiOpen && (
+          <CheatMenu 
+              state={state}
+              onClose={toggleCheatMenu}
+              onAddItem={handleCheatAddItem}
+              onAddResource={handleCheatAddResource}
+              onToggleInfiniteStamina={toggleInfiniteStamina}
+              onRevealMap={handleRevealMap}
+              onUnlockAllTech={handleCheatUnlockAllTech}
+              onSetDay={handleCheatSetDay}
+              onSetWeather={handleCheatSetWeather}
+          />
+      )}
+      
       {/* Day Transition Overlay */}
       <DayTransitionOverlay stage={transitionStage} day={state.day} />
 
@@ -457,6 +498,7 @@ export default function App() {
               hasPendingRewards={hasPendingRewards}
               activeQuests={activeQuests} 
               weather={state.environment.currentWeather}
+              season={state.environment.currentSeason} // PASS SEASON HERE
               zones={state.zones}
               playerId={state.playerId}
               activeEffects={state.activeEffects}
@@ -475,7 +517,10 @@ export default function App() {
               workers={state.workers}
               candidates={state.candidates}
               manualRefreshCount={state.tavernManualRefreshCount}
+              merchant={state.merchant} 
+              currentDay={state.day}
               onAssignWorker={handleAssignWorker}
+              onRemoveWorker={handleRemoveWorker} 
               onRecruitWorker={handleRecruitWorker}
               onHireWorker={handleHireWorker}
               onInvestigateCandidate={handleInvestigateCandidate} 
@@ -491,6 +536,7 @@ export default function App() {
               onBatchBuyLand={handleBatchBuyLand}
               onSetPreferredSeed={handleSetPreferredSeed}
               onCraft={handleCraft}
+              onCancelCraft={handleCancelCraft} // Passed here
               onSplit={handleSplit}
               onRenameAnimal={handleRenameAnimal}
               onTrainWorker={handleTrainWorker}
@@ -644,6 +690,17 @@ export default function App() {
               onClose={cancelInterview}
               onHire={confirmHireWorker}
               onReject={cancelInterview}
+          />
+      )}
+
+      {/* Worker Selection Modal */}
+      {state.targetAssignmentCellId && (
+          <WorkerSelectionModal 
+              isOpen={true}
+              onClose={cancelAssignWorker}
+              onSelect={(workerId) => handleAssignWorker(state.targetAssignmentCellId!, workerId)}
+              workers={state.workers.filter(w => !w.assignedCellId && w.status === 'ACTIVE')}
+              targetBuildingType={state.grid.flat().find(c => c.id === state.targetAssignmentCellId)?.type}
           />
       )}
 

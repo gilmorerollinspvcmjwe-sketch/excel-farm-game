@@ -1,3 +1,4 @@
+
 import React, { useCallback, useState } from 'react';
 import { GameState, ItemType, LogEntry, WorkerData, CellData, WorkerEquipment, BaseStats, CellType } from '../types';
 import * as WorkerSystem from '../systems/workerSystem';
@@ -5,7 +6,7 @@ import * as NetworkSystem from '../systems/networkSystem';
 import * as QuestSystem from '../systems/questSystem';
 import { equipItem, unequipItem } from '../systems/rpg/equipmentSystem';
 import { learnSkill } from '../systems/rpg/trainingSystem';
-import { generateWorkerResume } from '../services/geminiService';
+import { generateWorkerResume, generateInterviewScript } from '../services/geminiService';
 import { EQUIPMENT_DEFS } from '../data/equipment'; // Import for name lookup
 
 export function useWorkerManager(
@@ -233,10 +234,16 @@ export function useWorkerManager(
 
     }, [state.workers, state.aiProvider, setState, addLog, syncNetworkWorker]);
 
-    const handleAssignWorker = useCallback((cellId: string) => {
-        const result = WorkerSystem.toggleWorkerAssignment(state, cellId);
+    // Updated: Accept explicit workerId to assign specific worker
+    const handleAssignWorker = useCallback((cellId: string, workerId?: string) => {
+        if (!workerId) {
+            setState(prev => ({ ...prev, targetAssignmentCellId: cellId }));
+            return;
+        }
+
+        const result = WorkerSystem.assignWorkerToCell(state, cellId, workerId);
         if (result.success) {
-            setState(result.newState);
+            setState(prev => ({ ...result.newState, targetAssignmentCellId: null })); // Clear modal target
             addLog(result.message, { severity: 'success' });
             
             const allCells = result.newState.grid?.flat() || [];
@@ -251,6 +258,10 @@ export function useWorkerManager(
         }
     }, [state, setState, addLog, syncNetworkCell, syncNetworkWorker]);
 
+    const cancelAssignWorker = useCallback(() => {
+        setState(prev => ({ ...prev, targetAssignmentCellId: null }));
+    }, [setState]);
+
     // NEW: Remove specific worker
     const handleRemoveWorker = useCallback((workerId: string) => {
         const result = WorkerSystem.removeWorkerFromCell(state, workerId);
@@ -260,13 +271,11 @@ export function useWorkerManager(
             
             const worker = result.newState.workers.find(w => w.id === workerId);
             if (worker) syncNetworkWorker(worker);
-            // Cell sync is implicitly handled if cell state changed, but let's be safe
-            // We need to know which cell changed.
-            // The worker was removed, so we check OLD state
-            const oldWorker = state.workers.find(w => w.id === workerId);
-            if (oldWorker && oldWorker.assignedCellId) {
+            
+            // Sync cell using returned removedCellId for accuracy
+            if (result.removedCellId) {
                 const allCells = result.newState.grid?.flat() || [];
-                const cellX = allCells.find(c => c.id === oldWorker.assignedCellId);
+                const cellX = allCells.find(c => c.id === result.removedCellId);
                 if (cellX) syncNetworkCell(cellX);
             }
         } else {
@@ -493,6 +502,7 @@ export function useWorkerManager(
         handleInvestigateWorker,
         handleGenerateAllResumes,
         handleAssignWorker,
+        cancelAssignWorker, // Export
         handleRemoveWorker, 
         handleAssignResident,
         handleEvictResident,

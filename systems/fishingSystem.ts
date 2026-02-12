@@ -1,36 +1,10 @@
 
 import { 
-    CellData, CellType, ItemType, FishingData, WeatherType, SeasonType 
+    CellData, CellType, ItemType, FishingData, WeatherType, SeasonType, TerrainType 
 } from '../types';
 import { ITEMS } from '../data/items';
-
-// Configuration for Fishing
-export const BAIT_STATS: Record<string, { duration: number; catchRates: Record<string, number> }> = {
-    [ItemType.DOUGH_BAIT]: {
-        duration: 1, // Fast
-        catchRates: {
-            [ItemType.GRASS_CARP]: 0.7,
-            [ItemType.BASS]: 0.2,
-            'JUNK': 0.1
-        }
-    },
-    [ItemType.WORM_BAIT]: {
-        duration: 2, // Medium
-        catchRates: {
-            [ItemType.BASS]: 0.6,
-            [ItemType.GRASS_CARP]: 0.3,
-            [ItemType.CRAB]: 0.1
-        }
-    },
-    [ItemType.STINKY_BAIT]: {
-        duration: 3, // Slow
-        catchRates: {
-            [ItemType.CRAB]: 0.5,
-            [ItemType.BASS]: 0.3,
-            [ItemType.GRASS_CARP]: 0.2
-        }
-    }
-};
+import { TERRAINS } from '../data/gameData';
+import { calculateTemperature } from './environmentSystem';
 
 export const initializeFishingHut = (): FishingData => ({
     activeBait: null,
@@ -52,8 +26,12 @@ export const applyBait = (cell: CellData, baitType: ItemType): { success: boolea
         return { success: false, newCell: cell, message: "捕鱼屋正在工作中或已有渔获。" };
     }
 
-    const baitStat = BAIT_STATS[baitType];
-    if (!baitStat) return { success: false, newCell: cell, message: "无效的诱饵。" };
+    const itemDef = ITEMS[baitType];
+    if (!itemDef || !itemDef.baitConfig) {
+        return { success: false, newCell: cell, message: "无效的诱饵。" };
+    }
+    
+    const baitStat = itemDef.baitConfig;
 
     const newCell = {
         ...cell,
@@ -65,14 +43,16 @@ export const applyBait = (cell: CellData, baitType: ItemType): { success: boolea
         }
     };
 
-    return { success: true, newCell, message: `投放了 ${ITEMS[baitType].name}，开始等待上钩。` };
+    return { success: true, newCell, message: `投放了 ${itemDef.name}，开始等待上钩。` };
 };
 
 /**
  * Determine catch result based on bait probabilities
  */
 const rollCatch = (baitType: ItemType): ItemType | null => {
-    const stats = BAIT_STATS[baitType];
+    const itemDef = ITEMS[baitType];
+    const stats = itemDef?.baitConfig;
+    
     if (!stats) return ItemType.GRASS_CARP; // Fallback
 
     const rand = Math.random();
@@ -115,10 +95,27 @@ export const updateFishingCells = (
         return count;
     };
 
+    const baseAmbient = calculateTemperature(season, weather);
+
     for (let r = 0; r < newGrid.length; r++) {
         for (let c = 0; c < newGrid[0].length; c++) {
             const cell = newGrid[r][c];
             if (cell.type !== CellType.FISHING_HUT || !cell.fishingData || !cell.fishingData.isFishing) continue;
+            
+            // Calculate Local Temp
+            const terrainMod = TERRAINS[cell.terrain]?.baseTemperature || 0;
+            const localTemp = baseAmbient + terrainMod;
+
+            // --- THERMAL CHECKS ---
+            if (localTemp < 0) {
+                 // FROZEN
+                 continue; // Pause progress
+            }
+            // HEAT_WAVE Check: Dry or > 35C
+            if (weather === WeatherType.HEAT_WAVE || localTemp > 35) {
+                 // DRY
+                 continue; // Pause progress
+            }
 
             const fd = cell.fishingData;
             
@@ -134,13 +131,7 @@ export const updateFishingCells = (
 
             // 2. Weather Synergy
             if (weather === WeatherType.RAIN) progress += 1; // Rain speeds up
-            if (weather === WeatherType.DROUGHT) progress = 0; // Drought stops fishing
             
-            // 3. Winter Freeze (Only Stinky Bait/Crabs work efficiently, others slow)
-            if (season === SeasonType.WINTER && fd.activeBait !== ItemType.STINKY_BAIT) {
-                progress = 0.5; // Slow down
-            }
-
             // Apply Progress
             fd.catchTimer -= progress;
 

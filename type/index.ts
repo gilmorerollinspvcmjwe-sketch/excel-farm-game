@@ -8,6 +8,7 @@ export * from './state';
 export * from './quests';
 export * from './rpg';
 export * from './narrative';
-export * from './social'; // New Export
+export * from './social';
+export * from './merchant'; // New Export
 
 export type TransitionStage = 'IDLE' | 'TEARING' | 'COMPUTING' | 'FINISHING';

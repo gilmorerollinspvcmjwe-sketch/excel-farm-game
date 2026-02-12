@@ -18,11 +18,15 @@ const serializeState = (state: GameState) => {
         quests: state.quests,
         completedQuestIds: state.completedQuestIds,
 
+        // Merchant (NEW)
+        merchant: state.merchant,
+
         mapConfig: state.mapConfig,
         hasBase: state.hasBase,
         environment: state.environment,
         activeEffects: [], // Reset effects on load
         zones: state.zones,
+        social: state.social // Save social state (posts/follows)
         // We do NOT save: gamePhase, selectedCells, clipboard, network state
     };
 };

@@ -1,3 +1,4 @@
+
 import { GamePhase, CellType, ToolType, ItemType, AIProvider, MapOverlay } from './enums';
 import { CellData, ZoneData } from './buildings';
 import { ResourceState } from './items';
@@ -6,6 +7,7 @@ import { QuestInstance } from './quests';
 import { MapConfig } from './map';
 import { Expedition } from './rpg';
 import { SocialState } from './social';
+import { Merchant } from './merchant'; // New Import
 
 export interface ClipboardContent {
     width: number;
@@ -24,6 +26,12 @@ export interface TutorialState {
     isComplete: boolean;
 }
 
+export interface CheatState {
+    enabled: boolean;
+    uiOpen: boolean;
+    infiniteStamina: boolean;
+}
+
 export interface GameState {
   grid: CellData[][];
   resources: ResourceState;
@@ -39,26 +47,33 @@ export interface GameState {
   selectedTool: ToolType;
   selectedSeed: ItemType | null; 
   selectedBuilding: CellType | null; 
-  movingSourceId: string | null; // NEW: Track source for relocation
+  movingSourceId: string | null; 
   mapConfig: MapConfig;
   hasBase: boolean; 
   workers: WorkerData[];
   candidates: WorkerData[];
   lastTavernRefreshDay: number;
-  tavernManualRefreshCount: number; // NEW: Track manual refreshes for pricing
+  tavernManualRefreshCount: number; 
   
-  // --- RECRUITMENT (GLOBALIZED) ---
-  interviewTarget: WorkerData | null; // Globalize this for Modal reliability
+  // --- RECRUITMENT ---
+  interviewTarget: WorkerData | null; 
+  targetAssignmentCellId: string | null; 
 
   // --- QUEST SYSTEM ---
   quests: QuestInstance[]; 
   completedQuestIds: string[]; 
 
-  // --- RPG SYSTEM (NEW) ---
+  // --- RPG SYSTEM ---
   activeExpeditions: Expedition[];
 
-  // --- SOCIAL SYSTEM (NEW) ---
+  // --- SOCIAL SYSTEM ---
   social: SocialState;
+
+  // --- MERCHANT SYSTEM ---
+  merchant: Merchant | null; // NEW FIELD
+
+  // --- CHEAT SYSTEM ---
+  cheatMode: CheatState;
 
   network: NetworkState;
   activeMods: AIModPack[];
@@ -82,6 +97,6 @@ export interface GameState {
       stats: SeasonalStats;
   };
 
-  // --- NEW: TUTORIAL STATE ---
+  // --- TUTORIAL STATE ---
   tutorial: TutorialState;
 }

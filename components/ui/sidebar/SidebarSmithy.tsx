@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { CellData, ResourceState, CellType, WorkerData } from '../../../types';
 import { BUILDINGS } from '../../../data/gameData';
-import { Anvil, ArrowRight, ArrowUpCircle, Move, Trash2, Hammer, Zap, Clock, Users, UserPlus, MinusCircle, UserMinus } from 'lucide-react';
+import { Anvil, ArrowRight, ArrowUpCircle, Move, Trash2, Hammer, Zap, UserPlus, X, Ban } from 'lucide-react';
 import { Avatar } from '../Avatar';
 
 interface SidebarSmithyProps {
@@ -10,16 +10,17 @@ interface SidebarSmithyProps {
     resources: ResourceState;
     workers: WorkerData[];
     onAssignWorker: (cellId: string) => void;
-    onRemoveWorker?: (workerId: string) => void; // Added
+    onRemoveWorker?: (workerId: string) => void;
     playerId: string;
     onUpgrade?: () => void;
     onRelocate?: () => void;
     onDemolish?: () => void;
     onEnter?: () => void;
     onAssist?: () => void;
+    onCancelCraft?: () => void; // New Prop
 }
 
-export const SidebarSmithy: React.FC<SidebarSmithyProps> = ({ cell, resources, workers, onAssignWorker, onRemoveWorker, playerId, onUpgrade, onRelocate, onDemolish, onEnter, onAssist }) => {
+export const SidebarSmithy: React.FC<SidebarSmithyProps> = ({ cell, resources, workers, onAssignWorker, onRemoveWorker, playerId, onUpgrade, onRelocate, onDemolish, onEnter, onAssist, onCancelCraft }) => {
     const def = BUILDINGS[CellType.SMITHY];
     const level = cell.level || 1;
     const isMaxLevel = level >= 3;
@@ -37,7 +38,7 @@ export const SidebarSmithy: React.FC<SidebarSmithyProps> = ({ cell, resources, w
         }
     }
 
-    const canAfford = resources.gold >= upgradeCost.gold && resources.wood >= upgradeCost.wood;
+    const canAffordUpgrade = resources.gold >= upgradeCost.gold && resources.wood >= upgradeCost.wood;
 
     // Processing State
     const isProcessing = cell.processingData?.isWorking;
@@ -56,58 +57,72 @@ export const SidebarSmithy: React.FC<SidebarSmithyProps> = ({ cell, resources, w
 
     return (
         <div className="flex flex-col h-full bg-slate-50">
-            {/* Header */}
-            <div className="p-4 border-b border-slate-200 bg-slate-100 flex items-center justify-between text-slate-800 shadow-sm">
+            {/* 1. Header */}
+            <div className="p-3 border-b border-slate-200 bg-slate-100 flex items-center justify-between text-slate-800 shadow-sm shrink-0">
                 <div className="flex items-center gap-2 font-bold"><Anvil size={18}/> 铁匠铺 <span className="text-xs bg-slate-200 px-1.5 rounded border border-slate-300">Lv.{level}</span></div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
-                
-                {/* WORKER PANEL */}
-                <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-sm">
-                    <div className="flex justify-between items-center mb-2">
-                        <span className="font-bold text-gray-700 flex items-center gap-1 text-xs"><Users size={12}/> 铁匠分配</span>
-                        <span className="text-[10px] text-gray-500">{assignedWorkers.length} / {workerCapacity}</span>
-                    </div>
-
-                    <div className="space-y-2 mb-2">
-                        {assignedWorkers.length > 0 ? (
-                            assignedWorkers.map(w => (
-                                <div key={w.id} className="flex justify-between items-center bg-slate-100 p-2 rounded border border-slate-200 shadow-sm">
-                                    <div className="flex items-center gap-2">
-                                        <Avatar worker={w} size={24} className="bg-white"/>
-                                        <div className="flex flex-col">
-                                            <span className="font-bold text-blue-700 text-[10px]">{w.name}</span>
-                                            <span className="text-[9px] text-gray-400">Lv.{w.rpg?.level || 1}</span>
-                                        </div>
-                                    </div>
-                                    {isOwner && onRemoveWorker && (
-                                        <button 
-                                            onClick={() => onRemoveWorker(w.id)} 
-                                            className="text-red-500 hover:bg-red-50 p-1 rounded transition-colors" 
-                                            title="调离岗位"
-                                        >
-                                            <UserMinus size={14}/>
-                                        </button>
-                                    )}
-                                </div>
-                            ))
-                        ) : (
-                            <div className="text-center text-gray-300 italic text-[10px] py-1">暂无铁匠</div>
-                        )}
-                    </div>
-
-                    <button 
-                        onClick={() => onAssignWorker(cell.id)}
-                        disabled={!isOwner || !canAddWorker || workers.filter(w => !w.assignedCellId).length === 0}
-                        className={`w-full py-1.5 rounded text-[10px] border flex justify-center items-center gap-2 font-bold transition-all
-                            ${isOwner && canAddWorker && workers.filter(w => !w.assignedCellId).length > 0 ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-sm' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}
-                        `}
+            {/* 2. Compact Toolbar */}
+            {isOwner && (
+                <div className="flex items-center justify-end gap-1 p-1 border-b border-slate-100 bg-slate-50/50 shrink-0">
+                    <button
+                        onClick={onUpgrade}
+                        disabled={isMaxLevel || !canAffordUpgrade}
+                        className={`p-1.5 rounded transition-all flex items-center gap-1 ${isMaxLevel ? 'text-gray-300' : (canAffordUpgrade ? 'text-slate-700 hover:bg-white hover:shadow-sm' : 'text-gray-400')}`}
+                        title={isMaxLevel ? "已满级" : `升级: $${upgradeCost.gold} 🪵${upgradeCost.wood}`}
                     >
-                        <UserPlus size={12}/> {canAddWorker ? (isOwner ? `分配空闲员工` : '仅限主人操作') : '人手已满'}
+                        <ArrowUpCircle size={14}/>
+                    </button>
+                    <button
+                        onClick={onRelocate}
+                        className="p-1.5 rounded text-blue-600 hover:bg-white hover:shadow-sm transition-all"
+                        title="搬迁"
+                    >
+                        <Move size={14}/>
+                    </button>
+                    <button 
+                        onClick={onDemolish}
+                        className="p-1.5 rounded text-red-500 hover:bg-white hover:shadow-sm transition-all"
+                        title="拆除"
+                    >
+                        <Trash2 size={14}/>
                     </button>
                 </div>
+            )}
 
+            {/* 3. Horizontal Worker Row */}
+            <div className="flex items-center gap-2 p-2 border-b border-slate-100 bg-white overflow-x-auto no-scrollbar shrink-0 min-h-[50px]">
+                {assignedWorkers.length > 0 ? (
+                    assignedWorkers.map(w => (
+                        <div key={w.id} className="relative group shrink-0">
+                            <Avatar worker={w} size={32} className="bg-slate-50 border border-slate-100"/>
+                            {isOwner && onRemoveWorker && (
+                                <button 
+                                    onClick={() => onRemoveWorker(w.id)}
+                                    className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-sm z-10 hover:scale-110"
+                                    title="撤回"
+                                >
+                                    <X size={10}/>
+                                </button>
+                            )}
+                        </div>
+                    ))
+                ) : (
+                    <span className="text-[10px] text-gray-300 italic pl-1">暂无铁匠</span>
+                )}
+
+                {isOwner && canAddWorker && (
+                    <button 
+                        onClick={() => onAssignWorker(cell.id)}
+                        className="w-8 h-8 rounded-full border-2 border-dashed border-slate-300 flex items-center justify-center text-slate-400 hover:border-slate-500 hover:text-slate-600 hover:bg-slate-50 transition-all shrink-0"
+                        title="指派铁匠"
+                    >
+                        <UserPlus size={14}/>
+                    </button>
+                )}
+            </div>
+
+            <div className="flex-1 overflow-hidden flex flex-col p-3 gap-3">
                 {/* PROCESSING STATUS */}
                 {isProcessing ? (
                     <div className="bg-white border-2 border-blue-300 rounded-lg p-4 shadow-md animate-in fade-in zoom-in-95">
@@ -133,58 +148,47 @@ export const SidebarSmithy: React.FC<SidebarSmithyProps> = ({ cell, resources, w
                         >
                             <Zap size={14} className="fill-yellow-300 text-yellow-300"/> 协助锻造 (-5⚡)
                         </button>
+
+                        {onCancelCraft && (
+                            <button
+                                onClick={onCancelCraft}
+                                className="w-full mt-2 py-1 bg-white border border-red-200 text-red-500 rounded text-[10px] font-bold hover:bg-red-50 flex items-center justify-center gap-1 transition-all"
+                            >
+                                <Ban size={12}/> 取消制作 (返还材料)
+                            </button>
+                        )}
                     </div>
                 ) : (
                     /* Default Info Card */
-                    <div className="bg-white p-4 rounded-lg border border-slate-200 shadow-sm text-center">
-                        <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-3 border-2 border-slate-200">
-                            <Hammer size={32} className="text-slate-600"/>
+                    <div className="flex-1 flex flex-col items-center justify-center">
+                        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm text-center max-w-[240px]">
+                            <div className="w-20 h-20 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4 border-4 border-white shadow-inner">
+                                <Hammer size={40} className="text-slate-600 opacity-80"/>
+                            </div>
+                            <h3 className="font-bold text-slate-700 mb-2">装备锻造中心</h3>
+                            <p className="text-xs text-slate-500 mb-6 leading-relaxed">
+                                在这里打造武器、护甲和工具，<br/>为探险队提供强力支援。
+                            </p>
+                            
+                            <button 
+                                onClick={onEnter}
+                                className="w-full py-3 bg-slate-800 text-white rounded-lg font-bold text-xs hover:bg-slate-700 flex items-center justify-center gap-2 shadow-lg hover:shadow-slate-300/50 transition-all active:scale-95"
+                            >
+                                进入锻造台 <ArrowRight size={14}/>
+                            </button>
                         </div>
-                        <h3 className="font-bold text-slate-700 mb-1">装备锻造中心</h3>
-                        <p className="text-xs text-slate-500 mb-4">打造武器、护甲以武装你的探险队。</p>
-                        
-                        <button 
-                            onClick={onEnter}
-                            className="w-full py-2 bg-slate-800 text-white rounded font-bold text-xs hover:bg-slate-700 flex items-center justify-center gap-2 shadow-md transition-all active:scale-95"
-                        >
-                            进入锻造台 <ArrowRight size={14}/>
-                        </button>
                     </div>
                 )}
 
-                <div className="bg-slate-100 p-3 rounded-lg border border-slate-200 text-xs text-slate-500">
-                    <div className="font-bold text-slate-700 mb-1">设施加成</div>
-                    <ul className="list-disc list-inside space-y-1">
-                        <li>解锁更高级的图纸 (Lv.{level})</li>
-                        <li>减少锻造体力消耗</li>
-                    </ul>
-                </div>
-            </div>
-
-            {/* Footer Actions */}
-            <div className="border-t border-slate-200 p-4 bg-slate-100 space-y-2">
-                <div className="grid grid-cols-2 gap-2">
-                    <button
-                        onClick={onUpgrade}
-                        disabled={isMaxLevel || !canAfford}
-                        className="py-2 bg-white border border-slate-300 text-slate-700 rounded font-bold text-[10px] hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1"
-                        title={isMaxLevel ? "已满级" : `升级消耗: $${upgradeCost.gold}, 🪵${upgradeCost.wood}`}
-                    >
-                        <ArrowUpCircle size={12}/> {isMaxLevel ? "已满级" : "升级"}
-                    </button>
-                    <button
-                        onClick={onRelocate}
-                        className="py-2 bg-white border border-blue-300 text-blue-700 rounded font-bold text-[10px] hover:bg-blue-50 flex items-center justify-center gap-1"
-                    >
-                        <Move size={12}/> 搬迁
-                    </button>
-                </div>
-                <button 
-                    onClick={onDemolish}
-                    className="w-full py-2 bg-white border border-red-300 text-red-600 rounded font-bold text-[10px] hover:bg-red-50 flex items-center justify-center gap-1"
-                >
-                    <Trash2 size={12}/> 拆除建筑
-                </button>
+                {!isProcessing && (
+                    <div className="bg-slate-100 p-3 rounded-lg border border-slate-200 text-xs text-slate-500 shrink-0">
+                        <div className="font-bold text-slate-700 mb-1">设施加成</div>
+                        <ul className="list-disc list-inside space-y-1">
+                            <li>解锁更高级的图纸 (Lv.{level})</li>
+                            <li>减少锻造体力消耗</li>
+                        </ul>
+                    </div>
+                )}
             </div>
         </div>
     );

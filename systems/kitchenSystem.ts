@@ -2,6 +2,7 @@
 import { ResourceState, ItemType } from '../types';
 import { RECIPES } from '../data/recipes';
 import { ITEMS } from '../data/items';
+import { EQUIPMENT_DEFS } from '../data/equipment';
 import { addToInventory, consumeFromInventory } from './actions/utils';
 
 export interface CraftingResult {
@@ -26,9 +27,19 @@ export const canCraftRecipe = (recipeId: string, resources: ResourceState): { al
     }
 
     // Check Output Storage
-    // Recipe output is 1 unit usually, but check capacity
-    if (resources.storageUsed + 1 > resources.storageCapacity) {
-        missing.push("仓库已满");
+    // FIX: Distinguish between Equipment (Vault) and Generic Items (Storage)
+    const isEquipment = !!EQUIPMENT_DEFS[recipe.outputItemId];
+    
+    if (isEquipment) {
+        // Check Equipment Vault Capacity (Hardcoded 50 for now, same as reducer limit)
+        if (resources.equipment.length >= 50) {
+            missing.push("装备库已满 (50/50)");
+        }
+    } else {
+        // Check General Storage
+        if (resources.storageUsed + 1 > resources.storageCapacity) {
+            missing.push("仓库已满");
+        }
     }
 
     return { allowed: missing.length === 0, missing };
@@ -53,17 +64,11 @@ export const craftRecipe = (recipeId: string, resources: ResourceState): Craftin
         if (consumeRes.success) {
             currentRes = consumeRes.newResources;
         } else {
-            // Should not happen if check passed, but safety fallback
             return { success: false, newResources: resources, message: "库存同步错误" };
         }
     }
 
     // 2. Add Output
-    // Check if output item exists in ITEMS registry, if not, we rely on registerRecipe having added a placeholder or dynamic handling
-    // For now assume ITEMS has it or we handle it gracefully?
-    // In Step 1 we mapped recipes but maybe didn't strictly add to ITEMS if Supabase didn't have them. 
-    // Let's assume they exist.
-    
     const outputItemName = ITEMS[recipe.outputItemId]?.name || "未知料理";
     const addRes = addToInventory(currentRes, recipe.outputItemId, 1);
     

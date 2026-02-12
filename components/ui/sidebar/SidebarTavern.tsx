@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import { WorkerData, ResourceState, WorkerRarity } from '../../../types';
 import { TRAITS, PERSONALITY_DEFS } from '../../../data/traits';
@@ -8,8 +9,8 @@ import { TAVERN_RATES } from '../../../systems/workers/workerManager';
 interface SidebarTavernProps {
     candidates: WorkerData[];
     resources: ResourceState;
-    manualRefreshCount?: number; // Added
-    onRecruitWorker?: () => void; // Added
+    manualRefreshCount?: number; 
+    onRecruitWorker?: () => void; 
     onHireWorker?: (candidate: WorkerData) => void; 
     onInvestigateCandidate?: (id: string) => void; 
     onUpgrade?: () => void;
@@ -62,12 +63,52 @@ export const SidebarTavern: React.FC<SidebarTavernProps> = ({
     // Calc Dynamic Refresh Cost
     const currentRefreshCost = 500 * Math.pow(2, manualRefreshCount);
     const canAffordRefresh = resources.gold >= currentRefreshCost;
+    
+    // Affordable upgrade check
+    const canAffordUpgrade = upgradeCost && resources.gold >= upgradeCost.gold && resources.wood >= upgradeCost.wood;
 
     return (
         <div className="flex flex-col h-full bg-amber-50">
-            {/* Header */}
-            <div className="p-4 border-b border-amber-200 bg-amber-100/50 flex items-center justify-between text-amber-900 shadow-sm">
+            {/* 1. Header */}
+            <div className="p-3 border-b border-amber-200 bg-amber-100/50 flex items-center justify-between text-amber-900 shadow-sm shrink-0">
                 <div className="flex items-center gap-2 font-bold"><Beer size={18}/> 猎头酒馆 <span className="text-xs bg-amber-200 px-1.5 rounded border border-amber-300">Lv.{tavernLevel}</span></div>
+            </div>
+
+            {/* 2. Admin Toolbar */}
+            <div className="flex items-center justify-between p-1 border-b border-amber-200 bg-amber-50/50 shrink-0 min-h-[36px]">
+                 {/* Upgrade Hint (Restored) */}
+                <div className="px-2">
+                    {upgradeCost && !isMaxLevel && (
+                        <div className="text-[9px] text-amber-600/80 italic flex items-center gap-1 animate-pulse">
+                            <Sparkles size={10}/> 下一级解锁更高品质概率
+                        </div>
+                    )}
+                </div>
+                
+                <div className="flex items-center justify-end gap-1">
+                    <button
+                        onClick={onUpgrade}
+                        disabled={isMaxLevel || !canAffordUpgrade}
+                        className={`p-1.5 rounded transition-all flex items-center gap-1 ${isMaxLevel ? 'text-gray-300' : (canAffordUpgrade ? 'text-amber-700 hover:bg-white hover:shadow-sm' : 'text-gray-400')}`}
+                        title={isMaxLevel ? "已满级" : `升级: $${upgradeCost?.gold}, 🪵${upgradeCost?.wood}`}
+                    >
+                        <ArrowUpCircle size={14}/>
+                    </button>
+                    <button
+                        onClick={onRelocate}
+                        className="p-1.5 rounded text-blue-600 hover:bg-white hover:shadow-sm transition-all"
+                        title="搬迁设施"
+                    >
+                        <Move size={14}/>
+                    </button>
+                    <button 
+                        onClick={onDemolish}
+                        className="p-1.5 rounded text-red-500 hover:bg-white hover:shadow-sm transition-all"
+                        title="拆除建筑"
+                    >
+                        <Trash2 size={14}/>
+                    </button>
+                </div>
             </div>
             
             <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-4">
@@ -80,11 +121,6 @@ export const SidebarTavern: React.FC<SidebarTavernProps> = ({
                         <div className="flex flex-col"><span className="text-yellow-600 font-bold">SSR</span><span className="text-gray-500">{(rates.SSR * 100).toFixed(0)}%</span></div>
                         <div className="flex flex-col"><span className="text-red-600 font-bold">UR</span><span className="text-gray-500">{(rates.UR * 100).toFixed(0)}%</span></div>
                     </div>
-                    {upgradeCost && !isMaxLevel && (
-                        <div className="text-[10px] text-gray-400 mt-1 italic">
-                            下一级解锁更高品质概率
-                        </div>
-                    )}
                 </div>
 
                 {/* MANUAL REFRESH BUTTON */}
@@ -112,8 +148,6 @@ export const SidebarTavern: React.FC<SidebarTavernProps> = ({
                         candidates.map((candidate, idx) => {
                             const styles = getRarityStyles(candidate.rarity);
                             const isHighTier = candidate.rarity === 'SSR' || candidate.rarity === 'UR';
-                            
-                            // Check if affordable/housed for VISUAL CUES only, do not disable
                             const canAfford = resources.gold >= candidate.recruitCost;
 
                             return (
@@ -122,7 +156,6 @@ export const SidebarTavern: React.FC<SidebarTavernProps> = ({
                                     {isHighTier && (
                                         <>
                                             <div className="absolute inset-0 pointer-events-none animate-card-shimmer z-0"></div>
-                                            {/* Particles */}
                                             {candidate.rarity === 'UR' && (
                                                 <>
                                                     <div className={`particle ${styles.particleColor}`} style={{left: '10%', bottom: '10%', animationDelay: '0s'}}></div>
@@ -140,21 +173,27 @@ export const SidebarTavern: React.FC<SidebarTavernProps> = ({
                                                     <User size={18}/>
                                                 </div>
                                                 <div>
-                                                    <div className="font-bold text-sm text-gray-800 flex items-center gap-1.5">
+                                                    <div className="font-bold text-sm text-gray-800 flex items-center">
                                                         {candidate.name}
-                                                        <span className={`text-[9px] px-1.5 py-0.5 rounded font-mono font-black ${styles.badge}`}>
+                                                        <span className={`text-[8px] px-1.5 py-0.5 rounded font-mono font-black ml-1.5 ${styles.badge}`}>
                                                             {candidate.rarity}
                                                         </span>
+                                                        {/* Restored: Gender & Age */}
                                                         <span className="text-[9px] text-gray-400 font-normal ml-1">
                                                             {candidate.gender} · {candidate.age}岁
                                                         </span>
                                                     </div>
                                                     <div className="text-[10px] text-gray-500 flex items-center gap-1 mt-0.5">
+                                                        {/* Restored: MBTI */}
                                                         {candidate.profile?.mbti && (
-                                                            <span className="font-bold text-indigo-600 bg-indigo-50 px-1 rounded border border-indigo-100">{candidate.profile.mbti}</span>
+                                                            <span className="font-bold text-indigo-600 bg-indigo-50 px-1 rounded">
+                                                                {candidate.profile.mbti}
+                                                            </span>
                                                         )}
-                                                        <span className="opacity-50">|</span>
-                                                        <span className="truncate max-w-[60px] font-bold text-gray-700">{PERSONALITY_DEFS[candidate.personality]?.name || candidate.personality}</span>
+                                                        <span className="opacity-30">|</span>
+                                                        <span className="truncate max-w-[80px] font-bold text-gray-700">
+                                                            {PERSONALITY_DEFS[candidate.personality]?.name || candidate.personality}
+                                                        </span>
                                                     </div>
                                                 </div>
                                             </div>
@@ -203,32 +242,6 @@ export const SidebarTavern: React.FC<SidebarTavernProps> = ({
                         </div>
                     )}
                 </div>
-            </div>
-
-            {/* Footer Actions */}
-            <div className="border-t border-amber-200 p-4 bg-amber-100/50 space-y-2">
-                <div className="grid grid-cols-2 gap-2">
-                    <button
-                        onClick={onUpgrade}
-                        disabled={isMaxLevel || !upgradeCost || resources.gold < upgradeCost.gold}
-                        className="py-2 bg-white border border-amber-300 text-amber-700 rounded font-bold text-[10px] hover:bg-amber-50 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1"
-                        title={isMaxLevel ? "已满级" : `升级消耗: $${upgradeCost?.gold}, 🪵${upgradeCost?.wood}`}
-                    >
-                        <ArrowUpCircle size={12}/> {isMaxLevel ? "已满级" : "升级设施"}
-                    </button>
-                    <button
-                        onClick={onRelocate}
-                        className="py-2 bg-white border border-blue-300 text-blue-700 rounded font-bold text-[10px] hover:bg-blue-50 flex items-center justify-center gap-1"
-                    >
-                        <Move size={12}/> 搬迁
-                    </button>
-                </div>
-                <button 
-                    onClick={onDemolish}
-                    className="w-full py-2 bg-white border border-red-300 text-red-600 rounded font-bold text-[10px] hover:bg-red-50 flex items-center justify-center gap-1"
-                >
-                    <Trash2 size={12}/> 拆除建筑
-                </button>
             </div>
         </div>
     );

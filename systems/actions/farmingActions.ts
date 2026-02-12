@@ -77,10 +77,12 @@ export const handleSeed = (cell: CellData, resources: ResourceState, staminaCost
     
     const newCell = { ...cell };
     const itemDef = ITEMS[selectedSeed];
+    if (!itemDef) return { success: false, newCell: cell, newResources: resources, actionLog: "无效的种子。" };
+
     const mergeSize = (newCell.mergeData?.width || 1) * (newCell.mergeData?.height || 1);
 
-    // 1. FISHING HUT BAIT
-    if (cell.type === CellType.FISHING_HUT && itemDef.category === 'BAIT') {
+    // 1. FISHING HUT BAIT (Use baitConfig if available or check category)
+    if (cell.type === CellType.FISHING_HUT && (itemDef.category === 'BAIT' || itemDef.baitConfig)) {
             const cost = 1 * mergeSize; // Scale bait cost
             const consumeRes = consumeFromInventory(resources, selectedSeed, cost);
             if (!consumeRes.success) {
@@ -101,40 +103,17 @@ export const handleSeed = (cell: CellData, resources: ResourceState, staminaCost
             }
     }
 
-    // 2. CROPS WITH BIOME RESTRICTIONS
-    let plantedCrop: ItemType | null = null;
-    
-    // Mapping Seeds to Crops
-    const seedToCrop: Record<string, ItemType> = {
-        [ItemType.WHEAT_SEED]: ItemType.WHEAT,
-        [ItemType.CORN_SEED]: ItemType.CORN,
-        [ItemType.CARROT_SEED]: ItemType.CARROT,
-        [ItemType.YUCCA_SEED]: ItemType.YUCCA,
-        [ItemType.PEPPER_SEED]: ItemType.FIRE_PEPPER,
-        [ItemType.LOTUS_SEED]: ItemType.SNOW_LOTUS,
-        [ItemType.FROZEN_SEED]: ItemType.FROZEN_FRUIT,
-    };
-
-    plantedCrop = seedToCrop[selectedSeed] || null;
-
-    if (plantedCrop) {
+    // 2. CROPS (Use plantConfig)
+    if (itemDef.plantConfig) {
         if (cell.type === CellType.FARM && cell.soilState === SoilState.TILLED && !cell.item) {
             
             // --- BIOME CHECK ---
             const terrain = cell.terrain;
-            const cropName = ITEMS[plantedCrop].name;
-
-            // Plains Only
-            if ((plantedCrop === ItemType.WHEAT || plantedCrop === ItemType.CORN || plantedCrop === ItemType.CARROT) && terrain !== TerrainType.PLAINS) {
-                return { success: false, newCell, newResources: resources, actionLog: `${cropName} 只能种植在平原(Plains)地形。` };
-            }
-            // Desert Only
-            if ((plantedCrop === ItemType.YUCCA || plantedCrop === ItemType.FIRE_PEPPER) && terrain !== TerrainType.DESERT) {
-                return { success: false, newCell, newResources: resources, actionLog: `${cropName} 只能在荒漠(Desert)生长。` };
-            }
-            // Snow Only
-            if ((plantedCrop === ItemType.SNOW_LOTUS || plantedCrop === ItemType.FROZEN_FRUIT) && terrain !== TerrainType.SNOW) {
-                return { success: false, newCell, newResources: resources, actionLog: `${cropName} 只能在雪地(Snow)生长。` };
+            const allowed = itemDef.plantConfig.allowedTerrains || [];
+            
+            // If allowedTerrains is defined and not empty, check it
+            if (allowed.length > 0 && !allowed.includes(terrain)) {
+                return { success: false, newCell, newResources: resources, actionLog: `${itemDef.name} 只能种植在 ${allowed.join(', ')} 地形。` };
             }
 
             const cost = 1 * mergeSize;
@@ -144,19 +123,20 @@ export const handleSeed = (cell: CellData, resources: ResourceState, staminaCost
             }
             
             const newResources = deductStamina(consumeRes.newResources, staminaCost);
-            newCell.item = plantedCrop;
+            newCell.item = itemDef.plantConfig.resultItemId; // Use result from config
             newCell.growth = 0;
             newCell.currentStage = 0;
             newCell.witheringCount = 0;
             
             // QUEST TRIGGER
-            const questEvents = [{ type: 'PLANT', targetId: plantedCrop, amount: 1 }] as any;
+            const questEvents = [{ type: 'PLANT', targetId: newCell.item, amount: 1 }] as any;
 
-            return { success: true, newCell, newResources, actionLog: `种植了: ${ITEMS[plantedCrop].name}`, questEvents };
+            const plantedName = ITEMS[newCell.item]?.name || newCell.item;
+            return { success: true, newCell, newResources, actionLog: `种植了: ${plantedName}`, questEvents };
         }
         return { success: false, newCell, newResources: resources, actionLog: "作物需要种在耕过的空地上。" };
     } 
-    // 3. ANIMALS (Initialize State)
+    // 3. ANIMALS (Legacy isAnimal check)
     else if (itemDef.isAnimal) {
             if (cell.type === CellType.BARN && !cell.item) {
                 const cost = 1 * mergeSize;

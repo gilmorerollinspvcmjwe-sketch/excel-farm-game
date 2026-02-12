@@ -40,7 +40,13 @@ export const runWorkerAutomation = (
     const executeAction = (cell: CellData, worker: WorkerData, tool: ToolType, seed: ItemType | null, baseCost: number, xpType: any): { success: boolean, reason?: string, log?: string } => {
         const stats = calculateCombatStats(worker.rpg);
         const attr = (['GATHER', 'BUILD', 'DESTROY'].includes(tool)) ? stats.attributes.str : stats.attributes.dex;
-        let actualCost = getAdjustedStaminaCost(baseCost, attr);
+        
+        // --- Tool Efficiency ---
+        // Updated Logic: Use MainHand efficiency if exists, otherwise 0.5 (Penalty)
+        const mainHand = worker.rpg?.equipment?.mainHand;
+        const efficiency = mainHand?.efficiency || 0.5; // Default penalty for bare hands
+
+        let actualCost = getAdjustedStaminaCost(baseCost, attr, efficiency);
 
         // --- PERSONALITY LOGIC: CLOUDY_BOY ---
         if (worker.personality === 'CLOUDY_BOY' && environment?.currentWeather === WeatherType.CLOUDY) {
@@ -149,15 +155,20 @@ export const runWorkerAutomation = (
         return { success: false, reason: "地块条件不满足" };
     };
 
-    // 辅助函数：根据地貌筛选可用种子
+    // 辅助函数：根据地貌筛选可用种子 (Data Driven)
     const findCompatibleSeed = (terrain: TerrainType, inventory: Partial<Record<ItemType, number>>): ItemType | undefined => {
         return Object.keys(inventory).find(k => {
             const item = ITEMS[k as ItemType];
-            if (!item || item.category !== ItemCategory.SEED || item.isAnimal || (inventory[k as ItemType] || 0) <= 0) return false;
-            // 兼容性逻辑：匹配 farmingActions.ts 中的限制
-            if (terrain === TerrainType.PLAINS) return [ItemType.WHEAT_SEED, ItemType.CORN_SEED, ItemType.CARROT_SEED].includes(k as any);
-            if (terrain === TerrainType.DESERT) return [ItemType.YUCCA_SEED, ItemType.PEPPER_SEED].includes(k as any);
-            if (terrain === TerrainType.SNOW) return [ItemType.LOTUS_SEED, ItemType.FROZEN_SEED].includes(k as any);
+            if (!item || (inventory[k as ItemType] || 0) <= 0) return false;
+            
+            // Should be category SEED and NOT Animal (animals are handled separately by Barn logic)
+            if (item.category !== ItemCategory.SEED || item.isAnimal) return false;
+            
+            // Check Plant Config
+            if (item.plantConfig) {
+                 return item.plantConfig.allowedTerrains.includes(terrain);
+            }
+            
             return false;
         }) as ItemType | undefined;
     };
@@ -166,10 +177,36 @@ export const runWorkerAutomation = (
         if (!worker.assignedCellId) continue;
         
         let initialCell = null;
-        for(let row of newGrid) {
-            initialCell = row.find(c => c.id === worker.assignedCellId);
-            if(initialCell) break;
+        let cellCoords = { x: -1, y: -1 };
+
+        // FIX: Efficient Grid Lookup
+        for(let r=0; r<newGrid.length; r++) {
+            const found = newGrid[r].find(c => c.id === worker.assignedCellId);
+            if(found) {
+                initialCell = found;
+                cellCoords = { x: found.x, y: found.y };
+                break;
+            }
         }
+
+        // FIX: Worker Redirection for Merged Cells (Member -> Master)
+        // If the worker is stuck on a member cell (ghost job), redirect them to the master cell logic.
+        if (initialCell && initialCell.mergeData && !initialCell.mergeData.isMaster && initialCell.mergeData.masterId) {
+            const masterId = initialCell.mergeData.masterId;
+            // Find Master Cell
+            for(let r=0; r<newGrid.length; r++) {
+                const foundMaster = newGrid[r].find(c => c.id === masterId);
+                if(foundMaster) {
+                    // Update reference for this tick
+                    initialCell = foundMaster;
+                    cellCoords = { x: foundMaster.x, y: foundMaster.y };
+                    // Persist the fix to the worker
+                    worker.assignedCellId = masterId;
+                    break;
+                }
+            }
+        }
+        
         if (!initialCell) continue;
 
         let workdayOver = false;
@@ -187,7 +224,8 @@ export const runWorkerAutomation = (
         }
 
         while (!workdayOver && actionsPerformed < MAX_DAILY_ACTIONS) {
-            const currentCell = newGrid[initialCell.y][initialCell.x];
+            // Always get the freshest cell state from the grid (coordinates)
+            const currentCell = newGrid[cellCoords.y][cellCoords.x];
             let actionTaken = false;
             let attemptDescription = "";
 
@@ -250,7 +288,10 @@ export const runWorkerAutomation = (
 
             // 5. 畜棚逻辑
             else if (currentCell.type === CellType.BARN) {
-                if (currentCell.item) {
+                // FIX: Ensure we don't try to feed animals if they are being processed (dead) or waiting for cleanup
+                const isNormalState = !currentCell.processingData && !currentCell.productReady;
+
+                if (currentCell.item && isNormalState) {
                     const needsFood = !currentCell.fedToday || (currentCell.troughAmount || 0) < 5;
                     const needsCleaning = (currentCell.manureCount || 0) > 0;
                     const needsPetting = !currentCell.interactedToday;
@@ -271,7 +312,7 @@ export const runWorkerAutomation = (
                         if (res.success) { actionTaken = true; journal.push("互动安抚"); } else { journal.push(`${attemptDescription}失败(${res.reason})`); }
                     }
                     if (!actionTaken) workdayOver = true; // 无事可做
-                } else {
+                } else if (!currentCell.item) {
                     attemptDescription = "尝试补充幼崽";
                     const animalToRaise = Object.keys(newResources.inventory).find(k => (ITEMS[k]?.category === 'ANIMAL' || ITEMS[k]?.isAnimal) && (newResources.inventory[k as ItemType] || 0) > 0) as ItemType;
                     if (animalToRaise) {
@@ -281,6 +322,9 @@ export const runWorkerAutomation = (
                         journal.push("畜棚空闲但仓库没有幼崽");
                         workdayOver = true;
                     }
+                } else {
+                    // Case: Item exists but not normal state (e.g. limbo)
+                    workdayOver = true;
                 }
             }
 
@@ -319,9 +363,15 @@ export const runWorkerAutomation = (
                 if (!currentCell.fishingData?.isFishing && !currentCell.fishingData?.caughtItem && !currentCell.fishingData?.activeBait) {
                     attemptDescription = "尝试下饵";
                     const preferredBait = currentCell.preferredSeed; 
-                    let baitToUse = (preferredBait && (newResources.inventory[preferredBait] || 0) > 0) 
-                        ? preferredBait 
-                        : Object.keys(newResources.inventory).find(k => ITEMS[k].category === 'BAIT' && (newResources.inventory[k as ItemType] || 0) > 0) as ItemType;
+                    
+                    // Look for bait (either by pref or any bait)
+                    // Must check category = BAIT or baitConfig exists
+                    let baitToUse = preferredBait && (newResources.inventory[preferredBait] || 0) > 0
+                        ? preferredBait
+                        : Object.keys(newResources.inventory).find(k => {
+                            const item = ITEMS[k];
+                            return item && (item.category === 'BAIT' || item.baitConfig) && (newResources.inventory[k as ItemType] || 0) > 0;
+                        }) as ItemType;
 
                     if (baitToUse) {
                         const res = executeAction(currentCell, worker, ToolType.SEED, baitToUse, STAMINA_ACTION_COSTS.BAIT, 'GATHER');

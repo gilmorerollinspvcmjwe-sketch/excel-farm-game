@@ -1,10 +1,11 @@
 
 import { CellData, ResourceState, EnvironmentState, WeatherType, SeasonType, CellType, SoilState, BuildingCategory, WorkerData, DisasterType, ZonePolicy, BiomeType, ItemType, EffectEvent, SeasonalStats, ItemCategory } from '../../types';
-import { BUILDINGS } from '../../data/gameData';
+import { BUILDINGS, TERRAINS } from '../../data/gameData';
 import { ITEMS } from '../../data/items';
 import { ANIMAL_TAGS } from '../../data/animalTags';
 import * as WorkerSystem from '../workerSystem';
 import * as EnvironmentSystem from '../environmentSystem';
+import { calculateTemperature } from '../environmentSystem';
 import * as FishingSystem from '../fishingSystem';
 import { StructuredLog } from '../workers/workerSimulation';
 import { addToInventory } from '../actions/utils';
@@ -53,6 +54,7 @@ export const processDayCycle = (
 
     const currentWeather = environment ? environment.currentWeather : WeatherType.SUNNY;
     const currentSeason = environment ? environment.currentSeason : SeasonType.SPRING;
+    const baseAmbientTemp = environment ? calculateTemperature(currentSeason, currentWeather) : 20;
 
     // --- 0. Weather Effects Pre-calculation ---
     let wateredCount = 0;
@@ -98,7 +100,6 @@ export const processDayCycle = (
     }
 
     // --- 1. Worker Automation Phase ---
-    // Pass environment for CLOUDY_BOY logic
     const automationResult = WorkerSystem.runWorkerAutomation(tempGrid, newRes, workers, environment);
     let newGrid = automationResult.newGrid;
     newRes = automationResult.newResources;
@@ -137,6 +138,13 @@ export const processDayCycle = (
         const isMine = cell.ownerId === playerId;
         const isUnowned = cell.ownerId === null;
         
+        // --- LOCAL TEMP CALCULATION ---
+        const terrainMod = TERRAINS[cell.terrain]?.baseTemperature || 0;
+        const localTemp = baseAmbientTemp + terrainMod;
+        
+        // Update cell temp status (for UI)
+        cell.temperature = localTemp;
+
         if (!isMine && !(isHost && isUnowned)) {
             return cell; 
         }
@@ -300,8 +308,27 @@ export const processDayCycle = (
             const itemDef = ITEMS[newCell.item];
             if (!itemDef.isAnimal) {
                 if (newCell.isWatered && !newCell.readyToHarvest) {
-                    const finalSpeed = Math.max(0, (newCell.fertility + ((newCell.fertilizerTurns || 0) > 0 ? 0.8 : 0)) * speedMultiplier);
+                    
+                    // --- TEMP CHECK ---
+                    let tempMult = 1.0;
+                    if (itemDef.tempConfig) {
+                        const { optimal, tolerance } = itemDef.tempConfig;
+                        if (localTemp >= optimal[0] && localTemp <= optimal[1]) {
+                             tempMult = 1.0; // Perfect
+                        } else if (localTemp >= tolerance[0] && localTemp <= tolerance[1]) {
+                             tempMult = 0.5; // Stressed
+                        } else {
+                             tempMult = 0.0; // Stop
+                             newCell.witheringCount = (newCell.witheringCount || 0) + 1;
+                             if (newCell.witheringCount >= 3) {
+                                 cycleStructuredLogs.push({ message: `${itemDef.name} 因温度不适而枯萎了。`, severity: 'warning', cellId: newCell.id });
+                             }
+                        }
+                    }
+
+                    const finalSpeed = Math.max(0, (newCell.fertility + ((newCell.fertilizerTurns || 0) > 0 ? 0.8 : 0)) * speedMultiplier * tempMult);
                     newCell.growth = Math.min(100, newCell.growth + (100 / (itemDef.daysToGrow || 1)) * finalSpeed);
+                    
                     if (newCell.growth >= 100) {
                         newCell.readyToHarvest = true;
                         if (!cell.readyToHarvest) {

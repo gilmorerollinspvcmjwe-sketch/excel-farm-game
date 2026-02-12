@@ -276,7 +276,7 @@ export interface RecipeDef {
         delicacy: number;
         cost: number;
     };
-    category?: 'KITCHEN' | 'SMITHY' | 'WORKSHOP'; // NEW FIELD
+    category?: 'KITCHEN' | 'SMITHY' | 'WORKSHOP' | 'MILL' | 'TAILOR' | 'BREWERY'; // NEW FIELD
     tags: FoodTag[];
     unlockCondition?: string;
     craftTime?: number;
