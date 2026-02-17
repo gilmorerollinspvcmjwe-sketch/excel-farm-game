@@ -1,9 +1,9 @@
 
 import React from 'react';
 import { NetworkState, MapOverlay } from '../../types';
-import { ChevronLeft, ChevronRight, Plus, Check, Loader2, PieChart, LayoutGrid, ArrowRightLeft, Bot, ZoomIn, ZoomOut, Minus, Map as MapIcon, Layers, Sprout, Pickaxe, Shield, Box, Compass, Anvil, MessageCircle } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Check, Loader2, PieChart, LayoutGrid, ArrowRightLeft, Bot, ZoomIn, ZoomOut, Minus, Map as MapIcon, Layers, Sprout, Pickaxe, Shield, Box, Compass, Anvil, MessageCircle, Truck } from 'lucide-react';
 
-export type SheetView = 'DASHBOARD' | 'MAP' | 'EXCHANGE' | 'MANAGEMENT' | 'EXPLORATION' | 'SMITHY' | 'STAFF' | 'COMMUNITY';
+export type SheetView = 'DASHBOARD' | 'MAP' | 'EXCHANGE' | 'MANAGEMENT' | 'EXPLORATION' | 'SMITHY' | 'STAFF' | 'COMMUNITY' | 'LOGISTICS';
 
 interface SheetTabsProps {
     activeView: SheetView;
@@ -61,6 +61,7 @@ export const SheetTabs: React.FC<SheetTabsProps> = ({
                 {renderTab('DASHBOARD', ' 数据表', <PieChart size={12} />, 'text-blue-700')}
                 {renderTab('MAP', '主世界', <LayoutGrid size={12} />, 'text-[#217346]')}
                 {renderTab('EXCHANGE', '大市场', <ArrowRightLeft size={12} />, 'text-amber-700')}
+                {renderTab('LOGISTICS', '物流', <Truck size={12} />, 'text-orange-700')}
                 {renderTab('EXPLORATION', '探险队', <Compass size={12} />, 'text-purple-700')}
                 {renderTab('SMITHY', '打铁铺', <Anvil size={12} />, 'text-slate-700')}
                 {renderTab('COMMUNITY', '摸摸圈', <MessageCircle size={12} />, 'text-pink-600')}
@@ -89,12 +90,13 @@ export const SheetTabs: React.FC<SheetTabsProps> = ({
 
             {activeView === 'MAP' && (
                 <div className="flex gap-1 mr-4 bg-gray-200/50 px-2 py-0.5 rounded-full items-center">
-                    <button onClick={() => setOverlayMode(overlayMode === MapOverlay.NONE ? MapOverlay.NONE : MapOverlay.NONE)} className={`p-1 rounded hover:bg-white ${overlayMode === MapOverlay.NONE ? 'text-black font-bold bg-white shadow-sm' : 'text-gray-500'}`}><MapIcon size={12}/></button>
-                    <button onClick={() => setOverlayMode(overlayMode === MapOverlay.ELEVATION ? MapOverlay.NONE : MapOverlay.ELEVATION)} className={`p-1 rounded hover:bg-white ${overlayMode === MapOverlay.ELEVATION ? 'text-purple-600 font-bold bg-white shadow-sm' : 'text-gray-500'}`}><Box size={12}/></button>
-                    <button onClick={() => setOverlayMode(overlayMode === MapOverlay.ZONES ? MapOverlay.NONE : MapOverlay.ZONES)} className={`p-1 rounded hover:bg-white ${overlayMode === MapOverlay.ZONES ? 'text-indigo-600 font-bold bg-white shadow-sm' : 'text-gray-500'}`}><Layers size={12}/></button>
-                    <button onClick={() => setOverlayMode(overlayMode === MapOverlay.FERTILITY ? MapOverlay.NONE : MapOverlay.FERTILITY)} className={`p-1 rounded hover:bg-white ${overlayMode === MapOverlay.FERTILITY ? 'text-green-600 font-bold bg-white shadow-sm' : 'text-gray-500'}`}><Sprout size={12}/></button>
-                    <button onClick={() => setOverlayMode(overlayMode === MapOverlay.RICHNESS ? MapOverlay.NONE : MapOverlay.RICHNESS)} className={`p-1 rounded hover:bg-white ${overlayMode === MapOverlay.RICHNESS ? 'text-amber-600 font-bold bg-white shadow-sm' : 'text-gray-500'}`}><Pickaxe size={12}/></button>
-                    <button onClick={() => setOverlayMode(overlayMode === MapOverlay.OWNERSHIP ? MapOverlay.NONE : MapOverlay.OWNERSHIP)} className={`p-1 rounded hover:bg-white ${overlayMode === MapOverlay.OWNERSHIP ? 'text-blue-600 font-bold bg-white shadow-sm' : 'text-gray-500'}`}><Shield size={12}/></button>
+                    <button onClick={() => setOverlayMode(overlayMode === MapOverlay.NONE ? MapOverlay.NONE : MapOverlay.NONE)} className={`p-1 rounded hover:bg-white ${overlayMode === MapOverlay.NONE ? 'text-black font-bold bg-white shadow-sm' : 'text-gray-500'}`} title="正常视图"><MapIcon size={12}/></button>
+                    <button onClick={() => setOverlayMode(overlayMode === MapOverlay.ELEVATION ? MapOverlay.NONE : MapOverlay.ELEVATION)} className={`p-1 rounded hover:bg-white ${overlayMode === MapOverlay.ELEVATION ? 'text-purple-600 font-bold bg-white shadow-sm' : 'text-gray-500'}`} title="海拔视图"><Box size={12}/></button>
+                    <button onClick={() => setOverlayMode(overlayMode === MapOverlay.LOGISTICS ? MapOverlay.NONE : MapOverlay.LOGISTICS)} className={`p-1 rounded hover:bg-white ${overlayMode === MapOverlay.LOGISTICS ? 'text-orange-600 font-bold bg-white shadow-sm' : 'text-gray-500'}`} title="物流热力图"><Truck size={12}/></button>
+                    <button onClick={() => setOverlayMode(overlayMode === MapOverlay.ZONES ? MapOverlay.NONE : MapOverlay.ZONES)} className={`p-1 rounded hover:bg-white ${overlayMode === MapOverlay.ZONES ? 'text-indigo-600 font-bold bg-white shadow-sm' : 'text-gray-500'}`} title="区域视图"><Layers size={12}/></button>
+                    <button onClick={() => setOverlayMode(overlayMode === MapOverlay.FERTILITY ? MapOverlay.NONE : MapOverlay.FERTILITY)} className={`p-1 rounded hover:bg-white ${overlayMode === MapOverlay.FERTILITY ? 'text-green-600 font-bold bg-white shadow-sm' : 'text-gray-500'}`} title="肥力视图"><Sprout size={12}/></button>
+                    <button onClick={() => setOverlayMode(overlayMode === MapOverlay.RICHNESS ? MapOverlay.NONE : MapOverlay.RICHNESS)} className={`p-1 rounded hover:bg-white ${overlayMode === MapOverlay.RICHNESS ? 'text-amber-600 font-bold bg-white shadow-sm' : 'text-gray-500'}`} title="资源视图"><Pickaxe size={12}/></button>
+                    <button onClick={() => setOverlayMode(overlayMode === MapOverlay.OWNERSHIP ? MapOverlay.NONE : MapOverlay.OWNERSHIP)} className={`p-1 rounded hover:bg-white ${overlayMode === MapOverlay.OWNERSHIP ? 'text-blue-600 font-bold bg-white shadow-sm' : 'text-gray-500'}`} title="领地视图"><Shield size={12}/></button>
                 </div>
             )}
 

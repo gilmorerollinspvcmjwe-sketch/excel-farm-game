@@ -1,6 +1,6 @@
 
 import React, { useState } from 'react';
-import { CellData, VisibilityState, GamePhase, CellType, ItemType, ResourceState, ZoneData, WorkerData, EnvironmentState, OnlinePlayer, ToolType, Merchant } from '../../types';
+import { CellData, VisibilityState, GamePhase, CellType, ItemType, ResourceState, ZoneData, WorkerData, EnvironmentState, OnlinePlayer, ToolType, Merchant, RoadLevel } from '../../types';
 import { Info, ChevronRight, ChevronLeft, Pickaxe } from 'lucide-react';
 import { SidebarUnknown } from './sidebar/SidebarUnknown';
 import { SidebarUnowned } from './sidebar/SidebarUnowned';
@@ -15,6 +15,7 @@ import { SidebarSmithy } from './sidebar/SidebarSmithy';
 import { SidebarOperationsCenter } from './sidebar/SidebarOperationsCenter';
 import { SidebarTailor } from './sidebar/SidebarTailor';
 import { SidebarWorkshop } from './sidebar/SidebarWorkshop';
+import { SidebarLumberYard } from './sidebar/SidebarLumberYard'; // NEW
 import { BUILDINGS } from '../../data/gameData';
 import { SheetView } from './SheetTabs';
 
@@ -47,7 +48,7 @@ interface SidebarProps {
   onBatchBuyLand?: (cells: {x: number, y: number}[]) => void; 
   onSetPreferredSeed: (cellId: string, seed: ItemType | undefined) => void;
   onCraft?: (recipeId: string) => void; 
-  onCancelCraft?: (cellId: string) => void; // Added Prop
+  onCancelCraft?: (cellId: string) => void; 
   onSplit?: (cellId: string) => void; 
   onRenameAnimal?: (cellId: string, name: string) => void; 
   onTrainWorker?: (workerId: string, bookItemId: string) => void;
@@ -56,6 +57,9 @@ interface SidebarProps {
   onRelocateStart?: (cellId: string) => void;
   onUpgrade?: (cellId: string) => void;
   onAssist?: (cellId: string) => void; 
+  onAddFuel?: (cellId: string) => void;
+  onPaveRoad?: (cellId: string, level: RoadLevel) => void; // New
+  onCancelInfrastructure?: (cellId: string) => void; // New
   onOpenView?: (view: SheetView) => void;
   
   playerId: string;
@@ -68,7 +72,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     selectedCell, selectedCells, grid, resources, workers, candidates = [], manualRefreshCount = 0, merchant = null, currentDay = 1, playerId, environment,
     onAssignWorker, onHireWorker, onInvestigateCandidate, onBuyItem, onSellItem, onExplore, onDemolish, zones,
     onMergeBuildings, onBuyLand, onBatchBuyLand, onSetPreferredSeed, onCraft, onCancelCraft, onCreateZone, onUpdateZonePolicy, onSplit, onRenameAnimal, onTrainWorker,
-    onAssignResident, onEvictResident, onRelocateStart, onUpgrade, onAssist, onOpenView, onRemoveWorker, onRecruitWorker,
+    onAssignResident, onEvictResident, onRelocateStart, onUpgrade, onAssist, onAddFuel, onPaveRoad, onCancelInfrastructure, onOpenView, onRemoveWorker, onRecruitWorker,
     onlinePlayers = [], selectedTool
 }) => {
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -177,6 +181,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       if (cell.type === CellType.MARKET) {
           return (
               <SidebarMarket 
+                  cell={cell}
                   resources={resources} 
                   merchant={merchant} 
                   currentDay={currentDay}
@@ -185,7 +190,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onUpgrade={() => onUpgrade && onUpgrade(cell.id)}
                   onRelocate={() => onRelocateStart && onRelocateStart(cell.id)}
                   onDemolish={onDemolish}
-                  cellId={cell.id}
+                  onAddFuel={() => onAddFuel && onAddFuel(cell.id)}
+                  onPaveRoad={(cellId, level) => onPaveRoad && onPaveRoad(cellId, level)}
+                  onCancelInfrastructure={(cellId) => onCancelInfrastructure && onCancelInfrastructure(cellId)}
+                  onAssist={() => onAssist && onAssist(cell.id)}
+                  playerId={playerId}
                   level={cell.level || 1}
               />
           );
@@ -210,6 +219,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
           return (
               <SidebarTavern 
+                  cell={cell}
                   candidates={candidates} 
                   resources={resources} 
                   manualRefreshCount={manualRefreshCount}
@@ -221,6 +231,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   upgradeCost={nextCost}
                   onDemolish={onDemolish}
                   onRelocate={() => onRelocateStart && onRelocateStart(cell.id)}
+                  onAddFuel={() => onAddFuel && onAddFuel(cell.id)}
+                  onPaveRoad={(cellId, level) => onPaveRoad && onPaveRoad(cellId, level)}
+                  onCancelInfrastructure={(cellId) => onCancelInfrastructure && onCancelInfrastructure(cellId)}
+                  onAssist={() => onAssist && onAssist(cell.id)}
+                  playerId={playerId}
               />
           );
       }
@@ -241,6 +256,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onDemolish={onDemolish}
                   onAssist={() => onAssist && onAssist(cell.id)}
                   onCancelCraft={() => onCancelCraft && onCancelCraft(cell.id)}
+                  onAddFuel={() => onAddFuel && onAddFuel(cell.id)}
+                  onPaveRoad={(cellId, level) => onPaveRoad && onPaveRoad(cellId, level)}
+                  onCancelInfrastructure={(cellId) => onCancelInfrastructure && onCancelInfrastructure(cellId)}
+                  onSetPreferredSeed={onSetPreferredSeed} // Added
               />
           );
       }
@@ -249,9 +268,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
       if (cell.type === CellType.LIBRARY) {
           return (
               <SidebarLibrary 
+                  cell={cell}
                   workers={workers}
                   resources={resources}
                   onTrainWorker={onTrainWorker || (() => {})}
+                  onUpgrade={() => onUpgrade && onUpgrade(cell.id)}
+                  onRelocate={() => onRelocateStart && onRelocateStart(cell.id)}
+                  onDemolish={onDemolish}
+                  onAddFuel={() => onAddFuel && onAddFuel(cell.id)}
+                  playerId={playerId}
+                  onPaveRoad={(cellId, level) => onPaveRoad && onPaveRoad(cellId, level)}
+                  onCancelInfrastructure={(cellId) => onCancelInfrastructure && onCancelInfrastructure(cellId)}
+                  onAssist={() => onAssist && onAssist(cell.id)}
               />
           );
       }
@@ -272,6 +300,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onEnter={() => onOpenView && onOpenView('SMITHY')}
                   onAssist={() => onAssist && onAssist(cell.id)}
                   onCancelCraft={() => onCancelCraft && onCancelCraft(cell.id)}
+                  onAddFuel={() => onAddFuel && onAddFuel(cell.id)}
+                  onPaveRoad={(cellId, level) => onPaveRoad && onPaveRoad(cellId, level)}
+                  onCancelInfrastructure={(cellId) => onCancelInfrastructure && onCancelInfrastructure(cellId)}
+                  onSetPreferredSeed={onSetPreferredSeed} // Added
               />
           );
       }
@@ -286,6 +318,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onRelocate={() => onRelocateStart && onRelocateStart(cell.id)}
                   onDemolish={onDemolish}
                   onEnter={() => onOpenView && onOpenView('EXPLORATION')}
+                  onAddFuel={() => onAddFuel && onAddFuel(cell.id)}
+                  onPaveRoad={(cellId, level) => onPaveRoad && onPaveRoad(cellId, level)}
+                  onCancelInfrastructure={(cellId) => onCancelInfrastructure && onCancelInfrastructure(cellId)}
+                  onAssist={() => onAssist && onAssist(cell.id)}
+                  playerId={playerId}
               />
           );
       }
@@ -306,6 +343,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onDemolish={onDemolish}
                   onAssist={() => onAssist && onAssist(cell.id)}
                   onCancelCraft={() => onCancelCraft && onCancelCraft(cell.id)}
+                  onAddFuel={() => onAddFuel && onAddFuel(cell.id)}
+                  onPaveRoad={(cellId, level) => onPaveRoad && onPaveRoad(cellId, level)}
+                  onCancelInfrastructure={(cellId) => onCancelInfrastructure && onCancelInfrastructure(cellId)}
+                  onSetPreferredSeed={onSetPreferredSeed} // Added
               />
           );
       }
@@ -326,11 +367,39 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onDemolish={onDemolish}
                   onAssist={() => onAssist && onAssist(cell.id)}
                   onCancelCraft={() => onCancelCraft && onCancelCraft(cell.id)}
+                  onAddFuel={() => onAddFuel && onAddFuel(cell.id)}
+                  onPaveRoad={(cellId, level) => onPaveRoad && onPaveRoad(cellId, level)}
+                  onCancelInfrastructure={(cellId) => onCancelInfrastructure && onCancelInfrastructure(cellId)}
+                  onSetPreferredSeed={onSetPreferredSeed} // Added
               />
           );
       }
 
-      // 13. General Inspector
+      // 13. Lumber Yard (NEW)
+      if (cell.type === CellType.LUMBER_YARD) {
+          return (
+              <SidebarLumberYard
+                  cell={cell}
+                  resources={resources}
+                  workers={workers}
+                  onAssignWorker={onAssignWorker}
+                  onRemoveWorker={onRemoveWorker}
+                  playerId={playerId}
+                  onCraft={onCraft || (() => {})}
+                  onUpgrade={() => onUpgrade && onUpgrade(cell.id)}
+                  onRelocate={() => onRelocateStart && onRelocateStart(cell.id)}
+                  onDemolish={onDemolish}
+                  onAssist={() => onAssist && onAssist(cell.id)}
+                  onCancelCraft={() => onCancelCraft && onCancelCraft(cell.id)}
+                  onAddFuel={() => onAddFuel && onAddFuel(cell.id)}
+                  onPaveRoad={(cellId, level) => onPaveRoad && onPaveRoad(cellId, level)}
+                  onCancelInfrastructure={(cellId) => onCancelInfrastructure && onCancelInfrastructure(cellId)}
+                  onSetPreferredSeed={onSetPreferredSeed} // Added
+              />
+          );
+      }
+
+      // 14. General Inspector
       return (
           <SidebarInspector 
               cell={cell} 
@@ -351,6 +420,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onRelocateStart={onRelocateStart}
               onUpgrade={onUpgrade}
               onAssist={() => onAssist && onAssist(cell.id)}
+              onAddFuel={() => onAddFuel && onAddFuel(cell.id)}
+              onPaveRoad={(level) => onPaveRoad && onPaveRoad(cell.id, level)} 
+              onCancelInfrastructure={() => onCancelInfrastructure && onCancelInfrastructure(cell.id)} // Pass
               playerId={playerId} 
           />
       );

@@ -8,6 +8,7 @@ import * as WorkerSystem from '../systems/workerSystem';
 import * as QuestSystem from '../systems/questSystem';
 import * as SaveService from '../services/saveService';
 import * as MoyuSystem from '../systems/moyuSystem';
+import * as LogisticsSystem from '../systems/logisticsSystem'; // Import Logistics
 import { processDailyExpeditions } from '../systems/rpg/expeditionSystem';
 import { generateNewspaperContent } from '../services/geminiService';
 import { evaluateWorkerTriggers, processSocialNetwork } from '../systems/narrativeSystem';
@@ -34,9 +35,14 @@ export function useGameLoop(
         const nextDay = currentDay + 1;
         const hasAuthority = prev.network.isConnected ? prev.network.isHost : true;
         
+        // 0. Calculate Logistics Network (Before Farming)
+        // This ensures the efficiency values are up-to-date for the production tick.
+        const stateWithLogistics = LogisticsSystem.calculateLogistics(prev);
+        
         // 1. Process Farming & Base Logic (Synchronous Calculation)
+        // Pass the grid with logistics efficiency data
         const { newGrid, newResources, structuredLogs, updatedWorkers, effects, statsUpdate } = FarmingSystem.processDayCycle(
-            prev.grid, prev.resources, environmentState, prev.zones, prev.workers, prev.playerId, hasAuthority 
+            stateWithLogistics.grid, prev.resources, environmentState, prev.zones, prev.workers, prev.playerId, hasAuthority 
         );
         
         let currentRes = { ...newResources };
@@ -126,7 +132,6 @@ export function useGameLoop(
             nextState.social = socialUpdates;
             if (socialUpdates.posts.length > nextState.social.posts.length) {
                  // Add a subtle log if posts were generated
-                 // (Optional, maybe too spammy if handled by MoyuSystem logs)
             }
         } catch (e) {
             console.error("Social gen failed", e);

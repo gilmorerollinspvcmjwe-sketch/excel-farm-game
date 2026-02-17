@@ -3,6 +3,7 @@ import { CellData, CellType, ItemType, ResourceState, ItemCategory } from '../..
 import { ITEMS } from '../../data/items';
 import { ANIMAL_TAGS } from '../../data/animalTags';
 import { ToolResult, consumeFromInventory, addToInventory, deductStamina, createEffect } from './utils';
+import * as ConstructionActions from './constructionActions';
 
 export const handleFeed = (cell: CellData, resources: ResourceState, staminaCost: number): ToolResult => {
     const newCell = { ...cell };
@@ -116,43 +117,88 @@ export const handleInteract = (cell: CellData, resources: ResourceState, stamina
     return { success: false, newCell: cell, newResources: resources };
 };
 
-// NEW: Assist Processing (Generic for Kitchen/Smithy/Slaughter)
 export const handleAssist = (cell: CellData, resources: ResourceState, staminaCost: number = 5): ToolResult => {
-    // Note: Stamina check is handled by caller (toolHandler or UI hook), 
-    // but deductStamina will apply the cost provided.
     
-    if (!cell.processingData || !cell.processingData.isWorking) {
-        return { success: false, newCell: cell, newResources: resources, actionLog: "当前没有进行中的工作。" };
+    // 1. INFRASTRUCTURE OR CONSTRUCTION TASK
+    if (cell.infrastructureTask || (cell.type === CellType.CONSTRUCTION && cell.constructionData)) {
+        // Delegate to handleBuildProgress which now handles both
+        return ConstructionActions.handleBuildProgress(cell, resources, staminaCost);
     }
 
-    const newCell = { ...cell };
-    const proc = { ...newCell.processingData };
-    
-    // Manual/Worker assist adds fixed progress
-    // TODO: This could scale with worker stats if passed, but currently it's a fixed assist action.
-    const WORK_POINTS = 20; 
-    proc.currentProgress += WORK_POINTS;
-    
-    // Check completion
-    if (proc.currentProgress >= proc.maxProgress) {
-        proc.isWorking = false;
-        newCell.productReady = true;
-        newCell.productCount = 1;
+    // 2. PROCESSING TASK
+    if (cell.processingData?.isWorking) {
+        if ((cell.outputSlots?.length || 0) >= 10) {
+            return { success: false, newCell: cell, newResources: resources, actionLog: "产出区已满，请先清理。" };
+        }
+
+        const newCell = { ...cell };
+        const proc = { ...newCell.processingData! };
+        
+        // Manual/Worker assist adds fixed progress
+        const WORK_POINTS = 20; 
+        proc.currentProgress += WORK_POINTS;
+        
+        // Check completion
+        if (proc.currentProgress >= proc.maxProgress) {
+            proc.isWorking = false;
+            
+            // PUSH TO OUTPUT SLOTS
+            if (!newCell.outputSlots) newCell.outputSlots = [];
+            const existing = newCell.outputSlots.find(s => s.item === proc.outputItem);
+            if (existing) {
+                existing.count += 1;
+            } else {
+                newCell.outputSlots.push({ item: proc.outputItem, count: 1 });
+            }
+            newCell.productReady = true;
+        }
+        
+        newCell.processingData = proc;
+        
+        const newResources = deductStamina(resources, staminaCost);
+        const effects = [createEffect(cell.id, `⚡ 加速`, 'EMOJI')];
+
+        const verb = proc.recipeId === 'SLAUGHTER' ? '屠宰' : '制作';
+        const log = proc.isWorking ? `协助推进了${verb}进度。` : `${verb}工作已完成！`;
+
+        return {
+            success: true,
+            newCell,
+            newResources,
+            actionLog: log,
+            effects
+        };
     }
     
-    newCell.processingData = proc;
-    
-    const newResources = deductStamina(resources, staminaCost);
-    const effects = [createEffect(cell.id, `⚡ 加速`, 'EMOJI')];
+    return { success: false, newCell: cell, newResources: resources, actionLog: "当前没有进行中的工作。" };
+};
 
-    const verb = proc.recipeId === 'SLAUGHTER' ? '屠宰' : '制作';
-    const log = proc.isWorking ? `协助推进了${verb}进度。` : `${verb}工作已完成！`;
+export const handleAddFuel = (cell: CellData, resources: ResourceState, amount: number = 5): ToolResult => {
+    // Logic: Move Firewood from Resources to Cell.fuelAmount
+    if ((resources.inventory[ItemType.FIREWOOD] || 0) < amount) {
+        return { success: false, newCell: cell, newResources: resources, actionLog: `柴火不足 (需要 ${amount})，请先在劈柴院制作。` };
+    }
+
+    const currentFuel = cell.fuelAmount || 0;
+    const capacity = 20; // Hardcoded cap for now, can be dynamic
+    const space = capacity - currentFuel;
+    
+    const toAdd = Math.min(amount, space);
+    if (toAdd <= 0) {
+        return { success: false, newCell: cell, newResources: resources, actionLog: "燃料已满。" };
+    }
+
+    const consumeRes = consumeFromInventory(resources, ItemType.FIREWOOD, toAdd);
+    if (!consumeRes.success) return { success: false, newCell: cell, newResources: resources };
+
+    const newCell = { ...cell, fuelAmount: currentFuel + toAdd };
+    const effects = [createEffect(cell.id, `🔥 +${toAdd}`, 'RESOURCE')];
 
     return {
         success: true,
         newCell,
-        newResources,
-        actionLog: log,
+        newResources: consumeRes.newResources,
+        actionLog: `添加了 ${toAdd} 份柴火。`,
         effects
     };
 };

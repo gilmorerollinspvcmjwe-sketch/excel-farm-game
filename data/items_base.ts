@@ -30,6 +30,13 @@ export const BASE_ITEMS: Record<string, ItemDef> = {
       description: "重要的燃料资源。",
       buyPrice: 30, sellPrice: 8, iconName: 'Diamond'
   },
+  [ItemType.FIREWOOD]: {
+      type: ItemType.FIREWOOD,
+      name: "柴火",
+      category: ItemCategory.MATERIAL,
+      description: "劈好的干木柴，冬季取暖的必需品。",
+      buyPrice: 20, sellPrice: 5, iconName: 'Flame'
+  },
   [ItemType.IRON_ORE]: {
       type: ItemType.IRON_ORE,
       name: "铁矿石",

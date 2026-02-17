@@ -25,9 +25,19 @@ export const CellType = {
   MILL: 'MILL',           
   BREWERY: 'BREWERY',     
   TAILOR: 'TAILOR',       
-  PUB: 'PUB',             
+  PUB: 'PUB', 
+  LUMBER_YARD: 'LUMBER_YARD',
+  // --- INFRA (Virtual types for Build Menu) ---
+  ROAD_DIRT: 'ROAD_DIRT',  
+  ROAD_STONE: 'ROAD_STONE' 
 } as const;
 export type CellType = typeof CellType[keyof typeof CellType] | string;
+
+export enum RoadLevel {
+    NONE = 0,
+    DIRT = 1,
+    STONE = 2
+}
 
 export const BuildingCategory = {
   FOOD: 'FOOD',
@@ -50,6 +60,7 @@ export const ItemType = {
   HERB: 'HERB',
   FIBER: 'FIBER',
   MANURE: 'MANURE', 
+  FIREWOOD: 'FIREWOOD', 
   GOLD: 'GOLD', 
   SLIME_GEL: 'SLIME_GEL',
   POISON_SAC: 'POISON_SAC',
@@ -233,8 +244,8 @@ export enum WeatherType {
   SUNNY = 'SUNNY',
   RAIN = 'RAIN',
   CLOUDY = 'CLOUDY',
-  DROUGHT = 'DROUGHT',       // Normal Drought
-  HEAT_WAVE = 'HEAT_WAVE',   // Extreme Drought (New)
+  DROUGHT = 'DROUGHT',       
+  HEAT_WAVE = 'HEAT_WAVE',   
   SNOW = 'SNOW',
   COLD_WAVE = 'COLD_WAVE' 
 }
@@ -258,7 +269,8 @@ export enum MapOverlay {
     RICHNESS = 'RICHNESS',
     OWNERSHIP = 'OWNERSHIP',
     ZONES = 'ZONES',
-    ELEVATION = 'ELEVATION'
+    ELEVATION = 'ELEVATION',
+    LOGISTICS = 'LOGISTICS' // NEW
 }
 
 export enum ZonePolicy {
@@ -293,7 +305,7 @@ export enum FoodTag {
     FANCY = 'FANCY',
     HEARTY = 'HEARTY', 
     FRUIT = 'FRUIT',
-    DRINK = 'DRINK' // NEW
+    DRINK = 'DRINK' 
 }
 
 export enum AnimalTag {
@@ -315,3 +327,6 @@ export enum ExpeditionStatus {
     COMPLETED = 'COMPLETED', 
     FAILED = 'FAILED'        
 }
+
+// NEW: Logistics Status
+export type LogisticsStatus = 'CONNECTED' | 'DISCONNECTED' | 'OVERLOADED';

@@ -1,11 +1,12 @@
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { CellData, GamePhase, VisibilityState, WeatherType, ZoneData, MapOverlay, EffectEvent, OnlinePlayer, QuestInstance, SeasonType } from '../../types';
+import { CellData, GamePhase, VisibilityState, WeatherType, ZoneData, MapOverlay, EffectEvent, OnlinePlayer, QuestInstance, SeasonType, WorkerData } from '../../types';
 import { Cell } from './Cell';
 import { Home, MousePointer2, BookOpen } from 'lucide-react';
 import { QUESTS } from '../../data/quests';
 import { ITEMS } from '../../data/items';
 import { formatQuestText } from '../../systems/questSystem';
+import { LogisticsOverlay } from './overlays/LogisticsOverlay';
 
 interface GridMapProps {
   grid: CellData[][];
@@ -22,13 +23,14 @@ interface GridMapProps {
   activeQuests?: QuestInstance[]; 
   weather?: WeatherType;
   season?: SeasonType; 
-  weatherTempModifier?: number; // New Prop
+  weatherTempModifier?: number; 
   zones?: ZoneData[];
   playerId?: string;
   activeEffects: EffectEvent[]; 
   onlinePlayers?: OnlinePlayer[]; 
   zoomLevel: number; 
   overlayMode: MapOverlay; 
+  workers?: WorkerData[]; // Added for Logistics Calculation
 }
 
 // Generate consistent color from string
@@ -54,7 +56,7 @@ const getColLabel = (index: number) => {
 };
 
 export const GridMap: React.FC<GridMapProps> = ({ 
-    grid, selectedCell, selectedCells = [], gamePhase, onCellClick, onSpawnSelect, onBoxSelect, onJumpToCamp, onHoverCell, onOpenQuestLog, hasPendingRewards, activeQuests = [], weather, season, weatherTempModifier, zones = [], playerId = "PLAYER_1", activeEffects = [], onlinePlayers = [], zoomLevel, overlayMode
+    grid, selectedCell, selectedCells = [], gamePhase, onCellClick, onSpawnSelect, onBoxSelect, onJumpToCamp, onHoverCell, onOpenQuestLog, hasPendingRewards, activeQuests = [], weather, season, weatherTempModifier, zones = [], playerId = "PLAYER_1", activeEffects = [], onlinePlayers = [], zoomLevel, overlayMode, workers = []
 }) => {
   const [isCtrlPressed, setIsCtrlPressed] = useState(false);
   
@@ -402,6 +404,17 @@ export const GridMap: React.FC<GridMapProps> = ({
                   {/* MAIN GRID */}
                   <div className="relative bg-white border border-gray-300">
                     
+                    {/* LOGISTICS OVERLAY */}
+                    {overlayMode === MapOverlay.LOGISTICS && (
+                        <LogisticsOverlay 
+                            grid={grid}
+                            workers={workers}
+                            playerId={playerId}
+                            cellWidth={cellW}
+                            cellHeight={cellH}
+                        />
+                    )}
+
                     {/* WEATHER OVERLAY */}
                     {weather && <div className={`absolute inset-0 z-40 w-full h-full pointer-events-none ${getWeatherOverlay()}`}></div>}
 

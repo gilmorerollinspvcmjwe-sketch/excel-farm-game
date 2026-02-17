@@ -154,6 +154,11 @@ export const updateFishingCells = (
                 // Visual Indicator
                 newGrid[r][c].productReady = true; 
                 newGrid[r][c].productCount = mergeSize; // Use merged size for output count
+                
+                // NEW: Populate Output Slots
+                if (caught) {
+                    newGrid[r][c].outputSlots = [{ item: caught, count: mergeSize }];
+                }
             } else {
                 newGrid[r][c].fishingData = { ...fd }; // Update timer
             }
@@ -179,6 +184,7 @@ export const harvestFish = (cell: CellData): { success: boolean; newCell: CellDa
         ...cell,
         productReady: false,
         productCount: 0,
+        outputSlots: undefined, // FIX: Clear Output Slots
         fishingData: {
             activeBait: null,
             catchTimer: 0,

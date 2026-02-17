@@ -1,3 +1,4 @@
+
 import { supabase } from '../services/supabaseClient';
 import { NetworkState, OnlinePlayer, MapConfig, CellData, EnvironmentState, TurnState, MarketOrder, RoomListing, WorkerData, EffectEvent } from '../types';
 
@@ -462,7 +463,9 @@ const serializeCell = (cell: CellData) => {
         resourceAmount: cell.resourceAmount,  // Fixes Mining
         resourceValue: cell.resourceValue,    
         hazardType: cell.hazardType,
-        hazardDurability: cell.hazardDurability
+        hazardDurability: cell.hazardDurability,
+        roadLevel: cell.roadLevel,            // Persist Roads
+        infrastructureTask: cell.infrastructureTask // NEW: Persist pending roads
     };
 };
 

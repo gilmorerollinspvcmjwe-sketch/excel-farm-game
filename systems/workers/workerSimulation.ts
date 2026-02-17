@@ -50,6 +50,7 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
         let workDone = false;
         let isOutdoors = false;
         let buildingName = "岗位";
+        let localEffectiveTemp = currentTemp; // Default to ambient
         
         // NEW: Increment Tenure
         w.daysEmployed = (w.daysEmployed || 0) + 1;
@@ -74,6 +75,11 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
                 const type = cell.type;
                 const bDef = BUILDINGS[type];
                 buildingName = bDef?.name || "岗位";
+                
+                // Use pre-calculated temp from growthSystem (includes heating)
+                if (cell.temperature !== undefined) {
+                    localEffectiveTemp = cell.temperature;
+                }
 
                 // 判断是否在户外
                 if (type === CellType.FARM || type === CellType.CONSTRUCTION || type === CellType.EMPTY) {
@@ -169,6 +175,8 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
             }
         } else {
             w.consecutiveWorkDays = 0;
+            // If idle/homeless/wandering, use ambient
+            localEffectiveTemp = currentTemp;
         }
 
         // --- 2. 生存逻辑 (Temperature Check) ---
@@ -181,19 +189,16 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
             });
         }
         
-        // Effective Temp = Environment + Warmth
-        // Only check freezing if outdoors or if the building has no heating (assuming simple houses have heating, farms don't)
-        // For simplicity: Outdoors = Full Cold, Indoors = Half Cold penalty?
-        // Let's say indoors adds +15 warmth implicitly.
-        const structureWarmth = isOutdoors ? 0 : 15;
-        const effectiveTemp = currentTemp + totalWarmth + structureWarmth;
+        // Effective Temp = Cell Temp + Equipment Warmth
+        // NOTE: Cell Temp already includes Ambient + Terrain + Heating/Shelter
+        const finalBodyTemp = localEffectiveTemp + totalWarmth;
 
-        if (effectiveTemp < 0) {
-            const damage = Math.ceil(Math.abs(effectiveTemp) * 0.5); // Damage scales with coldness
+        if (finalBodyTemp < 0) {
+            const damage = Math.ceil(Math.abs(finalBodyTemp) * 0.5); // Damage scales with coldness
             healthChange -= damage;
             moodChange -= 5;
             
-            dailyLogs.push({ day, type: 'HEALTH', change: -damage, reason: `低温冻伤 (${effectiveTemp}°C)` });
+            dailyLogs.push({ day, type: 'HEALTH', change: -damage, reason: `低温冻伤 (${finalBodyTemp}°C)` });
             dailyLogs.push({ day, type: 'MOOD', change: -5, reason: '寒冷' });
             diaryEntries.push("太冷了...感觉手指都不听使唤了。");
             
@@ -231,7 +236,7 @@ export const processWorkerConsumption = (resources: ResourceState, workers: Work
         }
         
         // Cold increases hunger (Body burning calories to stay warm)
-        if (effectiveTemp < 5) {
+        if (finalBodyTemp < 5) {
              consumption *= 1.5;
         }
 

@@ -107,7 +107,7 @@ export function useGameState() {
         handleRemoveWorker
     } = useWorkerManager(state, setState, addLog, syncNetworkWorker, syncNetworkCell);
 
-    const { handleDemolish, handleRelocateStart, handleUpgrade, handleAssist } = useBuildingManager(state, setState, addLog, syncNetworkCell, syncNetworkWorker);
+    const { handleDemolish, handleRelocateStart, handleUpgrade, handleAssist, handleAddFuel, handlePaveRoad } = useBuildingManager(state, setState, addLog, syncNetworkCell, syncNetworkWorker);
     const { handleDispatch, handleClaimReward } = useExpeditionManager(state, setState, addLog, syncNetworkWorker);
     const { handleCopy, handlePaste } = useClipboard(state, setState, (msg, type) => addLog(msg, { type }));
 
@@ -370,7 +370,8 @@ export function useGameState() {
                 CellType.WORKSHOP, 
                 CellType.TAILOR, 
                 CellType.MILL, 
-                CellType.BREWERY
+                CellType.BREWERY,
+                CellType.LUMBER_YARD
             ];
 
             if (!validBuildings.includes(cell.type as any)) {
@@ -542,8 +543,10 @@ export function useGameState() {
         handleEvictResident,
         handleRelocateStart, 
         handleUpgrade,
-        handleAssist, 
-        handleCancelCraft, // Export cancel function
+        handleAssist,
+        handleAddFuel, // Export added
+        handlePaveRoad, // Export added
+        handleCancelCraft, 
         setAIProvider, handleCreateRoom, handleJoinRoom, handleLeaveRoom, 
         handleHoverCell, fetchRooms, publicRooms, lastSession,
         handlePlaceOrder, handleFillOrder, handleCancelOrder, handleClaimEarnings,

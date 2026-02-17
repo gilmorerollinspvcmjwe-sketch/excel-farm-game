@@ -23,13 +23,14 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     cost: { gold: 0, wood: 0 },
     maintenanceCost: 0, // 基地免费
     description: "农场的核心。",
-    effectDescription: "自带 50 存储空间。",
+    effectDescription: "自带 200 存储空间。",
     allowedTerrains: [TerrainType.PLAINS, TerrainType.DESERT, TerrainType.SNOW], 
-    workerCapacity: 0,
+    workerCapacity: 4, // Changed from 0 to 4 to allow Logistics Workers
     residentCapacity: 1, 
     popCapBonus: 1,      
-    storageBonus: 50,
-    buildTime: 0 
+    storageBonus: 200,
+    buildTime: 0,
+    transportCapacity: 500 // Base logistic power
   },
   [CellType.FARM]: {
     type: CellType.FARM,
@@ -41,7 +42,8 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     effectDescription: "允许在上面耕作。",
     forbiddenTerrains: [TerrainType.MOUNTAIN, TerrainType.WATER],
     workerCapacity: 1, 
-    buildTime: 1
+    buildTime: 1,
+    transportLoad: 5 // Low load
   },
   [CellType.BARN]: {
     type: CellType.BARN,
@@ -54,7 +56,8 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     requiredTech: "AGRICULTURE_1",
     forbiddenTerrains: [TerrainType.MOUNTAIN, TerrainType.WATER],
     workerCapacity: 1, 
-    buildTime: 3
+    buildTime: 3,
+    transportLoad: 15 // Medium load (Feed + Produce)
   },
   [CellType.COMPOST]: {
     type: CellType.COMPOST,
@@ -66,7 +69,8 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     effectDescription: "生产肥料。",
     requiredTech: "SUSTAINABILITY_1",
     workerCapacity: 1, 
-    buildTime: 1
+    buildTime: 1,
+    transportLoad: 5
   },
   [CellType.KITCHEN]: {
     type: CellType.KITCHEN,
@@ -79,7 +83,8 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     requiredTech: "LOGISTICS_1",
     workerCapacity: 1,
     buildTime: 2,
-    iconName: 'ChefHat'
+    iconName: 'ChefHat',
+    transportLoad: 20
   },
   [CellType.HOUSE]: {
     type: CellType.HOUSE,
@@ -101,13 +106,14 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     category: BuildingCategory.RESOURCE,
     cost: { gold: 200, wood: 100 },
     maintenanceCost: 10,
-    description: "储存物资。",
-    effectDescription: "库存容量 +100",
+    description: "物流集散中心。",
+    effectDescription: "库存+500，可配置搬运工大幅提升物流范围。",
     requiredTech: "LOGISTICS_1",
     forbiddenTerrains: [TerrainType.WATER],
-    workerCapacity: 0,
-    storageBonus: 100,
-    buildTime: 2
+    workerCapacity: 4, // High worker capacity for Porters
+    storageBonus: 500,
+    buildTime: 2,
+    transportCapacity: 200 // Lower base, scales with workers
   },
   [CellType.WELL]: {
     type: CellType.WELL,
@@ -119,7 +125,8 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     effectDescription: "分配工人可生产水。",
     requiredTech: "LOGISTICS_1",
     workerCapacity: 1, 
-    buildTime: 1
+    buildTime: 1,
+    transportLoad: 20 // Heavy water
   },
   [CellType.MARKET]: {
     type: CellType.MARKET,
@@ -141,7 +148,8 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     description: "加工木材。",
     effectDescription: "提高木材加工效率。",
     workerCapacity: 1,
-    buildTime: 2
+    buildTime: 2,
+    transportLoad: 30 // Logs are heavy
   },
   [CellType.SMITHY]: {
     type: CellType.SMITHY,
@@ -153,7 +161,8 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     effectDescription: "解锁装备锻造功能。",
     workerCapacity: 1,
     buildTime: 3,
-    iconName: 'Anvil'
+    iconName: 'Anvil',
+    transportLoad: 25
   },
   [CellType.LIBRARY]: {
     type: CellType.LIBRARY,
@@ -178,7 +187,6 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     effectDescription: "升级可招募更高品质(SSR/UR)员工。",
     workerCapacity: 0,
     buildTime: 3,
-    // Custom upgrade costs: Lv1->2 (500g), Lv2->3 (5000g)
     upgradeCosts: [
         { gold: 500, wood: 0 }, 
         { gold: 5000, wood: 0 }
@@ -196,7 +204,8 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     requiredTech: "AGRICULTURE_1", 
     workerCapacity: 1,
     buildTime: 2,
-    iconName: 'Anchor'
+    iconName: 'Anchor',
+    transportLoad: 10
   },
   [CellType.CLINIC]: {
     type: CellType.CLINIC,
@@ -236,7 +245,6 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     buildTime: 3,
     iconName: 'Swords'
   },
-  // --- NEW INDUSTRY BUILDINGS ---
   [CellType.WORKSHOP]: {
       type: CellType.WORKSHOP,
       name: "工坊",
@@ -247,7 +255,8 @@ export const BUILDINGS: Record<string, BuildingDef> = {
       effectDescription: "提供工具制造能力。",
       workerCapacity: 1,
       buildTime: 2,
-      iconName: 'Hammer'
+      iconName: 'Hammer',
+      transportLoad: 15
   },
   [CellType.MILL]: {
       type: CellType.MILL,
@@ -260,7 +269,8 @@ export const BUILDINGS: Record<string, BuildingDef> = {
       requiredTech: "AGRICULTURE_1",
       workerCapacity: 1,
       buildTime: 2,
-      iconName: 'Windmill'
+      iconName: 'Windmill',
+      transportLoad: 20
   },
   [CellType.TAILOR]: {
       type: CellType.TAILOR,
@@ -272,7 +282,8 @@ export const BUILDINGS: Record<string, BuildingDef> = {
       effectDescription: "制作布料和衣物。",
       workerCapacity: 1,
       buildTime: 3,
-      iconName: 'Scissors'
+      iconName: 'Scissors',
+      transportLoad: 15
   },
   [CellType.BREWERY]: {
       type: CellType.BREWERY,
@@ -285,7 +296,8 @@ export const BUILDINGS: Record<string, BuildingDef> = {
       requiredTech: "SUSTAINABILITY_1",
       workerCapacity: 1,
       buildTime: 4,
-      iconName: 'Beer'
+      iconName: 'Beer',
+      transportLoad: 25
   },
   [CellType.PUB]: {
       type: CellType.PUB,
@@ -298,6 +310,42 @@ export const BUILDINGS: Record<string, BuildingDef> = {
       workerCapacity: 1,
       buildTime: 3,
       iconName: 'Martini'
+  },
+  [CellType.LUMBER_YARD]: {
+    type: CellType.LUMBER_YARD,
+    name: "劈柴院",
+    category: BuildingCategory.INDUSTRY,
+    cost: { gold: 150, wood: 50 },
+    maintenanceCost: 5,
+    description: "将原木加工成易燃的柴火。",
+    effectDescription: "生产柴火用于供暖。",
+    workerCapacity: 1,
+    buildTime: 1,
+    iconName: 'Axe',
+    transportLoad: 20
+  },
+  [CellType.ROAD_DIRT]: {
+    type: CellType.ROAD_DIRT,
+    name: "土路",
+    category: BuildingCategory.INFRA,
+    cost: { gold: 10, wood: 0 },
+    maintenanceCost: 0,
+    description: "简单的道路。",
+    effectDescription: "连接设施，构建物流网络。",
+    workerCapacity: 0,
+    buildTime: 0
+  },
+  [CellType.ROAD_STONE]: {
+    type: CellType.ROAD_STONE,
+    name: "石路",
+    category: BuildingCategory.INFRA,
+    cost: { gold: 50, wood: 5 },
+    maintenanceCost: 1,
+    description: "铺设平整的石路。",
+    effectDescription: "高效连接设施，降低运输损耗。",
+    requiredTech: "LOGISTICS_1",
+    workerCapacity: 0,
+    buildTime: 0
   }
 };
 
@@ -312,7 +360,7 @@ export const TECHS: Record<string, TechNode> = {
   'LOGISTICS_1': {
     id: 'LOGISTICS_1',
     name: '基础建设',
-    description: '学习建造仓库和水井，更好地管理资源。',
+    description: '学习建造仓库、水井和道路，更好地管理资源。',
     cost: { gold: 200, wood: 50 },
     prerequisites: []
   },

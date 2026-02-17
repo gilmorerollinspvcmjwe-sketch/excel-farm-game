@@ -1,4 +1,5 @@
-import { CellData, CellType, TerrainType, BiomeType, VisibilityState, MapConfig, DiscoveryType, SoilState, HazardType } from '../types';
+
+import { CellData, CellType, TerrainType, BiomeType, VisibilityState, MapConfig, DiscoveryType, SoilState, HazardType, RoadLevel } from '../types';
 
 class SeededRandom {
   private seed: number;
@@ -262,7 +263,8 @@ export const generateWorld = (config: MapConfig): GeneratorOutput => {
         isDiscoveryRevealed: false,
         ownerId: null,
         workerIds: [],    
-        residentIds: []   
+        residentIds: [],
+        roadLevel: RoadLevel.NONE // Init Road
       };
     }
   }
@@ -337,14 +339,7 @@ export const generateWorld = (config: MapConfig): GeneratorOutput => {
           const chosen = candidates[Math.floor(rng.next() * candidates.length)];
           grid[chosen.y][chosen.x].type = CellType.DUNGEON_ENTRANCE;
           grid[chosen.y][chosen.x].dungeonId = 'DUNGEON_SLIME_PLAINS';
-          
-          // RESTORED: Dungeon visibility logic with full comments
-          grid[chosen.y][chosen.x].visibility = VisibilityState.VISIBLE; // Make it visible initially or let the...
-          // Prompt says "discovered by player exploration". But to make it easier to find in "ring outside 3x3"
-          // Actually, if it's hidden, user might not find it easily.
-          // Let's set it to hidden, but close enough to explore.
           grid[chosen.y][chosen.x].visibility = VisibilityState.HIDDEN;
-          
           dungeonSpawned = true;
       }
   }

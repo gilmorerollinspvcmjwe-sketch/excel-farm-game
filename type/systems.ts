@@ -272,12 +272,13 @@ export interface RecipeDef {
     description?: string;
     inputs: { item: ItemType, count: number }[];
     outputItemId: ItemType;
+    outputCount?: number; // NEW: Support yield multiplier
     baseStats: {
         calories: number;
         delicacy: number;
         cost: number;
     };
-    category?: 'KITCHEN' | 'SMITHY' | 'WORKSHOP' | 'MILL' | 'TAILOR' | 'BREWERY'; // NEW FIELD
+    category?: 'KITCHEN' | 'SMITHY' | 'WORKSHOP' | 'MILL' | 'TAILOR' | 'BREWERY' | 'LUMBER_YARD'; 
     tags: FoodTag[];
     unlockCondition?: string;
     craftTime?: number;

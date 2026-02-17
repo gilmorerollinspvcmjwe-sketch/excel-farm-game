@@ -21,6 +21,7 @@ import { StaffView } from './components/screens/StaffView';
 import { ExplorationView } from './components/screens/ExplorationView';
 import { SmithyView } from './components/screens/SmithyView'; 
 import { SocialMediaView } from './components/screens/SocialMediaView'; 
+import { LogisticsView } from './components/screens/LogisticsView'; // NEW
 import { SeasonalReport } from './components/ui/SeasonalReport'; 
 import { QuestLog } from './components/ui/QuestLog'; 
 import { BossModeOverlay } from './components/ui/BossModeOverlay'; 
@@ -108,6 +109,8 @@ export default function App() {
     handleRelocateStart,
     handleUpgrade,
     handleAssist, 
+    handleAddFuel,
+    handlePaveRoad, 
     handleAllocateAttribute,
     handleRemoveWorker, 
     handleLikePost, 
@@ -507,6 +510,7 @@ export default function App() {
               onlinePlayers={state.network.activePlayers} 
               zoomLevel={zoomLevel} 
               overlayMode={state.overlayMode} 
+              workers={state.workers} // Pass workers for logistics overlay
             />
             
             <Sidebar
@@ -547,6 +551,8 @@ export default function App() {
               onRelocateStart={handleRelocateStart}
               onUpgrade={handleUpgrade}
               onAssist={handleAssist} 
+              onAddFuel={handleAddFuel}
+              onPaveRoad={handlePaveRoad} // Pass
               onOpenView={(view) => setActiveView(view as any)} 
               playerId={state.playerId}
               environment={state.environment}
@@ -581,6 +587,17 @@ export default function App() {
                 onFillOrder={handleFillOrder}
                 onCancelOrder={handleCancelOrder}
                 handleClaimEarnings={handleClaimEarnings}
+            />
+        </div>
+
+        {/* LOGISTICS VIEW */}
+        <div className={`w-full h-full ${activeView === 'LOGISTICS' ? 'block' : 'hidden'}`}>
+            <LogisticsView 
+                state={state}
+                onJumpToCell={(id) => {
+                    setPendingJumpId(id);
+                    setActiveView('MAP');
+                }}
             />
         </div>
 
@@ -653,7 +670,7 @@ export default function App() {
             />
         </div>
         
-        {state.gamePhase === GamePhase.PLAYING && activeView !== 'EXPLORATION' && activeView !== 'SMITHY' && activeView !== 'COMMUNITY' && (
+        {state.gamePhase === GamePhase.PLAYING && activeView !== 'EXPLORATION' && activeView !== 'SMITHY' && activeView !== 'COMMUNITY' && activeView !== 'LOGISTICS' && (
             <ChatBox 
               logs={state.logs} 
               social={state.social}

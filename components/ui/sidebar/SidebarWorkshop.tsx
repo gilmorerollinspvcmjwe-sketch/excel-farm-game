@@ -1,13 +1,16 @@
 
 import React, { useState } from 'react';
-import { CellData, ResourceState, CellType, WorkerData } from '../../../types';
+import { CellData, ResourceState, CellType, WorkerData, RoadLevel, ItemType } from '../../../types';
 import { RECIPES } from '../../../data/recipes';
 import { ITEMS } from '../../../data/items';
 import { EQUIPMENT_DEFS } from '../../../data/equipment';
 import { BUILDINGS } from '../../../data/gameData';
-import { Hammer, ArrowUpCircle, Move, Trash2, Zap, Clock, UserPlus, Wrench, X, Ban } from 'lucide-react';
+import { Hammer, ArrowUpCircle, Move, Trash2, Zap, Clock, UserPlus, Wrench, X, Ban, Flame, Settings, Truck, Package } from 'lucide-react';
 import { Avatar } from '../Avatar';
 import { DynamicIcon } from '../../Icons';
+import { SidebarInfrastructurePanel } from './SidebarInfrastructurePanel';
+import { CollapsibleSection } from '../CollapsibleSection';
+import { SidebarBufferPanel } from './SidebarBufferPanel';
 
 interface SidebarWorkshopProps {
     cell: CellData;
@@ -20,18 +23,21 @@ interface SidebarWorkshopProps {
     onRelocate?: () => void;
     onDemolish?: () => void;
     onCraft: (recipeId: string) => void;
-    onAssist?: () => void;
-    onCancelCraft?: () => void; // New Prop
+    onAssist?: (cellId: string) => void;
+    onCancelCraft?: () => void;
+    onAddFuel?: () => void;
+    onPaveRoad?: (cellId: string, level: RoadLevel) => void;
+    onCancelInfrastructure?: (cellId: string) => void;
+    onSetPreferredSeed?: (cellId: string, seed: ItemType | undefined) => void;
 }
 
-export const SidebarWorkshop: React.FC<SidebarWorkshopProps> = ({ cell, resources, workers, onAssignWorker, onRemoveWorker, playerId, onUpgrade, onRelocate, onDemolish, onCraft, onAssist, onCancelCraft }) => {
+export const SidebarWorkshop: React.FC<SidebarWorkshopProps> = ({ cell, resources, workers, onAssignWorker, onRemoveWorker, playerId, onUpgrade, onRelocate, onDemolish, onCraft, onAssist, onCancelCraft, onAddFuel, onPaveRoad, onCancelInfrastructure, onSetPreferredSeed }) => {
     const [selectedRecipeId, setSelectedRecipeId] = useState<string | null>(null);
 
     // Filter recipes for WORKSHOP category
     const workshopRecipes = Object.values(RECIPES).filter(r => r.category === 'WORKSHOP');
 
     const selectedRecipe = selectedRecipeId ? RECIPES[selectedRecipeId] : null;
-    // Output can be Item or Equipment
     const outputItemDef = selectedRecipe ? ITEMS[selectedRecipe.outputItemId] : null;
     const outputEquipDef = selectedRecipe ? EQUIPMENT_DEFS[selectedRecipe.outputItemId] : null;
     
@@ -89,6 +95,17 @@ export const SidebarWorkshop: React.FC<SidebarWorkshopProps> = ({ cell, resource
             {/* 2. Compact Toolbar */}
             {isOwner && (
                 <div className="flex items-center justify-end gap-1 p-1 border-b border-amber-100 bg-amber-50/50 shrink-0">
+                    {onAddFuel && (
+                        <button
+                            onClick={onAddFuel}
+                            className={`p-1.5 rounded transition-all flex items-center gap-1 ${
+                                (cell.fuelAmount || 0) > 0 ? 'text-orange-500 hover:bg-orange-50' : 'text-gray-300 hover:text-orange-400'
+                            }`}
+                            title={`添加柴火 (当前: ${cell.fuelAmount || 0}/20)`}
+                        >
+                            <Flame size={14} className={(cell.fuelAmount || 0) > 0 ? "fill-orange-500" : ""} />
+                        </button>
+                    )}
                     <button
                         onClick={onUpgrade}
                         disabled={isMaxLevel || !canAffordUpgrade}
@@ -146,47 +163,57 @@ export const SidebarWorkshop: React.FC<SidebarWorkshopProps> = ({ cell, resource
                 )}
             </div>
 
-            <div className="flex-1 overflow-hidden flex flex-col p-3 gap-3">
+            <div className="flex-1 overflow-y-auto custom-scrollbar">
+                
+                {/* NEW: BUFFER PANEL */}
+                <CollapsibleSection title="临时库存" icon={Package} defaultOpen={true}>
+                    <SidebarBufferPanel cell={cell} />
+                </CollapsibleSection>
+
                 {/* PROCESSING STATUS */}
-                {isProcessing ? (
-                    <div className="bg-white border-2 border-amber-300 rounded-lg p-4 shadow-md animate-in fade-in zoom-in-95">
-                        <div className="flex items-center gap-3 mb-3">
-                            <div className="w-10 h-10 bg-amber-100 rounded-full flex items-center justify-center animate-pulse">
-                                <Wrench size={20} className="text-amber-600"/>
+                {isProcessing && (
+                   <div className="p-3">
+                        <div className="bg-white border-2 border-amber-300 rounded-lg p-4 shadow-md animate-in fade-in zoom-in-95">
+                            <div className="flex items-center gap-3 mb-3">
+                                <div className="w-10 h-10 bg-amber-100 rounded-full flex items-center justify-center animate-pulse">
+                                    <Wrench size={20} className="text-amber-600"/>
+                                </div>
+                                <div>
+                                    <div className="font-bold text-gray-800 text-sm">正在制作...</div>
+                                    <div className="text-[10px] text-gray-500">工匠正在打磨零件</div>
+                                </div>
                             </div>
-                            <div>
-                                <div className="font-bold text-gray-800 text-sm">正在制作...</div>
-                                <div className="text-[10px] text-gray-500">工匠正在打磨零件</div>
+                            
+                            <div className="w-full h-3 bg-gray-200 rounded-full overflow-hidden mb-2">
+                                <div className="h-full bg-amber-500 transition-all duration-300" style={{width: `${progress}%`}}></div>
                             </div>
-                        </div>
-                        
-                        <div className="w-full h-3 bg-gray-200 rounded-full overflow-hidden mb-2">
-                            <div className="h-full bg-amber-500 transition-all duration-300" style={{width: `${progress}%`}}></div>
-                        </div>
-                        <div className="text-right text-[10px] font-mono text-gray-500 mb-4">{progress}%</div>
+                            <div className="text-right text-[10px] font-mono text-gray-500 mb-4">{progress}%</div>
 
-                        <button 
-                            onClick={onAssist}
-                            disabled={resources.stamina < 5}
-                            className="w-full py-2 bg-amber-600 text-white rounded font-bold text-xs hover:bg-amber-700 disabled:opacity-50 disabled:bg-gray-400 flex items-center justify-center gap-2 shadow-sm active:scale-95 transition-all"
-                        >
-                            <Zap size={14} className="fill-yellow-300 text-yellow-300"/> 协助制作 (-5⚡)
-                        </button>
-
-                        {onCancelCraft && (
-                            <button
-                                onClick={onCancelCraft}
-                                className="w-full mt-2 py-1 bg-white border border-red-200 text-red-500 rounded text-[10px] font-bold hover:bg-red-50 flex items-center justify-center gap-1 transition-all"
+                            <button 
+                                onClick={() => onAssist && onAssist(cell.id)}
+                                disabled={resources.stamina < 5}
+                                className="w-full py-2 bg-amber-600 text-white rounded font-bold text-xs hover:bg-amber-700 disabled:opacity-50 disabled:bg-gray-400 flex items-center justify-center gap-2 shadow-sm active:scale-95 transition-all"
                             >
-                                <Ban size={12}/> 取消制作 (返还材料)
+                                <Zap size={14} className="fill-yellow-300 text-yellow-300"/> 协助制作 (-5⚡)
                             </button>
-                        )}
-                    </div>
-                ) : (
-                    /* CRAFTING UI */
-                    <div className="flex-1 flex flex-col min-h-0 gap-3">
-                        {/* Recipe List */}
-                        <div className="flex-1 overflow-y-auto custom-scrollbar space-y-1 pr-1">
+
+                            {onCancelCraft && (
+                                <button
+                                    onClick={onCancelCraft}
+                                    className="w-full mt-2 py-1 bg-white border border-red-200 text-red-500 rounded text-[10px] font-bold hover:bg-red-50 flex items-center justify-center gap-1 transition-all"
+                                >
+                                    <Ban size={12}/> 取消
+                                </button>
+                            )}
+                        </div>
+                   </div>
+                )}
+
+                {/* 1. CRAFTING */}
+                {!isProcessing && (
+                    <CollapsibleSection title="制作清单" icon={Wrench} defaultOpen={true}>
+                         {/* Recipe List */}
+                        <div className="space-y-1 pr-1">
                              {workshopRecipes.length > 0 ? (
                                 workshopRecipes.map(recipe => {
                                     const isSelected = selectedRecipeId === recipe.id;
@@ -214,13 +241,13 @@ export const SidebarWorkshop: React.FC<SidebarWorkshopProps> = ({ cell, resource
                                     );
                                 })
                             ) : (
-                                <div className="text-center text-gray-400 py-8 text-xs">暂无工坊配方。</div>
+                                <div className="text-center text-gray-400 py-4 text-xs">暂无配方。</div>
                             )}
                         </div>
 
-                        {/* Selected Detail */}
-                        {selectedRecipe && (
-                            <div className="bg-white border-t border-amber-200 pt-3 shrink-0">
+                         {/* Selected Detail */}
+                         {selectedRecipe && (
+                            <div className="bg-white border-t border-amber-200 pt-3 mt-3">
                                 <div className="text-[10px] font-bold text-gray-400 uppercase mb-2">所需材料</div>
                                 <div className="grid grid-cols-2 gap-2 mb-3">
                                     {selectedRecipe.inputs.map((input, idx) => {
@@ -241,19 +268,43 @@ export const SidebarWorkshop: React.FC<SidebarWorkshopProps> = ({ cell, resource
                                 <button 
                                     onClick={handleStartCraft}
                                     disabled={selectedRecipe.inputs.some(i => (resources.inventory[i.item] || 0) < i.count)}
-                                    className="w-full py-2 bg-amber-600 text-white rounded-lg font-bold shadow-md hover:bg-amber-700 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-all text-xs"
+                                    className="w-full py-2 bg-amber-600 text-white rounded-lg font-bold text-xs hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-md active:scale-95 transition-all"
                                 >
                                     <Clock size={14}/>
                                     开始制作 ({selectedRecipe.craftTime || 30}s)
                                 </button>
                             </div>
                         )}
-                        {!selectedRecipe && (
-                            <div className="flex items-center justify-center h-20 text-gray-400 text-xs italic border-t border-amber-100">
-                                请选择制作项目
-                            </div>
-                        )}
-                    </div>
+                    </CollapsibleSection>
+                )}
+                
+                {/* 2. AUTOMATION */}
+                {isOwner && onSetPreferredSeed && (
+                     <CollapsibleSection title="自动化配置" icon={Settings}>
+                         <div className="text-[10px] text-gray-500 mb-2">指定自动制作的物品 (需足够材料)</div>
+                         <select
+                             className="w-full text-[10px] p-2 border border-amber-200 rounded bg-white text-gray-700 outline-none focus:border-amber-500"
+                             value={cell.preferredSeed || ""}
+                             onChange={(e) => onSetPreferredSeed(cell.id, e.target.value as ItemType || undefined)}
+                         >
+                             <option value="">(无 - 手动模式)</option>
+                             {workshopRecipes.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+                         </select>
+                     </CollapsibleSection>
+                )}
+
+                {/* 3. INFRASTRUCTURE */}
+                {isOwner && (
+                    <CollapsibleSection title="基础设施" icon={Truck}>
+                        <SidebarInfrastructurePanel
+                            cell={cell}
+                            resources={resources}
+                            onPaveRoad={onPaveRoad}
+                            onCancelInfrastructure={onCancelInfrastructure}
+                            onAssist={onAssist}
+                            isOwner={true}
+                        />
+                    </CollapsibleSection>
                 )}
             </div>
         </div>

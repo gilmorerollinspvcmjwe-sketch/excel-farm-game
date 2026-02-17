@@ -126,14 +126,24 @@ export const generateContent = async (prompt: string, provider: AIProvider = AIP
 
 // NEW HELPER: Safe JSON Parse to handle AI markdown or extra text
 export const safeParseJSON = <T>(text: string): T => {
-    let cleanText = text.replace(/```json/g, '').replace(/```/g, '').trim();
-    // Some models output "Here is the JSON: \n { ... }" or other noise
-    const firstBrace = cleanText.indexOf('{');
-    const lastBrace = cleanText.lastIndexOf('}');
-    if (firstBrace !== -1 && lastBrace !== -1) {
-        cleanText = cleanText.substring(firstBrace, lastBrace + 1);
+    if (!text || typeof text !== 'string') {
+        throw new Error("Invalid input: empty or not a string");
     }
-    return JSON.parse(cleanText);
+
+    try {
+        let cleanText = text.replace(/```json/g, '').replace(/```/g, '').trim();
+        // Some models output "Here is the JSON: \n { ... }" or other noise
+        const firstBrace = cleanText.indexOf('{');
+        const lastBrace = cleanText.lastIndexOf('}');
+        if (firstBrace !== -1 && lastBrace !== -1) {
+            cleanText = cleanText.substring(firstBrace, lastBrace + 1);
+        }
+        return JSON.parse(cleanText);
+    } catch (e) {
+        // Just throw it so caller knows. Caller (socialAIService) already has try-catch.
+        // But throwing specific error helps debugging.
+        throw new Error(`JSON Parse Failed: ${text.substring(0, 100)}...`);
+    }
 };
 
 

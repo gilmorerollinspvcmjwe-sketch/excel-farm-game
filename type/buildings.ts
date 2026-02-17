@@ -10,7 +10,8 @@ import {
   DiscoveryType, 
   DisasterType, 
   ZonePolicy, 
-  HazardType 
+  HazardType,
+  RoadLevel
 } from './enums';
 
 export interface ZoneData {
@@ -59,12 +60,38 @@ export interface AnimalState {
     name?: string;
 }
 
+// NEW: Infrastructure (Roads/Misc) Task Data
+export interface InfrastructureTask {
+    type: 'ROAD';           // Task Type
+    targetLevel: RoadLevel; // Target Road Level
+    progress: number;       // Current Effort
+    totalWork: number;      // Total Effort Required
+    status: 'PENDING' | 'WORKING' | 'PAUSED';
+    workerIds?: string[];   // Workers who contributed this turn (for visuals)
+}
+
+// NEW: Logistics Calculation Data (Cached on Cell)
+export interface LogisticsData {
+    hubId: string | null;      // Which warehouse serves this cell
+    distance: number;          // Path distance to warehouse
+    efficiency: number;        // 0.0 - 1.0 (Based on Hub load)
+    lastLoad: number;          // Last calculated transport load
+    parentId?: string | null;  // NEW: upstream node ID for visualization
+    pathCost?: number;         // NEW: Exact cost from hub
+}
+
+// NEW: Output Slot for produced goods awaiting transport
+export interface OutputSlot {
+    item: ItemType;
+    count: number;
+}
+
 export interface CellData {
   id: string;
   x: number;
   y: number;
   type: CellType;
-  level: number;       // 新增：建筑等级 (1: 木屋, 2: 公寓, 3: 豪华公寓)
+  level: number;       
   soilState: SoilState;
   isWatered: boolean; 
   fertilizerTurns?: number; 
@@ -82,12 +109,15 @@ export interface CellData {
   
   troughAmount?: number;
   troughCapacity?: number;
+  
+  // Heating System
+  fuelAmount?: number; 
 
   animalState?: AnimalState; 
 
-  workerId?: string | null; // 历史遗留：主要负责工人的ID
-  workerIds?: string[];    // 新增：协作工人ID列表 (用于多人协作建筑)
-  residentIds?: string[];  // 新增：居住者ID列表 (用于居住建筑)
+  workerId?: string | null; 
+  workerIds?: string[];    
+  residentIds?: string[];  
 
   terrain: TerrainType;
   biome: BiomeType;
@@ -114,7 +144,17 @@ export interface CellData {
   dungeonId?: string; 
   
   // Runtime status
-  isPaused?: boolean; // 新增：是否被玩家手动暂停或因欠费停摆
+  isPaused?: boolean; 
+  
+  // NEW: Logistics
+  logistics?: LogisticsData;
+  outputSlots?: OutputSlot[]; // CHANGED: Array for multi-slot storage (Max 10)
+  
+  // NEW: Road Infrastructure
+  roadLevel: RoadLevel; 
+  
+  // NEW: Parallel Infrastructure Task (Does not block main building)
+  infrastructureTask?: InfrastructureTask;
 }
 
 export interface BuildingCost {
@@ -127,20 +167,23 @@ export interface BuildingDef {
   name: string;
   category: BuildingCategory;
   cost: BuildingCost;
-  maintenanceCost: number; // 新增：每日维护费 (金币)
+  maintenanceCost: number; 
   description: string;
   effectDescription: string;
   requiredTech?: string;
   allowedTerrains?: TerrainType[];
   forbiddenTerrains?: TerrainType[];
   workerCapacity: number; 
-  residentCapacity?: number; // 新增：居住床位上限
-  popCapBonus?: number;      // 新增：对总人口上限的贡献值
+  residentCapacity?: number; 
+  popCapBonus?: number;      
   storageBonus?: number;
   iconName?: string;
   buildTime: number; 
-  // NEW: Custom upgrade costs for specific levels (Level 1->2, 2->3)
   upgradeCosts?: { gold: number, wood: number }[]; 
+  
+  // NEW: Logistics Params
+  transportCapacity?: number; // For Warehouses (Base capacity)
+  transportLoad?: number;     // Base load per tick for producers
 }
 
 export interface FacilityEntry {
@@ -150,7 +193,7 @@ export interface FacilityEntry {
     coordinates: { x: number; y: number };
     zoneId?: string;
     workerId?: string | null;
-    status: 'ACTIVE' | 'IDLE' | 'BLOCKED' | 'HAZARD' | 'CONSTRUCTION' | 'SHUTDOWN'; // Added SHUTDOWN
+    status: 'ACTIVE' | 'IDLE' | 'BLOCKED' | 'HAZARD' | 'CONSTRUCTION' | 'SHUTDOWN'; 
     efficiency: number; 
     progress: number; 
     config?: string; 

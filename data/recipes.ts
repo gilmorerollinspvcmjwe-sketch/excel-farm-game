@@ -2,6 +2,20 @@
 import { RecipeDef, FoodTagDef, FoodTag, ItemType, CellType } from '../types';
 
 export const RECIPES: Record<string, RecipeDef> = {
+    // --- LUMBER YARD: FIREWOOD ---
+    'RECIPE_FIREWOOD': {
+        id: 'RECIPE_FIREWOOD',
+        name: '劈柴',
+        description: '将原木劈成柴火 (5原木 -> 10柴火)。',
+        inputs: [{ item: ItemType.WOOD, count: 5 }],
+        outputItemId: ItemType.FIREWOOD,
+        outputCount: 10,
+        baseStats: { calories: 0, delicacy: 0, cost: 0 },
+        tags: [],
+        craftTime: 30,
+        category: 'LUMBER_YARD'
+    },
+
     // --- WORKSHOP: BASIC TOOLS ---
     'RECIPE_WOODEN_TOOL': {
         id: 'RECIPE_WOODEN_TOOL', name: '简易工具组', description: '基础生产工具。',

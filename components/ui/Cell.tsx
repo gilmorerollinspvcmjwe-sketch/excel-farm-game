@@ -1,8 +1,8 @@
 
 import React, { useMemo } from 'react';
-import { CellData, CellType, VisibilityState, TerrainType, BiomeType, DisasterType, MapOverlay, EffectEvent, HazardType, AnimalTag, SoilState, SeasonType, WeatherType } from '../../types';
+import { CellData, CellType, VisibilityState, TerrainType, BiomeType, DisasterType, MapOverlay, EffectEvent, HazardType, AnimalTag, SoilState, SeasonType, WeatherType, RoadLevel } from '../../types';
 import { BUILDINGS, ITEMS, TERRAINS } from '../../data/gameData';
-import { Flag, Mountain, Trees, Waves, PackageCheck, Utensils, Zap, Flame, Hammer, User, AlertTriangle, Snowflake, Sun, Castle, Skull, Thermometer } from 'lucide-react';
+import { Flag, Mountain, Trees, Waves, PackageCheck, Utensils, Zap, Flame, Hammer, User, AlertTriangle, Snowflake, Sun, Castle, Skull, Thermometer, Construction } from 'lucide-react';
 import { FloatingBubble } from './FloatingBubble';
 import { RoamingAnimal, AnimalStatus } from './RoamingAnimal';
 import { calculateTemperature } from '../../systems/environmentSystem';
@@ -59,6 +59,14 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
   // Using explicit Heat Wave check OR temp > 35 for visual dry effect
   const isDry = (weather === WeatherType.HEAT_WAVE || localTemp > 35) && (cell.terrain === TerrainType.WATER || cell.type === CellType.FISHING_HUT);
 
+  // --- ROAD & BRIDGE CHECK ---
+  const hasRoad = cell.roadLevel !== RoadLevel.NONE;
+  const isBridge = hasRoad && cell.terrain === TerrainType.WATER;
+  const isMountainPath = hasRoad && cell.terrain === TerrainType.MOUNTAIN;
+
+  // --- INFRA TASK CHECK ---
+  const hasInfraTask = !!cell.infrastructureTask;
+
   // --- DYNAMIC SEASONAL PALETTE ---
   const getCellBg = () => {
     if (minimal) {
@@ -83,6 +91,9 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
     
     // --- 1. SPECIAL TERRAINS (Water, Mountain, etc) ---
     if (cell.terrain === TerrainType.WATER) {
+        // Bridges override water color slightly to look like foundation, but renderRoadLayer handles texture
+        if (isBridge) return "bg-cyan-50"; 
+        
         if (isFrozen) return "bg-blue-100"; // Frozen White-ish
         if (isDry) return "bg-stone-300";   // Dried Mud
         if (season === SeasonType.WINTER) return "bg-blue-200"; // Icy
@@ -91,6 +102,7 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
     }
     
     if (cell.terrain === TerrainType.MOUNTAIN) {
+        if (isMountainPath) return "bg-stone-300"; // Slightly lighter for path
         if (season === SeasonType.WINTER) return "bg-slate-300"; // Snowy peaks
         if (season === SeasonType.AUTUMN) return "bg-stone-300";
         return "bg-stone-200"; 
@@ -125,6 +137,10 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
 
   const getCellBorder = () => {
      if (minimal) return "";
+     // Stone roads get specific borders to look like paved blocks
+     if (cell.roadLevel === RoadLevel.STONE && !isBridge) {
+         return "border border-slate-300/50";
+     }
      return "border-r border-b border-gray-300"; 
   }
 
@@ -139,9 +155,15 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
 
     // 1. Terrain Base
     if (cell.terrain === TerrainType.WATER) { 
-        isWater = true; 
-        // Water doesn't go up, it stays flat but gets depth via inset shadow
-        sideColor = '#06b6d4'; // cyan-500
+        if (isBridge) {
+            // Bridges are elevated slightly above water
+            y = 2; 
+            sideColor = cell.roadLevel === RoadLevel.STONE ? '#64748b' : '#78350f'; // Stone vs Wood color
+        } else {
+            isWater = true; 
+            // Water doesn't go up, it stays flat but gets depth via inset shadow
+            sideColor = '#06b6d4'; // cyan-500
+        }
     } 
     else if (cell.terrain === TerrainType.MOUNTAIN) { y = 12; sideColor = '#78716c'; } // stone-500
     else if (cell.terrain === TerrainType.DESERT) { y = 2; sideColor = '#fdba74'; } // orange-300
@@ -189,7 +211,74 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
     return style;
   };
 
+  // --- RENDER ROAD LAYER ---
+  const renderRoadLayer = () => {
+      if (minimal || cell.visibility === VisibilityState.HIDDEN) return null;
+      
+      const renderTaskBlueprint = () => {
+          if (!hasInfraTask) return null;
+          // Blueprint style: Dashed border + Overlay
+          return (
+              <div className="absolute inset-0 z-10 pointer-events-none">
+                  <div className="w-full h-full border-2 border-dashed border-yellow-400 bg-yellow-100/20 flex items-center justify-center">
+                       <Construction size={16} className="text-yellow-600 animate-pulse opacity-70"/>
+                  </div>
+              </div>
+          );
+      };
+
+      // 1. Dirt Road (Level 1)
+      if (cell.roadLevel === RoadLevel.DIRT) {
+          if (isBridge) {
+              // Wooden Bridge Look (Horizontal stripes)
+              return (
+                  <div className="absolute inset-0 z-0 opacity-80"
+                       style={{
+                          backgroundImage: 'repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(120, 53, 15, 0.2) 3px, rgba(120, 53, 15, 0.2) 4px)',
+                          backgroundColor: 'rgba(236, 254, 255, 0.4)' // Keep some water tint
+                       }}
+                  />
+              );
+          }
+          if (isMountainPath) {
+              // Mountain Path (Gravel texture)
+              return <div className="absolute inset-0 z-0 bg-amber-900/10 mix-blend-multiply" />;
+          }
+          // Standard Dirt Path
+          return <div className="absolute inset-0 z-0 bg-amber-900/5 border-2 border-dashed border-amber-900/20" />;
+      }
+
+      // 2. Stone Road (Level 2)
+      if (cell.roadLevel === RoadLevel.STONE) {
+          if (isBridge) {
+              // Stone Bridge (Solid with edges)
+              return <div className="absolute inset-0 z-0 bg-slate-200 border-x-2 border-slate-400" />;
+          }
+          if (isMountainPath) {
+             // Paved Mountain Path
+             return <div className="absolute inset-0 z-0 bg-slate-600/10 border border-slate-500/20" />;
+          }
+          // Standard Stone Pavement (Dots/Grid)
+          return (
+              <div className="absolute inset-0 z-0 bg-slate-500/5"
+                   style={{
+                      backgroundImage: 'radial-gradient(circle, rgba(0,0,0,0.15) 1px, transparent 1px)',
+                      backgroundSize: '4px 4px'
+                   }}
+              />
+          );
+      }
+      
+      // If roadLevel is NONE but task exists, show blueprint overlay ON TOP of terrain but underneath content
+      if (cell.roadLevel === RoadLevel.NONE && hasInfraTask) {
+          return renderTaskBlueprint();
+      }
+
+      return null;
+  };
+
   const renderOverlay = () => {
+      // ... (Overlay Logic remains same)
       if (overlayMode === MapOverlay.FERTILITY) {
           const opacity = cell.fertility * 0.5;
           return <div className="absolute inset-0 z-20 pointer-events-none bg-green-500" style={{opacity}} />;
@@ -200,6 +289,25 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
       }
       if (overlayMode === MapOverlay.OWNERSHIP && cell.ownerId === playerId) {
           return <div className="absolute inset-0 z-20 pointer-events-none border-2 border-blue-500/50 bg-blue-500/10" />;
+      }
+      if (overlayMode === MapOverlay.LOGISTICS) {
+          if (cell.logistics?.hubId) {
+             const maxVisRange = 10;
+             const intensity = Math.max(0.1, 1.0 - (cell.logistics.distance / maxVisRange));
+             const baseColor = hasRoad ? (cell.roadLevel === RoadLevel.STONE ? 'bg-indigo-500' : 'bg-amber-500') : 'bg-green-500';
+             
+             return (
+                 <div className={`absolute inset-0 z-20 pointer-events-none ${baseColor}`} style={{opacity: intensity * 0.4}}>
+                     <div className="absolute bottom-0 right-0 text-[8px] text-white font-mono bg-black/50 px-1 rounded-tl">
+                         {cell.logistics.distance.toFixed(0)}
+                     </div>
+                 </div>
+             );
+          } else if (cell.type !== CellType.EMPTY && cell.type !== CellType.CAMP && !isMountainPath && !isBridge && (cell.terrain === TerrainType.MOUNTAIN || cell.terrain === TerrainType.WATER)) {
+              return <div className="absolute inset-0 z-20 pointer-events-none bg-red-500/30 flex items-center justify-center text-[10px] text-white font-bold">X</div>;
+          } else if (cell.logistics && !cell.logistics.hubId) {
+               return <div className="absolute inset-0 z-20 pointer-events-none bg-red-500/30 flex items-center justify-center text-[10px] text-white font-bold">!</div>;
+          }
       }
       return null;
   };
@@ -280,11 +388,11 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
           );
       }
 
-      if (cell.terrain === TerrainType.MOUNTAIN) return <div className="flex items-center justify-center h-full opacity-20"><Mountain size={24} className="text-stone-600"/></div>;
-      if (cell.terrain === TerrainType.DESERT) return <div className="flex items-center justify-center h-full opacity-20"><Sun size={24} className="text-orange-500"/></div>;
-      if (cell.terrain === TerrainType.SNOW) return <div className="flex items-center justify-center h-full opacity-20"><Snowflake size={24} className="text-blue-300"/></div>;
+      if (cell.terrain === TerrainType.MOUNTAIN && !isMountainPath) return <div className="flex items-center justify-center h-full opacity-20"><Mountain size={24} className="text-stone-600"/></div>;
+      if (cell.terrain === TerrainType.DESERT && !hasRoad) return <div className="flex items-center justify-center h-full opacity-20"><Sun size={24} className="text-orange-500"/></div>;
+      if (cell.terrain === TerrainType.SNOW && !hasRoad) return <div className="flex items-center justify-center h-full opacity-20"><Snowflake size={24} className="text-blue-300"/></div>;
       
-      if (cell.terrain === TerrainType.WATER) {
+      if (cell.terrain === TerrainType.WATER && !isBridge) {
           if (isFrozen) return <div className="flex items-center justify-center h-full opacity-60"><Snowflake size={20} className="text-white drop-shadow-sm"/></div>;
           if (isDry) return <div className="flex items-center justify-center h-full opacity-30"><AlertTriangle size={20} className="text-amber-800"/></div>;
 
@@ -295,7 +403,7 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
           );
       }
       
-      if (cell.biome === BiomeType.FOREST) return (
+      if (cell.biome === BiomeType.FOREST && !hasRoad) return (
           <div className="flex items-center justify-center h-full opacity-15 animate-sway" style={delayStyle}>
               <Trees size={24} className={getTreeColor()}/>
           </div>
@@ -332,6 +440,17 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
 
     if (cell.type === CellType.DUNGEON_ENTRANCE) {
         label = "副本入口";
+    }
+
+    // EMPTY CELLS WITH ROAD OR BLUEPRINT
+    if (cell.type === CellType.EMPTY) {
+        if (hasRoad) {
+            if (isBridge) label = cell.roadLevel === RoadLevel.STONE ? "石桥" : "木桥";
+            else if (isMountainPath) label = cell.roadLevel === RoadLevel.STONE ? "隧道" : "山道";
+            else label = cell.roadLevel === RoadLevel.STONE ? "石路" : "土路";
+        } else if (hasInfraTask) {
+             label = "规划中";
+        }
     }
 
     if (overlayMode === MapOverlay.ZONES) {
@@ -382,6 +501,14 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
             else if (cell.type === CellType.SMITHY) progressColor = "bg-slate-500";
             else if (cell.type === CellType.KITCHEN) progressColor = "bg-yellow-500";
             else progressColor = "bg-blue-500";
+        } else if (hasInfraTask) {
+             // Show Infra Progress
+             const task = cell.infrastructureTask;
+             if (task) {
+                showProgress = true;
+                progressPct = (task.progress / task.totalWork) * 100;
+                progressColor = "bg-yellow-500";
+             }
         }
     }
 
@@ -405,6 +532,7 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
         }}
         onClick={onClick}
       >
+        {renderRoadLayer()}
         {renderOverlay()}
         {renderZoneOverlay()}
         {renderContent()}
@@ -498,7 +626,8 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
             </div>
         )}
         
-        {cell.workerId && overlayMode !== MapOverlay.ZONES && (
+        {/* Render worker if assigned to cell OR to task */}
+        {(cell.workerId || (cell.infrastructureTask && cell.infrastructureTask.workerIds && cell.infrastructureTask.workerIds.length > 0)) && overlayMode !== MapOverlay.ZONES && (
             <div className="absolute top-1 left-1 z-30 bg-blue-100 rounded-full p-0.5 border border-blue-200 shadow-sm animate-work pointer-events-none" style={delayStyle}>
                 <User size={8} className="text-blue-600" />
             </div>

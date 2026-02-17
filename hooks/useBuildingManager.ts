@@ -7,12 +7,16 @@ import {
     WorkerData, 
     CellType, 
     ToolType, 
-    SeasonalStats
+    SeasonalStats,
+    RoadLevel,
+    TerrainType,
+    ItemType
 } from '../types';
 import { BUILDINGS } from '../data/gameData';
 import * as FarmingSystem from '../systems/farmingSystem';
 import * as InteractionActions from '../systems/actions/interactionActions'; // Import
 import * as NetworkSystem from '../systems/networkSystem';
+import { deductStamina } from '../systems/actions/utils';
 
 export function useBuildingManager(
     state: GameState,
@@ -281,10 +285,182 @@ export function useBuildingManager(
         });
     }, [setState, addLog, syncNetworkCell]);
 
+    // --- NEW: FUEL HANDLER ---
+    const handleAddFuel = useCallback((cellId: string) => {
+        setState(prev => {
+            const newGrid = prev.grid.map(row => row.map(c => ({...c})));
+            
+            // Find Cell
+            let cellX = -1, cellY = -1;
+            let targetCell = null;
+            for(let r=0; r<newGrid.length; r++) {
+                for(let c=0; c<newGrid[0].length; c++) {
+                    if (newGrid[r][c].id === cellId) {
+                        targetCell = newGrid[r][c];
+                        cellX = c; cellY = r;
+                        break;
+                    }
+                }
+            }
+            if (!targetCell) return prev;
+            
+            const res = InteractionActions.handleAddFuel(targetCell, prev.resources);
+            if (res.success) {
+                 newGrid[cellY][cellX] = res.newCell;
+                 syncNetworkCell(res.newCell);
+                 
+                 let newEffects = prev.activeEffects;
+                 if (res.effects) newEffects = [...prev.activeEffects, ...res.effects];
+
+                 addLog(res.actionLog || "添柴成功。", { severity: 'normal' });
+                 return { ...prev, grid: newGrid, resources: res.newResources, activeEffects: newEffects };
+            } else {
+                addLog(res.actionLog || "无法添加燃料。", { severity: 'warning' });
+                return prev;
+            }
+        });
+    }, [setState, addLog, syncNetworkCell]);
+
+    // --- NEW: ROAD BLUEPRINT HANDLER (PHASE 1) ---
+    const handlePaveRoad = useCallback((cellId: string, targetLevel: RoadLevel) => {
+        setState(prev => {
+            let cellX = -1, cellY = -1;
+            let cell = null;
+            const newGrid = prev.grid.map(row => row.map(c => ({...c})));
+
+            for(let r=0; r<newGrid.length; r++) {
+                for(let c=0; c<newGrid[0].length; c++) {
+                    if (newGrid[r][c].id === cellId) {
+                        cell = newGrid[r][c];
+                        cellX = c; cellY = r;
+                        break;
+                    }
+                }
+            }
+
+            if (!cell || cell.ownerId !== prev.playerId) return prev;
+
+            // Prevent overwriting existing task or same level
+            if (cell.infrastructureTask) {
+                // If attempting to pave same level, do nothing or cancel?
+                // Let's interpret "Pave Road" on an existing task as "Cancel" if target is different?
+                // For simplicity, just allow cancel via separate button, here we just return if busy.
+                addLog("该地块已有工程任务进行中。", { severity: 'warning' });
+                return prev;
+            }
+            
+            if (targetLevel === cell.roadLevel) return prev;
+
+            // Downgrade (Demolish Road)
+            if (targetLevel === RoadLevel.NONE) {
+                newGrid[cellY][cellX].roadLevel = RoadLevel.NONE;
+                syncNetworkCell(newGrid[cellY][cellX]);
+                addLog("拆除了道路设施。", { severity: 'normal' });
+                const newRes = deductStamina(prev.resources, 5);
+                return { ...prev, grid: newGrid, resources: newRes };
+            }
+
+            // Upgrade / Build -> CREATE BLUEPRINT
+            let costGold = 0;
+            let costWood = 0;
+            let costStone = 0;
+            let totalWork = 20; // Default Dirt
+
+            // Terrain Modifiers
+            let costMult = 1.0;
+            if (cell.terrain === TerrainType.MOUNTAIN || cell.terrain === TerrainType.WATER) {
+                costMult = 3.0; // Bridges/Tunnels expensive
+            }
+
+            if (targetLevel === RoadLevel.DIRT) {
+                costGold = 10 * costMult;
+                costWood = 5 * costMult;
+                totalWork = 20 * costMult;
+            } else if (targetLevel === RoadLevel.STONE) {
+                costGold = 50 * costMult;
+                costStone = 5 * costMult;
+                totalWork = 60 * costMult;
+            }
+
+            if (prev.resources.gold < costGold || prev.resources.wood < costWood || (prev.resources.inventory[ItemType.STONE] || 0) < costStone) {
+                addLog(`资源不足！需要 ${costGold}G` + (costWood ? `, ${costWood}木` : '') + (costStone ? `, ${costStone}石` : ''), { severity: 'warning' });
+                return prev;
+            }
+            
+            if (targetLevel === RoadLevel.STONE && !prev.unlockedTechs.includes('LOGISTICS_1')) {
+                addLog("需要科技: 基础建设 (LOGISTICS_1)", { severity: 'warning' });
+                return prev;
+            }
+
+            // Execute: Create Task
+            let newRes = { 
+                ...prev.resources, 
+                gold: prev.resources.gold - costGold, 
+                wood: prev.resources.wood - costWood 
+            };
+            if (costStone > 0) {
+                const stoneCount = newRes.inventory[ItemType.STONE] || 0;
+                newRes.inventory = { ...newRes.inventory, [ItemType.STONE]: stoneCount - costStone };
+            }
+            newRes = deductStamina(newRes, 5); // Minimal cost to set blueprint
+
+            // Set the Task
+            newGrid[cellY][cellX].infrastructureTask = {
+                type: 'ROAD',
+                targetLevel: targetLevel,
+                progress: 0,
+                totalWork: totalWork,
+                status: 'PENDING'
+            };
+            
+            syncNetworkCell(newGrid[cellY][cellX]);
+
+            const actionName = cell.terrain === TerrainType.WATER ? (targetLevel === 2 ? '石桥' : '木桥') : (targetLevel === 2 ? '石路' : '土路');
+            addLog(`已规划 ${actionName} 工程，等待施工...`, { severity: 'success' });
+
+            return {
+                ...prev,
+                grid: newGrid,
+                resources: newRes
+            };
+        });
+    }, [setState, addLog, syncNetworkCell]);
+    
+    // NEW: CANCEL TASK
+    const handleCancelInfrastructure = useCallback((cellId: string) => {
+        setState(prev => {
+             const newGrid = prev.grid.map(row => row.map(c => ({...c})));
+             let cell = null;
+             let cellX = -1, cellY = -1;
+             
+             for(let r=0; r<newGrid.length; r++) {
+                for(let c=0; c<newGrid[0].length; c++) {
+                    if (newGrid[r][c].id === cellId) {
+                        cell = newGrid[r][c];
+                        cellX = c; cellY = r;
+                        break;
+                    }
+                }
+            }
+
+            if (!cell || !cell.infrastructureTask) return prev;
+            
+            // Cancel task (Resource refund? Maybe 50% later. For now just clear.)
+            newGrid[cellY][cellX].infrastructureTask = undefined;
+            syncNetworkCell(newGrid[cellY][cellX]);
+            
+            addLog("已取消工程计划。", { severity: 'normal' });
+            return { ...prev, grid: newGrid };
+        });
+    }, [setState, addLog, syncNetworkCell]);
+
     return {
         handleDemolish,
         handleRelocateStart,
         handleUpgrade,
-        handleAssist // Exported
+        handleAssist,
+        handleAddFuel,
+        handlePaveRoad,
+        handleCancelInfrastructure
     };
 }

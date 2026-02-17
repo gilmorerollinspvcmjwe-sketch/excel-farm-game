@@ -99,8 +99,8 @@ export const handleToolAction = (
         case ToolType.FEED:
             return InteractionActions.handleFeed(cell, resources, staminaCost);
         case ToolType.INTERACT:
-            // NEW: Route to Assist if processing
-            if (cell.processingData?.isWorking) {
+            // NEW: Route to Assist if processing or infra task
+            if (cell.processingData?.isWorking || cell.infrastructureTask || (cell.type === CellType.CONSTRUCTION)) {
                 return InteractionActions.handleAssist(cell, resources, staminaCost);
             }
             return InteractionActions.handleInteract(cell, resources, staminaCost, options.workerTraits);
@@ -109,7 +109,11 @@ export const handleToolAction = (
             if (cell.type === CellType.EMPTY && targetId) {
                 return ConstructionActions.handleStartConstruction(cell, targetId as CellType, resources, options.unlockedTechs || [], options.hasBase, options.playerId);
             }
-            return ConstructionActions.handleBuildProgress(cell, resources, staminaCost);
+            // Handle Progress (Roads/Upgrades/Buildings)
+            if (cell.infrastructureTask || (cell.type === CellType.CONSTRUCTION && cell.constructionData)) {
+                return ConstructionActions.handleBuildProgress(cell, resources, staminaCost);
+            }
+            return { success: false, newCell: cell, newResources: resources };
         case ToolType.DESTROY:
             return ConstructionActions.handleDestroy(cell, resources, staminaCost);
         default:
