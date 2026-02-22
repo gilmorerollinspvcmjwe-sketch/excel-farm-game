@@ -14,6 +14,7 @@ import { generateNewspaperContent } from '../services/geminiService';
 import { evaluateWorkerTriggers, processSocialNetwork } from '../systems/narrativeSystem';
 import { createEffect } from '../systems/actions/utils';
 import { generateMerchant } from '../systems/merchantSystem';
+import { processVisitorDailyCycle } from '../systems/visitor';
 
 export function useGameLoop(
     state: GameState,
@@ -210,7 +211,10 @@ export function useGameLoop(
         }
         nextState.merchant = currentMerchant;
 
-        // 11. Seasonal Report & Stats
+        // 11. VISITOR SYSTEM DAILY CYCLE
+        nextState = processVisitorDailyCycle(nextState);
+
+        // 12. Seasonal Report & Stats
         const isNewSeason = environmentState.currentSeason !== prev.environment.currentSeason;
         let showReport = prev.showReport;
         let seasonalStartGold = prev.seasonalStartGold;

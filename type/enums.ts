@@ -29,7 +29,22 @@ export const CellType = {
   LUMBER_YARD: 'LUMBER_YARD',
   // --- INFRA (Virtual types for Build Menu) ---
   ROAD_DIRT: 'ROAD_DIRT',  
-  ROAD_STONE: 'ROAD_STONE' 
+  ROAD_STONE: 'ROAD_STONE',
+  // --- AQUACULTURE BUILDINGS ---
+  CRAB_TRAP: 'CRAB_TRAP',
+  FISHING_NET: 'FISHING_NET',
+  LONGLINE: 'LONGLINE',
+  FISH_POND: 'FISH_POND',
+  FISH_CAGE: 'FISH_CAGE',
+  CRAB_TANK: 'CRAB_TANK',
+  // --- CONSUMER BUILDINGS (游客消费建筑) ---
+  HOTEL_1: 'HOTEL_1',
+  HOTEL_2: 'HOTEL_2',
+  HOTEL_3: 'HOTEL_3',
+  RESTAURANT: 'RESTAURANT',
+  SNACK_STAND: 'SNACK_STAND',
+  EQUIPMENT_SHOP: 'EQUIPMENT_SHOP',
+  SOUVENIR_SHOP: 'SOUVENIR_SHOP',
 } as const;
 export type CellType = typeof CellType[keyof typeof CellType] | string;
 
@@ -45,7 +60,8 @@ export const BuildingCategory = {
   INFRA: 'INFRA',
   COMMERCIAL: 'COMMERCIAL',
   INDUSTRY: 'INDUSTRY',
-  CIVIC: 'CIVIC', 
+  CIVIC: 'CIVIC',
+  CONSUMER: 'CONSUMER', // 新增：消费建筑/旅游设施
 } as const;
 export type BuildingCategory = typeof BuildingCategory[keyof typeof BuildingCategory] | string;
 
@@ -132,6 +148,13 @@ export const ItemType = {
   CUISINE_FISH_SOUP: 'CUISINE_FISH_SOUP',
   CUISINE_EGG_TART: 'CUISINE_EGG_TART',
   CUISINE_SPICY_POT: 'CUISINE_SPICY_POT',
+  // --- 游客消耗相关物品 (Phase 1 Task 1) ---
+  CABBAGE: 'CABBAGE',
+  FISH: 'FISH',
+  NUTS: 'NUTS',
+  FLOWER: 'FLOWER',
+  COOKIE: 'COOKIE',
+  BEER: 'BEER',
   COTTON_SEED: 'COTTON_SEED',
   COTTON: 'COTTON',
   CLOTH: 'CLOTH',
@@ -150,6 +173,12 @@ export const ItemType = {
   WOOL_SWEATER: 'WOOL_SWEATER',
   LEATHER_JACKET: 'LEATHER_JACKET',
   WINTER_PARKA: 'WINTER_PARKA',
+  // --- AQUACULTURE ITEMS ---
+  GRASS_CARP_FRY: 'GRASS_CARP_FRY',
+  BASS_FRY: 'BASS_FRY',
+  CRAB_FRY: 'CRAB_FRY',
+  FISH_FEED: 'FISH_FEED',
+  CRAB_BAIT: 'CRAB_BAIT',
 } as const;
 export type ItemType = typeof ItemType[keyof typeof ItemType] | string;
 

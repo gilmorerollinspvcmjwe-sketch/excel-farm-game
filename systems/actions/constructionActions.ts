@@ -4,6 +4,7 @@ import { BUILDINGS, ITEMS } from '../../data/gameData';
 import { ANIMAL_TAGS } from '../../data/animalTags';
 import { ToolResult, deductStamina, createEffect, addToInventory, getRandomInt } from './utils';
 import * as FishingSystem from '../fishingSystem';
+import * as AquacultureSystem from '../aquacultureSystem';
 import * as BuildingSystem from '../buildingSystem';
 import { recalculateMaxPopulation } from '../workers/housingSystem';
 
@@ -227,11 +228,22 @@ export const handleBuildProgress = (cell: CellData, resources: ResourceState, st
                 newCell.constructionData = undefined;
                 newCell.workerId = null; 
 
-                if (targetDef.type === CellType.FISHING_HUT) {
+                // 初始化捕鱼建筑
+                if (FishingSystem.isFishingBuilding(targetDef.type)) {
                     newCell.fishingData = FishingSystem.initializeFishingHut();
+                }
+                // 初始化养鱼建筑
+                if (AquacultureSystem.isAquacultureBuilding(targetDef.type)) {
+                    newCell.aquacultureData = AquacultureSystem.initializeAquaculture();
                 }
                 if (targetDef.residentCapacity) {
                     newCell.residentIds = [];
+                }
+                
+                // 初始化畜棚的食槽容量
+                if (targetDef.type === CellType.BARN) {
+                    newCell.troughCapacity = 20;
+                    newCell.troughAmount = 0;
                 }
                 
                 if (targetDef.storageBonus) newResources.storageCapacity += targetDef.storageBonus;

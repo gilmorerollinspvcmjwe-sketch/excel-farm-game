@@ -13,6 +13,7 @@ import {
   HazardType,
   RoadLevel
 } from './enums';
+import { AquacultureData } from './aquaculture';
 
 export interface ZoneData {
     id: string;
@@ -58,6 +59,8 @@ export interface AnimalState {
     health: number;
     sickness: string | null;
     name?: string;
+    lastFedResetTick?: number;  // 防止 fedToday 重复重置
+    lastWaterResetTick?: number;  // 防止 isWatered 重复重置
 }
 
 // NEW: Infrastructure (Roads/Misc) Task Data
@@ -155,11 +158,22 @@ export interface CellData {
   
   // NEW: Parallel Infrastructure Task (Does not block main building)
   infrastructureTask?: InfrastructureTask;
+  
+  // 防止重复重置的标记字段
+  lastFedResetTick?: number;
+  lastWaterResetTick?: number;
+  
+  // --- AQUACULTURE ---
+  aquacultureData?: AquacultureData;
+  
+  // --- VISITOR SYSTEM ---
+  visitorInventory?: Record<string, number>; // 消费建筑专用库存
 }
 
 export interface BuildingCost {
   gold: number;
   wood: number;
+  stone?: number;
 }
 
 export interface BuildingDef {

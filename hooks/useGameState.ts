@@ -42,6 +42,8 @@ import { useNetworkSync } from './useNetworkSync';
 import { useGameLoop } from './useGameLoop';
 import { useMoyuManager } from './useMoyuManager';
 import { addToInventory } from '../systems/actions/utils'; // Import utils
+import { processRecruitment } from '../systems/visitor/recruitmentSystem';
+import { RecruitCandidate } from '../type/visitor';
 
 export function useGameState() {
     const { state, setState, initializeGame, startTutorial, hydrateGame, setGamePhase, setAIProvider } = useGameInit();
@@ -145,6 +147,33 @@ export function useGameState() {
             addLog("领取失败。", { severity: 'warning' });
         }
     };
+
+    // Handle Recruit Visitor
+    const handleRecruitVisitor = useCallback((candidate: RecruitCandidate) => {
+        const result = processRecruitment(state, candidate.visitorId);
+        if (result.success && result.worker) {
+            setState(prev => ({
+                ...prev,
+                resources: {
+                    ...prev.resources,
+                    gold: prev.resources.gold - result.cost
+                },
+                workers: [...prev.workers, result.worker],
+                visitors: prev.visitors.filter(v => v.id !== candidate.visitorId),
+                recruitCandidates: prev.recruitCandidates.filter(
+                    c => c.visitorId !== candidate.visitorId
+                ),
+                // 更新统计
+                currentSeasonStats: {
+                    ...prev.currentSeasonStats,
+                    workersHired: (prev.currentSeasonStats?.workersHired || 0) + 1
+                }
+            }));
+            addLog(`成功招募 ${result.worker.name}！花费 ${result.cost} 金币`, { severity: 'success' });
+        } else {
+            addLog(`招募失败: ${result.message}`, { severity: 'warning' });
+        }
+    }, [state, setState, addLog]);
 
     const handleRenameAnimal = useCallback((cellId: string, name: string) => {
         setState(prev => {
@@ -551,8 +580,9 @@ export function useGameState() {
         handleHoverCell, fetchRooms, publicRooms, lastSession,
         handlePlaceOrder, handleFillOrder, handleCancelOrder, handleClaimEarnings,
         handleManualSave, handleCloseReport, handleCraft, handleClaimQuest,
+        handleRecruitVisitor,
         setOverlayMode: (mode: MapOverlay) => setState(prev => ({ ...prev, overlayMode: mode })),
-        addLog, 
+        addLog,
         setState,
         transitionStage,
         handleCopy, 

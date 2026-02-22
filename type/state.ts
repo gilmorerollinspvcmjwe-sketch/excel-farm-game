@@ -8,6 +8,7 @@ import { MapConfig } from './map';
 import { Expedition } from './rpg';
 import { SocialState } from './social';
 import { Merchant } from './merchant'; // New Import
+import { VisitorData, VisitorEconomyState, VisitorQuest, RecruitCandidate, VisitorRequest, VisitorDashboardData, BuildingStorageState } from './visitor'; // Visitor System Import
 
 export interface ClipboardContent {
     width: number;
@@ -71,6 +72,15 @@ export interface GameState {
 
   // --- MERCHANT SYSTEM ---
   merchant: Merchant | null; // NEW FIELD
+
+  // --- VISITOR SYSTEM ---
+  visitors: VisitorData[]; // Visitor System
+  visitorEconomy: VisitorEconomyState; // Visitor Economy
+  visitorQuests: VisitorQuest[]; // Visitor Quests
+  recruitCandidates: RecruitCandidate[]; // Visitor Recruitment
+  visitorRequests: VisitorRequest[]; // Visitor Requests
+  visitorStatistics: VisitorDashboardData; // Visitor Statistics
+  buildingStorages: BuildingStorageState; // Building Storage Areas
 
   // --- CHEAT SYSTEM ---
   cheatMode: CheatState;

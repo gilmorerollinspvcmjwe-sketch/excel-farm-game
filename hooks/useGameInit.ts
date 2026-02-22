@@ -125,6 +125,28 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
     // Merchant System
     merchant: null, // Initial merchant is null
 
+    // Visitor System
+    visitors: [],
+    visitorEconomy: {
+        totalRevenue: 0,
+        totalExpenses: 0,
+        totalProfit: 0,
+        taxCollected: 0,
+        revenueByCategory: {},
+        totalVisitors: 0,
+        visitorsByRarity: { R: 0, SR: 0, SSR: 0, UR: 0 },
+        averageSpending: 0,
+        averageSatisfaction: 0
+    },
+    visitorQuests: [],
+    recruitCandidates: [],
+    visitorRequests: [],
+    visitorStatistics: {
+        today: { visitorCount: 0, totalRevenue: 0, averageSatisfaction: 0, occupancyRate: 0, trend: 'STABLE' },
+        thisWeek: { visitorCount: 0, totalRevenue: 0, averageSatisfaction: 0, occupancyRate: 0, trend: 'STABLE' },
+        thisMonth: { visitorCount: 0, totalRevenue: 0, averageSatisfaction: 0, occupancyRate: 0, trend: 'STABLE' }
+    },
+
     // Cheat System
     cheatMode: { enabled: false, uiOpen: false, infiniteStamina: false },
 

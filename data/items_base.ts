@@ -326,6 +326,23 @@ export const BASE_ITEMS: Record<string, ItemDef> = {
     description: "喂养动物的必需品。",
     buyPrice: 12, sellPrice: 3, iconName: 'Cookie'
   },
+
+  // --- Phase 1 Task 1: 游客消耗相关物品 ---
+  [ItemType.FLOWER]: {
+    type: ItemType.FLOWER,
+    name: "鲜花",
+    category: ItemCategory.MATERIAL,
+    description: "美丽的花朵，用于装饰和制作纪念品。",
+    buyPrice: 20, sellPrice: 5, iconName: 'Flower'
+  },
+  [ItemType.NUTS]: {
+    type: ItemType.NUTS,
+    name: "坚果",
+    category: ItemCategory.FOOD,
+    description: "香脆的坚果，不错的零食 (营养: 3)。",
+    buyPrice: 30, sellPrice: 8, nutrition: 3, iconName: 'CircleDot',
+    tags: [FoodTag.SNACK, FoodTag.CRISPY]
+  },
   [ItemType.FERTILIZER]: {
     type: ItemType.FERTILIZER,
     name: "化肥",

@@ -205,7 +205,8 @@ export const Ribbon: React.FC<RibbonProps> = ({
                 [BuildingCategory.INDUSTRY]: "工业",
                 [BuildingCategory.INFRA]: "设施",
                 [BuildingCategory.COMMERCIAL]: "商业",
-                [BuildingCategory.CIVIC]: "文化"
+                [BuildingCategory.CIVIC]: "文化",
+                [BuildingCategory.CONSUMER]: "旅游"
             };
             
             if (!hasBase) {

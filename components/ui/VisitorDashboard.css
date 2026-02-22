@@ -1,0 +1,215 @@
+/**
+ * 游客数据看板样式
+ * Excel风格
+ */
+
+.visitor-dashboard {
+    padding: 20px;
+    background: #f5f5f5;
+    border: 1px solid #d4d4d4;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.dashboard-title {
+    margin: 0 0 20px 0;
+    font-size: 18px;
+    font-weight: bold;
+    color: #333;
+    border-bottom: 2px solid #4472c4;
+    padding-bottom: 10px;
+}
+
+/* 表格样式 */
+.dashboard-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 20px;
+    background: white;
+    border: 1px solid #d4d4d4;
+}
+
+.dashboard-table th,
+.dashboard-table td {
+    border: 1px solid #d4d4d4;
+    padding: 8px 12px;
+    text-align: left;
+}
+
+.dashboard-table th {
+    background: #4472c4;
+    color: white;
+    font-weight: bold;
+}
+
+.dashboard-table tr:nth-child(even) {
+    background: #f9f9f9;
+}
+
+.dashboard-table tr:hover {
+    background: #e8f4f8;
+}
+
+.stat-label {
+    font-weight: bold;
+    color: #333;
+}
+
+.stat-value {
+    text-align: right;
+    font-family: 'Courier New', monospace;
+}
+
+.stat-trend {
+    text-align: center;
+    font-weight: bold;
+    font-size: 16px;
+}
+
+.trend-up {
+    color: #00b050;
+}
+
+.trend-down {
+    color: #ff0000;
+}
+
+.trend-stable {
+    color: #808080;
+}
+
+/* 摘要区域 */
+.dashboard-summary {
+    background: white;
+    border: 1px solid #d4d4d4;
+    padding: 15px;
+    margin-bottom: 20px;
+}
+
+.dashboard-summary h3 {
+    margin: 0 0 15px 0;
+    font-size: 14px;
+    color: #4472c4;
+    border-bottom: 1px solid #d4d4d4;
+    padding-bottom: 8px;
+}
+
+.summary-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+}
+
+.summary-item {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px;
+    background: #f9f9f9;
+    border: 1px solid #e0e0e0;
+}
+
+.summary-label {
+    color: #666;
+}
+
+.summary-value {
+    font-weight: bold;
+    color: #333;
+    font-family: 'Courier New', monospace;
+}
+
+/* 稀有度分布 */
+.rarity-distribution {
+    background: white;
+    border: 1px solid #d4d4d4;
+    padding: 15px;
+}
+
+.rarity-distribution h3 {
+    margin: 0 0 15px 0;
+    font-size: 14px;
+    color: #4472c4;
+    border-bottom: 1px solid #d4d4d4;
+    padding-bottom: 8px;
+}
+
+.rarity-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.rarity-bar-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.rarity-label {
+    width: 40px;
+    font-weight: bold;
+    text-align: center;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+}
+
+.rarity-r {
+    background: #808080;
+    color: white;
+}
+
+.rarity-sr {
+    background: #4169e1;
+    color: white;
+}
+
+.rarity-ssr {
+    background: #9370db;
+    color: white;
+}
+
+.rarity-ur {
+    background: #ffd700;
+    color: #333;
+}
+
+.rarity-bar {
+    flex: 1;
+    height: 20px;
+    background: #e0e0e0;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.rarity-fill {
+    height: 100%;
+    transition: width 0.3s ease;
+}
+
+.rarity-fill.rarity-r {
+    background: #808080;
+}
+
+.rarity-fill.rarity-sr {
+    background: #4169e1;
+}
+
+.rarity-fill.rarity-ssr {
+    background: #9370db;
+}
+
+.rarity-fill.rarity-ur {
+    background: #ffd700;
+}
+
+.rarity-count {
+    width: 80px;
+    text-align: right;
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+}
+
+/* 列标题 */
+.col-header {
+    text-align: center;
+}

@@ -4,6 +4,7 @@ import { ITEMS } from '../../data/items';
 import { ANIMAL_TAGS } from '../../data/animalTags';
 import { ToolResult, consumeFromInventory, addToInventory, deductStamina, createEffect } from './utils';
 import * as ConstructionActions from './constructionActions';
+import * as AquacultureSystem from '../aquacultureSystem';
 
 export const handleFeed = (cell: CellData, resources: ResourceState, staminaCost: number): ToolResult => {
     const newCell = { ...cell };
@@ -42,7 +43,10 @@ export const handleFeed = (cell: CellData, resources: ResourceState, staminaCost
             // Immediate Feed Bonus: If animal is hungry NOW, they eat immediately from the fresh pile
             if (!newCell.fedToday) {
                 newCell.fedToday = true;
-                newCell.troughAmount = Math.max(0, newCell.troughAmount - 1); // Consume 1 immediately
+                // 使用动物的 feedConsumption 配置，而不是硬编码 1
+                const itemDef = ITEMS[cell.item!];
+                const feedConsumption = itemDef?.feedConsumption || 1;
+                newCell.troughAmount = Math.max(0, newCell.troughAmount - feedConsumption);
                 
                 // Manual feeding bonus (Fresh food happiness)
                 newCell.happiness = Math.min(100, (newCell.happiness || 50) + 5);
@@ -68,9 +72,44 @@ export const handleFeed = (cell: CellData, resources: ResourceState, staminaCost
     return { success: false, newCell, newResources: resources, actionLog: "这里没有动物。" };
 };
 
-export const handleInteract = (cell: CellData, resources: ResourceState, staminaCost: number, workerTraits?: string[]): ToolResult => {
+export const handleInteract = (cell: CellData, resources: ResourceState, staminaCost: number, workerTraits?: string[], selectedItem?: ItemType | null): ToolResult => {
     const newCell = { ...cell };
     const effects = [];
+
+    // SPECIAL: Aquaculture - Stock Fish Fry
+    if (AquacultureSystem.isAquacultureBuilding(cell.type) && selectedItem) {
+        const itemDef = ITEMS[selectedItem];
+        if (itemDef && itemDef.category === ItemCategory.ANIMAL && AquacultureSystem.getFishGrowthConfig(selectedItem)) {
+            // Check if already has fish
+            if (cell.aquacultureData?.isActive) {
+                return { success: false, newCell: cell, newResources: resources, actionLog: "养鱼建筑已经在使用中。" };
+            }
+            
+            // Calculate fry cost based on merge size
+            const mergeSize = (cell.mergeData?.width || 1) * (cell.mergeData?.height || 1);
+            const fryCost = 1 * mergeSize;
+            
+            // Consume the fry from inventory
+            const consumeRes = consumeFromInventory(resources, selectedItem, fryCost);
+            if (!consumeRes.success) {
+                return { success: false, newCell: cell, newResources: resources, actionLog: `鱼苗不足！需要 ${fryCost} 尾鱼苗。` };
+            }
+            
+            // Stock the fish
+            const result = AquacultureSystem.stockFish(cell, selectedItem);
+            if (result.success) {
+                const newResources = deductStamina(consumeRes.newResources, staminaCost);
+                effects.push(createEffect(cell.id, '🐟', 'EMOJI'));
+                return { 
+                    success: true, 
+                    newCell: result.newCell, 
+                    newResources, 
+                    actionLog: result.message, 
+                    effects 
+                };
+            }
+        }
+    }
 
     // SPECIAL: Compost Interaction
     if (cell.type === CellType.COMPOST) {
@@ -114,6 +153,35 @@ export const handleInteract = (cell: CellData, resources: ResourceState, stamina
         effects.push(createEffect(cell.id, `💕 +${happinessGain}`, 'EMOJI'));
         return { success: true, newCell, newResources: deductStamina(resources, staminaCost), actionLog: "心情变好了。", effects };
     }
+    
+    // 治疗生病的动物
+    if (cell.animalState?.sickness) {
+        const hasMedicine = resources.inventory[ItemType.MEDICINE] || 0;
+        if (hasMedicine >= 1) {
+            const consumeRes = consumeFromInventory(resources, ItemType.MEDICINE, 1);
+            if (consumeRes.success) {
+                newCell.animalState.sickness = null;
+                newCell.animalState.health = Math.min(100, newCell.animalState.health + 20);
+                newCell.happiness = Math.min(100, (newCell.happiness || 0) + 15);
+                effects.push(createEffect(cell.id, `💊 治愈`, 'EMOJI'));
+                return { 
+                    success: true, 
+                    newCell, 
+                    newResources: deductStamina(consumeRes.newResources, staminaCost), 
+                    actionLog: `成功治愈了 ${newCell.animalState.name || '动物'} 的 ${cell.animalState.sickness}！`, 
+                    effects 
+                };
+            }
+        } else {
+            return { 
+                success: false, 
+                newCell: cell, 
+                newResources: resources, 
+                actionLog: `需要药品来治疗 ${cell.animalState.name || '动物'} 的 ${cell.animalState.sickness}。` 
+            };
+        }
+    }
+    
     return { success: false, newCell: cell, newResources: resources };
 };
 

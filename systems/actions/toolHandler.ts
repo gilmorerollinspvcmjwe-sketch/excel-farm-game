@@ -103,7 +103,8 @@ export const handleToolAction = (
             if (cell.processingData?.isWorking || cell.infrastructureTask || (cell.type === CellType.CONSTRUCTION)) {
                 return InteractionActions.handleAssist(cell, resources, staminaCost);
             }
-            return InteractionActions.handleInteract(cell, resources, staminaCost, options.workerTraits);
+            // Pass targetId as selectedItem for aquaculture stocking
+            return InteractionActions.handleInteract(cell, resources, staminaCost, options.workerTraits, targetId as ItemType | null);
         case ToolType.BUILD:
             // Handle Start Construction if empty
             if (cell.type === CellType.EMPTY && targetId) {

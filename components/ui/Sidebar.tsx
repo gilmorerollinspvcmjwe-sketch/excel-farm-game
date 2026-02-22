@@ -16,8 +16,10 @@ import { SidebarOperationsCenter } from './sidebar/SidebarOperationsCenter';
 import { SidebarTailor } from './sidebar/SidebarTailor';
 import { SidebarWorkshop } from './sidebar/SidebarWorkshop';
 import { SidebarLumberYard } from './sidebar/SidebarLumberYard'; // NEW
+import { SidebarConsumerBuilding } from './sidebar/SidebarConsumerBuilding'; // NEW
 import { BUILDINGS } from '../../data/gameData';
 import { SheetView } from './SheetTabs';
+import { VisitorData } from '../../type/visitor';
 
 interface SidebarProps {
   selectedCell: { x: number; y: number } | null;
@@ -30,7 +32,8 @@ interface SidebarProps {
   candidates?: WorkerData[]; 
   manualRefreshCount?: number; 
   merchant?: Merchant | null; 
-  currentDay?: number; 
+  currentDay?: number;
+  visitors?: VisitorData[]; 
   onAssignWorker: (cellId: string) => void;
   onRemoveWorker?: (workerId: string) => void; 
   onRecruitWorker?: () => void;
@@ -73,7 +76,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     onAssignWorker, onHireWorker, onInvestigateCandidate, onBuyItem, onSellItem, onExplore, onDemolish, zones,
     onMergeBuildings, onBuyLand, onBatchBuyLand, onSetPreferredSeed, onCraft, onCancelCraft, onCreateZone, onUpdateZonePolicy, onSplit, onRenameAnimal, onTrainWorker,
     onAssignResident, onEvictResident, onRelocateStart, onUpgrade, onAssist, onAddFuel, onPaveRoad, onCancelInfrastructure, onOpenView, onRemoveWorker, onRecruitWorker,
-    onlinePlayers = [], selectedTool
+    onlinePlayers = [], selectedTool, visitors = []
 }) => {
   const [isCollapsed, setIsCollapsed] = useState(false);
 
@@ -399,7 +402,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
           );
       }
 
-      // 14. General Inspector
+      // 14. Consumer Buildings (Hotels, Restaurants, Shops)
+      const consumerBuildingTypes = [
+          'HOTEL_1', 'HOTEL_2', 'HOTEL_3',
+          'RESTAURANT', 'SNACK_STAND', 'TAVERN',
+          'EQUIPMENT_SHOP', 'SOUVENIR_SHOP'
+      ];
+      if (consumerBuildingTypes.includes(cell.type)) {
+          return (
+              <SidebarConsumerBuilding
+                  cell={cell}
+                  resources={resources}
+                  visitors={visitors}
+                  onUpgrade={() => onUpgrade && onUpgrade(cell.id)}
+                  onDemolish={onDemolish}
+                  onRelocate={() => onRelocateStart && onRelocateStart(cell.id)}
+                  playerId={playerId}
+              />
+          );
+      }
+
+      // 15. General Inspector
       return (
           <SidebarInspector 
               cell={cell} 

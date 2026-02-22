@@ -175,7 +175,9 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
     else if (cell.type === CellType.WELL) { y += 6; sideColor = '#67e8f9'; } // cyan-300
     else if (cell.type === CellType.CAMP) { y += 14; sideColor = '#fcd34d'; } // amber-300
     else if (cell.type === CellType.MUSEUM) { y += 16; sideColor = '#f59e0b'; } // amber-500
-    else if (cell.type === CellType.FISHING_HUT) { y += 6; sideColor = '#93c5fd'; } // blue-300
+    else if (cell.type === CellType.FISHING_HUT || cell.type === CellType.CRAB_TRAP || cell.type === CellType.FISHING_NET || cell.type === CellType.LONGLINE) { 
+        y += 6; sideColor = '#93c5fd'; // blue-300
+    }
     else if (cell.type === CellType.DUNGEON_ENTRANCE) { y += 8; sideColor = '#581c87'; } // purple-900
     else if (( [CellType.BARN, CellType.HOUSE, CellType.WAREHOUSE, CellType.SAWMILL, CellType.KITCHEN] as string[] ).includes(cell.type)) { 
         y += 10; sideColor = '#d1d5db'; // gray-300
@@ -509,6 +511,11 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
                 progressPct = (task.progress / task.totalWork) * 100;
                 progressColor = "bg-yellow-500";
              }
+        } else if (cell.aquacultureData?.isActive && !cell.aquacultureData.readyToHarvest) {
+            // Aquaculture growth progress
+            showProgress = true;
+            progressPct = (cell.aquacultureData.growthDays / cell.aquacultureData.totalGrowthDays) * 100;
+            progressColor = "bg-blue-400";
         }
     }
 
@@ -637,7 +644,7 @@ export const Cell: React.FC<CellProps> = ({ cell, isSelected, onClick, canIntera
         {overlayMode !== MapOverlay.ZONES && (
             <div className="absolute top-1 right-1 flex flex-col items-end space-y-0.5 z-30 pointer-events-none">
                 {cell.readyToHarvest && !isAnimal && <div className="p-0.5 bg-green-100 rounded-full"><PackageCheck size={12} className="text-green-600" /></div>}
-                {(cell.productReady || (cell.fishingData?.caughtItem)) && <PackageCheck size={12} className="text-purple-600 animate-bounce" />}
+                {(cell.productReady || (cell.fishingData?.caughtItem) || (cell.aquacultureData?.readyToHarvest)) && <PackageCheck size={12} className="text-purple-600 animate-bounce" />}
                 {isAnimal && (cell.troughAmount || 0) <= 0 && <Utensils size={12} className="text-red-500 animate-pulse" />}
                 {isHungry && (cell.troughAmount || 0) <= 0 && <AlertTriangle size={10} className="text-amber-500" />}
                 {cell.type === CellType.CAMP && <Flag size={12} className="text-blue-600 fill-blue-600" />}

@@ -79,6 +79,18 @@ export const AGRI_ITEMS: Record<string, ItemDef> = {
     tempConfig: { optimal: [10, 25], tolerance: [0, 30] }
   },
 
+  // --- Phase 1 Task 1: 游客消耗相关作物 ---
+  [ItemType.CABBAGE]: {
+    type: ItemType.CABBAGE,
+    name: "卷心菜",
+    category: ItemCategory.CROP,
+    buyPrice: 40, sellPrice: 8, nutrition: 4,
+    description: "层层包裹的美味，沙拉和炖菜的好材料。 (适宜 10~20°C)",
+    maxStages: 3, daysToGrow: 4, regrows: false, harvestItem: ItemType.CABBAGE, harvestMin: 1, harvestMax: 2, iconName: 'Circle',
+    tags: [FoodTag.VEGGIE, FoodTag.CRISPY],
+    tempConfig: { optimal: [10, 20], tolerance: [0, 25] }
+  },
+
   [ItemType.YUCCA]: {
     type: ItemType.YUCCA,
     name: "丝兰",

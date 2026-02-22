@@ -8,6 +8,7 @@ import { createEquipmentInstance } from '../rpg/equipmentSystem';
 import { ANIMAL_TAGS } from '../../data/animalTags'; 
 import { ToolResult, addToInventory, deductStamina, createEffect, getRandomInt, consumeFromInventory } from './utils';
 import * as FishingSystem from '../fishingSystem';
+import * as AquacultureSystem from '../aquacultureSystem';
 
 export const getPotentialDrops = (cell: CellData): { item: ItemType; chance: string }[] => {
     return [];
@@ -242,7 +243,11 @@ export const handleHarvest = (cell: CellData, resources: ResourceState, staminaC
                 }
                 
                 if (cat === 'PRODUCT' || cat === 'ANIMAL') statsUpdate.husbandryYield = (statsUpdate.husbandryYield || 0) + slot.count;
-                if (cat === 'FOOD' && cell.type === CellType.FISHING_HUT) statsUpdate.fishingYield = (statsUpdate.fishingYield || 0) + slot.count;
+                // Fishing yield includes fishing buildings and aquaculture
+                const isFishingRelated = cat === 'FOOD' && (cell.type === CellType.FISHING_HUT || 
+                    [CellType.CRAB_TRAP, CellType.FISHING_NET, CellType.LONGLINE].includes(cell.type as any));
+                const isAquaculture = cell.aquacultureData?.readyToHarvest;
+                if (isFishingRelated || isAquaculture) statsUpdate.fishingYield = (statsUpdate.fishingYield || 0) + slot.count;
                 
                 questEvents.push({ type: 'HARVEST', targetId: slot.item, amount: slot.count });
             } else {
@@ -261,7 +266,7 @@ export const handleHarvest = (cell: CellData, resources: ResourceState, staminaC
             newCell.productCount = 0; // Legacy
 
             // Type-Specific Resets
-            if (cell.type === CellType.FISHING_HUT) {
+            if (cell.type === CellType.FISHING_HUT || [CellType.CRAB_TRAP, CellType.FISHING_NET, CellType.LONGLINE].includes(cell.type as any)) {
                 // Clear fishing result state
                 if (newCell.fishingData) {
                     newCell.fishingData = {
@@ -272,6 +277,12 @@ export const handleHarvest = (cell: CellData, resources: ResourceState, staminaC
                         activeBait: null
                     };
                 }
+            } else if (AquacultureSystem.isAquacultureBuilding(cell.type)) {
+                // Reset aquaculture data after harvest
+                newCell.aquacultureData = AquacultureSystem.initializeAquaculture();
+                newCell.productReady = false;
+                newCell.productCount = 0;
+                newCell.outputSlots = [];
             } else if (cell.type === CellType.BARN && cell.item) {
                  // For animals, cycle resets upon full harvest
                  newCell.growth = 0; 
@@ -279,11 +290,16 @@ export const handleHarvest = (cell: CellData, resources: ResourceState, staminaC
         }
         
         if (collectedLog.length > 0) {
+            // Use different message for fishing buildings vs others
+            const isFishingBuilding = FishingSystem.isFishingBuilding(cell.type);
+            const actionLog = isFishingBuilding 
+                ? `捕获了 ${collectedLog.join(', ')}` + (!collectedAll ? " (背包已满)" : "")
+                : `收集: ${collectedLog.join(', ')}` + (!collectedAll ? " (背包已满)" : "");
             return {
                 success: true,
                 newCell,
                 newResources: deductStamina(newResources, staminaCost),
-                actionLog: `收集: ${collectedLog.join(', ')}` + (!collectedAll ? " (背包已满)" : ""),
+                actionLog,
                 effects,
                 statsUpdate,
                 questEvents

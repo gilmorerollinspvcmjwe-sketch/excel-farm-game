@@ -120,3 +120,34 @@ export const deductStamina = (res: ResourceState, cost: number): ResourceState =
 };
 
 export const getRandomInt = (min: number, max: number) => Math.floor(Math.random() * (max - min + 1)) + min;
+
+// 动物名字生成器
+const ANIMAL_NAMES = {
+    chicken: ['小黄', '小白', '小花', '咕咕', '叽叽', '豆豆', '米粒', '蛋黄', '布丁', '汤圆'],
+    duck: ['嘎嘎', '扁扁', '游游', '水水', '鸭鸭', '嘎嘎二世', '浮浮', '潜潜', '蓝蓝', '绿绿'],
+    sheep: ['绵绵', '卷卷', '毛毛', '白云', '雪球', '棉花糖', '咩咩', '软软', '暖暖', '绒绒'],
+    pig: ['哼哼', '胖胖', '圆圆', '嘟嘟', '滚滚', '肉肉', '肥肥', '粉粉', '哼哼二世', '噜噜'],
+    cow: ['哞哞', '花花', '斑斑', '妞妞', '奶昔', '奶酪', '黄油', '巧克力', '摩卡', '拿铁']
+};
+
+export const generateAnimalName = (animalType: string): string => {
+    const typeKey = animalType.toLowerCase();
+    let names: string[] = [];
+    
+    if (typeKey.includes('chicken') || typeKey.includes('hen')) {
+        names = ANIMAL_NAMES.chicken;
+    } else if (typeKey.includes('duck')) {
+        names = ANIMAL_NAMES.duck;
+    } else if (typeKey.includes('sheep')) {
+        names = ANIMAL_NAMES.sheep;
+    } else if (typeKey.includes('pig')) {
+        names = ANIMAL_NAMES.pig;
+    } else if (typeKey.includes('cow')) {
+        names = ANIMAL_NAMES.cow;
+    } else {
+        // 默认名字池
+        names = ['小可爱', '乖乖', '宝贝', '小乖', '萌萌', '乖乖', '宝宝', '小不点', '团子', '球球'];
+    }
+    
+    return names[getRandomInt(0, names.length - 1)];
+};

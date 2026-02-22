@@ -353,6 +353,7 @@ export function useGridInteraction(
                 let targetId: string | null = null;
                 if (selectedTool === ToolType.SEED) targetId = selectedSeed;
                 if (selectedTool === ToolType.BUILD) targetId = selectedBuilding;
+                if (selectedTool === ToolType.INTERACT) targetId = selectedSeed; // For stocking fish fry
 
                 const result = FarmingSystem.handleToolAction(targetCell, selectedTool, targetId, currentRes, { 
                     unlockedTechs,

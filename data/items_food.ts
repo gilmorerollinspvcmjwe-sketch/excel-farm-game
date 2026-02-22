@@ -168,6 +168,32 @@ export const FOOD_ITEMS: Record<string, ItemDef> = {
     tags: [FoodTag.DRINK]
   },
 
+  // --- Phase 1 Task 1: 游客消耗相关食品 ---
+  [ItemType.BEER]: {
+    type: ItemType.BEER,
+    name: "啤酒",
+    category: ItemCategory.DRINK,
+    description: "清爽的麦酒，解渴又解乏。",
+    buyPrice: 80, sellPrice: 30, nutrition: 4, iconName: 'Beer',
+    tags: [FoodTag.DRINK]
+  },
+  [ItemType.COOKIE]: {
+    type: ItemType.COOKIE,
+    name: "饼干",
+    category: ItemCategory.FOOD,
+    description: "酥脆香甜的小点心 (营养: 6)。",
+    buyPrice: 40, sellPrice: 12, nutrition: 6, iconName: 'Cookie',
+    tags: [FoodTag.SWEET, FoodTag.SNACK, FoodTag.CRISPY]
+  },
+  [ItemType.FISH]: {
+    type: ItemType.FISH,
+    name: "鲜鱼",
+    category: ItemCategory.FOOD,
+    description: "新鲜的鱼，适合烹饪各种菜肴 (营养: 7)。",
+    buyPrice: 70, sellPrice: 18, nutrition: 7, iconName: 'Fish',
+    tags: [FoodTag.SEAFOOD, FoodTag.MEAT]
+  },
+
   // --- CUISINE PLACEHOLDERS ---
   [ItemType.CUISINE_VEG_SOUP]: {
       type: ItemType.CUISINE_VEG_SOUP,

@@ -1,6 +1,8 @@
 
 import React, { useState } from 'react';
 import { CellData, CellType, ItemType, ResourceState, WorkerData, EnvironmentState, WeatherType, SeasonType, HazardType, OnlinePlayer, ZoneData, ZonePolicy, AnimalTag, TerrainType, ItemCategory, BuildingCategory, RoadLevel, SoilState } from '../../../types';
+import * as AquacultureSystem from '../../../systems/aquacultureSystem';
+import * as FishingSystem from '../../../systems/fishingSystem';
 import { BUILDINGS, ITEMS, TERRAINS } from '../../../data/gameData';
 import { ANIMAL_TAGS } from '../../../data/animalTags';
 import { Maximize, Map, Trash2, Users, UserPlus, MinusCircle, Sprout, Pickaxe, Settings, Anchor, Fish, AlertTriangle, TrendingUp, Flame, CheckCircle, BarChart2, ZapOff, Landmark, Gem, Split, Home, Layers, Edit3, Check, X, Skull, Utensils, Bed, DoorOpen, Plus, Clock, Move, ArrowUpCircle, Zap, Hammer, UserMinus, Search, Thermometer, Truck, Ban, Droplets, Heart, Calendar, Activity, Snowflake, Sun, Package, Info, Brush } from 'lucide-react';
@@ -168,7 +170,7 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
                 if (dx === 0 && dy === 0) continue;
                 const ny = y + dy;
                 const nx = x + dx;
-                if (grid[ny] && grid[ny][nx] && grid[ny][nx].type === CellType.FISHING_HUT) {
+                if (grid[ny] && grid[ny][nx] && FishingSystem.isFishingBuilding(grid[ny][nx].type)) {
                     count++;
                 }
             }
@@ -446,10 +448,147 @@ export const SidebarInspector: React.FC<SidebarInspectorProps> = ({
                     </CollapsibleSection>
                 )}
 
-                {/* A. FARM/BARN PRODUCTION */}
-                {(cell.type === CellType.FARM || cell.type === CellType.BARN || cell.type === CellType.FISHING_HUT) && (
+                {/* A. FARM/BARN/AQUACULTURE PRODUCTION */}
+                {(cell.type === CellType.FARM || cell.type === CellType.BARN || cell.type === CellType.FISHING_HUT || AquacultureSystem.isAquacultureBuilding(cell.type) || [CellType.CRAB_TRAP, CellType.FISHING_NET, CellType.LONGLINE].includes(cell.type as any)) && (
                      <CollapsibleSection title="生产状态" icon={Sprout} defaultOpen={true}>
-                         {cell.type === CellType.FISHING_HUT ? (
+                         {AquacultureSystem.isAquacultureBuilding(cell.type) ? (
+                             // --- AQUACULTURE UI ---
+                             <div className="p-3">
+                                 {cell.aquacultureData?.isActive ? (
+                                     <>
+                                        <div className="flex justify-between items-center mb-3">
+                                            <div className="flex items-center gap-2">
+                                                <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center border border-blue-200">
+                                                    <DynamicIcon name={ITEMS[cell.aquacultureData.fishType!]?.iconName || 'Fish'} size={20} className="text-blue-600"/>
+                                                </div>
+                                                <div>
+                                                    <div className="font-bold text-sm text-blue-900">{ITEMS[cell.aquacultureData.fishType!]?.name}</div>
+                                                    <div className="text-[10px] text-blue-600/70">养殖中</div>
+                                                </div>
+                                            </div>
+                                            
+                                            {/* Status Indicator */}
+                                            <div className="flex gap-1.5">
+                                                <div className={`w-3 h-3 rounded-full border ${cell.aquacultureData.readyToHarvest ? 'bg-green-500 border-green-600 animate-pulse' : 'bg-blue-400 border-blue-500'}`} title={cell.aquacultureData.readyToHarvest ? "可收获" : "生长中"}></div>
+                                            </div>
+                                        </div>
+
+                                        {/* Growth Progress Bar */}
+                                        <div className="mb-4">
+                                            <div className="flex justify-between text-[9px] text-gray-400 mb-1">
+                                                <span>投放 (0天)</span>
+                                                <span className="font-bold text-gray-600">{cell.aquacultureData.growthDays} 天</span>
+                                                <span>成熟 ({cell.aquacultureData.totalGrowthDays}天)</span>
+                                            </div>
+                                            <div className="relative w-full h-2 bg-gray-200 rounded-full overflow-hidden">
+                                                <div 
+                                                    className="absolute left-0 h-full bg-blue-400 transition-all duration-500" 
+                                                    style={{width: `${Math.min(100, (cell.aquacultureData.growthDays / cell.aquacultureData.totalGrowthDays) * 100)}%`}}
+                                                ></div>
+                                            </div>
+                                        </div>
+
+                                        {/* Production Info */}
+                                        <div className="flex items-center gap-4 mb-4 bg-blue-50/50 p-2 rounded border border-blue-100">
+                                            <div className="relative w-10 h-10 flex items-center justify-center shrink-0">
+                                                <DynamicIcon name={ITEMS[cell.aquacultureData.fishType!]?.iconName || 'Fish'} size={20} className="text-blue-600" />
+                                            </div>
+                                            <div className="flex-1">
+                                                <div className="text-[10px] font-bold text-gray-700">预计产量</div>
+                                                <div className="text-[9px] text-gray-500">{cell.aquacultureData.fishCount} 尾</div>
+                                            </div>
+                                        </div>
+
+                                        {/* Feed Status */}
+                                        <div className="space-y-1 mb-2 bg-amber-50/50 p-2 rounded border border-amber-100">
+                                            <div className="flex justify-between items-center text-[10px]">
+                                                <span className="flex items-center gap-1 text-gray-600"><Package size={10}/> 饲料消耗</span>
+                                                <span className="font-mono font-bold text-amber-600">
+                                                    {cell.aquacultureData.feedDays} 天
+                                                </span>
+                                            </div>
+                                            <div className="flex justify-between items-center text-[9px] text-gray-400">
+                                                <span>每日消耗</span>
+                                                <span>-1/天</span>
+                                            </div>
+                                            <div className="h-px bg-amber-200/50 my-1"></div>
+                                            <div className="flex justify-between items-center text-[10px]">
+                                                <span className="flex items-center gap-1 text-gray-600"><Package size={10}/> 库存饲料</span>
+                                                <span className={`font-mono font-bold ${(resources.inventory[ItemType.FISH_FEED] || 0) <= 0 ? 'text-red-500' : 'text-green-600'}`}>
+                                                    {resources.inventory[ItemType.FISH_FEED] || 0}
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        {/* Harvest Ready Message */}
+                                        {cell.aquacultureData.readyToHarvest && (
+                                            <div className="bg-green-50 px-2 py-2 rounded border border-green-200 mt-2 text-center">
+                                                <span className="text-[10px] font-bold text-green-600 flex items-center justify-center gap-1">
+                                                    <CheckCircle size={12}/> 可以收获了！
+                                                </span>
+                                                <div className="text-[9px] text-gray-500 mt-1">使用收获工具 (HARVEST) 收取</div>
+                                            </div>
+                                        )}
+                                     </>
+                                 ) : (
+                                    <div className="text-center py-6 text-gray-400 text-xs italic bg-gray-50 rounded border border-dashed border-gray-200">
+                                        空置{BUILDINGS[cell.type]?.name}<br/>
+                                        请选中鱼苗后使用交互工具 (INTERACT) 投放
+                                    </div>
+                                 )}
+                             </div>
+                         ) : [CellType.CRAB_TRAP, CellType.FISHING_NET, CellType.LONGLINE].includes(cell.type as any) ? (
+                             // --- NEW FISHING BUILDINGS UI ---
+                             <div className="p-3 space-y-2">
+                                 {(localTemp < 0 || (weather === WeatherType.HEAT_WAVE || localTemp > 35)) && (
+                                     <div className={`text-xs font-bold p-2 rounded mb-2 flex items-center gap-2 ${localTemp < 0 ? 'bg-blue-50 text-blue-600' : 'bg-orange-50 text-orange-600'}`}>
+                                         {localTemp < 0 ? <Snowflake size={14}/> : <Sun size={14}/>}
+                                         {localTemp < 0 ? "水面结冰 - 暂停" : "河床干涸 - 暂停"}
+                                     </div>
+                                 )}
+
+                                 {cell.fishingData?.isFishing ? (
+                                    <div className="space-y-2">
+                                        <div className="flex justify-between text-[10px]">
+                                            <span className="text-blue-600">使用诱饵:</span>
+                                            <span className="font-bold">{cell.fishingData.activeBait ? ITEMS[cell.fishingData.activeBait]?.name : '未知'}</span>
+                                        </div>
+                                        
+                                        {cell.fishingData.activeBait && (
+                                            <div className="text-[9px] text-gray-500 bg-gray-50 p-1.5 rounded border border-gray-100">
+                                                吸引: {Object.keys(ITEMS[cell.fishingData.activeBait].baitConfig?.catchRates || {}).map(k => ITEMS[k] ? ITEMS[k].name : (k==='JUNK'?'垃圾':'未知')).join(', ')}
+                                            </div>
+                                        )}
+
+                                        <div className="space-y-1">
+                                            <div className="flex justify-between text-[10px] text-blue-500">
+                                                <span className="flex items-center gap-1"><Clock size={10}/> 等待上钩...</span>
+                                                <span>{(cell.fishingData.catchTimer || 0).toFixed(1)}h</span> 
+                                            </div>
+                                            <div className="w-full h-1.5 bg-blue-200 rounded-full overflow-hidden">
+                                                <div className="h-full bg-blue-500 animate-pulse" style={{width: '100%'}}></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                ) : cell.fishingData?.caughtItem ? (
+                                    <div className="flex flex-col gap-1 items-center py-2 bg-white rounded border border-green-200 shadow-sm">
+                                        <div className="text-[10px] font-bold text-green-600">获得渔获!</div>
+                                        <div className="flex items-center gap-2">
+                                            <DynamicIcon name={ITEMS[cell.fishingData.caughtItem].iconName} size={20} className="text-green-600"/>
+                                            <span className="font-bold text-sm text-gray-800">{ITEMS[cell.fishingData.caughtItem].name}</span>
+                                        </div>
+                                        <div className="text-[9px] text-gray-400">已存入上方库存</div>
+                                    </div>
+                                ) : (
+                                    <div className="text-[10px] text-blue-400 italic text-center py-2">
+                                        空闲中。请投放诱饵 (BAIT)。
+                                    </div>
+                                )}
+                                <div className="text-[9px] text-gray-400 mt-2 border-t border-blue-100 pt-1">
+                                    拥挤度: {getFishingCrowding(cell.x, cell.y)}
+                                </div>
+                             </div>
+                         ) : cell.type === CellType.FISHING_HUT ? (
                              <div className="space-y-2 p-3">
                                  {/* Fishing UI ... (Existing Code) */}
                                  {(localTemp < 0 || (weather === WeatherType.HEAT_WAVE || localTemp > 35)) && (

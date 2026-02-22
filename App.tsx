@@ -22,6 +22,7 @@ import { ExplorationView } from './components/screens/ExplorationView';
 import { SmithyView } from './components/screens/SmithyView'; 
 import { SocialMediaView } from './components/screens/SocialMediaView'; 
 import { LogisticsView } from './components/screens/LogisticsView'; // NEW
+import { VisitorManagement } from './components/visitor/VisitorManagement'; // NEW
 import { SeasonalReport } from './components/ui/SeasonalReport'; 
 import { QuestLog } from './components/ui/QuestLog'; 
 import { BossModeOverlay } from './components/ui/BossModeOverlay'; 
@@ -113,18 +114,19 @@ export default function App() {
     handlePaveRoad, 
     handleAllocateAttribute,
     handleRemoveWorker, 
-    handleLikePost, 
-    handleReadPosts, 
-    handlePostComment, 
-    handleToggleFollow, 
-    handlePlayerPost, 
-    handleVote, 
-    handleJoinGroupBuy, 
-    handleReplyComment, 
+    handleLikePost,
+    handleReadPosts,
+    handlePostComment,
+    handleToggleFollow,
+    handlePlayerPost,
+    handleVote,
+    handleJoinGroupBuy,
+    handleReplyComment,
     handleLikeComment,
     setOverlayMode,
-    addLog, 
+    addLog,
     setState,
+    handleRecruitVisitor,
     transitionStage,
     handleCopy,
     handlePaste,
@@ -525,6 +527,7 @@ export default function App() {
               manualRefreshCount={state.tavernManualRefreshCount}
               merchant={state.merchant} 
               currentDay={state.day}
+              visitors={state.visitors}
               onAssignWorker={handleAssignWorker}
               onRemoveWorker={handleRemoveWorker} 
               onRecruitWorker={handleRecruitWorker}
@@ -667,6 +670,14 @@ export default function App() {
                 onJoinGroupBuy={handleJoinGroupBuy}
                 onReplyComment={handleReplyComment}
                 onLikeComment={handleLikeComment}
+            />
+        </div>
+
+        {/* NEW: VISITOR MANAGEMENT VIEW */}
+        <div className={`w-full h-full ${activeView === 'VISITOR' ? 'block' : 'hidden'}`}>
+            <VisitorManagement
+                state={state}
+                onRecruitVisitor={handleRecruitVisitor}
             />
         </div>
         

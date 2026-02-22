@@ -8,6 +8,8 @@ import { gainExperience, getActionXpReward } from '../rpg/levelingSystem';
 import { getAdjustedStaminaCost, STAMINA_RESERVE_DEFAULT } from './utils';
 import { calculateCombatStats } from '../rpg/rpgSystem';
 import { consumeFromInventory } from '../actions/utils';
+import * as FishingSystem from '../fishingSystem';
+import * as AquacultureSystem from '../aquacultureSystem';
 
 const STAMINA_ACTION_COSTS = {
     HOE: 3, SOW: 2, WATER: 2, FERTILIZE: 2, HARVEST: 3, 
@@ -297,9 +299,9 @@ export const runWorkerAutomation = (
             }
             
             // 4. Harvest
-            else if (currentCell.readyToHarvest || (currentCell.type === CellType.FISHING_HUT && currentCell.fishingData?.caughtItem) || currentCell.productReady || (currentCell.type === CellType.FARM && currentCell.witheringCount >= 3)) {
+            else if (currentCell.readyToHarvest || (FishingSystem.isFishingBuilding(currentCell.type) && currentCell.fishingData?.caughtItem) || currentCell.productReady || (currentCell.type === CellType.FARM && currentCell.witheringCount >= 3)) {
                 attemptDescription = "尝试收获产出";
-                const cost = currentCell.type === CellType.FISHING_HUT ? STAMINA_ACTION_COSTS.REEL : STAMINA_ACTION_COSTS.HARVEST;
+                const cost = FishingSystem.isFishingBuilding(currentCell.type) ? STAMINA_ACTION_COSTS.REEL : STAMINA_ACTION_COSTS.HARVEST;
                 res = executeAction(currentCell, worker, ToolType.HARVEST, null, cost, 'GATHER');
                 if (res.success) { actionTaken = true; journal.push(`收获了产出`); } else { journal.push(`${attemptDescription}失败(${res.reason})`); workdayOver = true; }
             }
@@ -345,8 +347,8 @@ export const runWorkerAutomation = (
                 }
             }
             
-            // 6. Fishing Hut
-            else if (currentCell.type === CellType.FISHING_HUT) {
+            // 6. Fishing Buildings (including new ones: Crab Trap, Fishing Net, Longline)
+            else if (FishingSystem.isFishingBuilding(currentCell.type)) {
                  if (!currentCell.fishingData?.isFishing && !currentCell.fishingData?.caughtItem) {
                      const bait = currentCell.preferredSeed || findCompatibleSeed(currentCell.terrain, newResources.inventory);
                      if (bait) {
@@ -356,7 +358,39 @@ export const runWorkerAutomation = (
                  }
             }
             
-            // 7. Farm
+            // 7. Aquaculture Buildings (Fish Pond, Fish Cage, Crab Tank)
+            else if (AquacultureSystem.isAquacultureBuilding(currentCell.type)) {
+                // 7.1 Harvest if ready
+                if (AquacultureSystem.canHarvestFish(currentCell)) {
+                    res = executeAction(currentCell, worker, ToolType.HARVEST, null, STAMINA_ACTION_COSTS.HARVEST, 'FARM');
+                    if (res.success) { 
+                        actionTaken = true; 
+                        journal.push(`收获成鱼`); 
+                    }
+                }
+                // 7.2 Stock fish fry if empty
+                else if (!currentCell.aquacultureData?.isActive) {
+                    // Find compatible fry based on building type
+                    let compatibleFry: ItemType | null = null;
+                    if (currentCell.type === CellType.FISH_POND && (newResources.inventory[ItemType.GRASS_CARP_FRY] || 0) > 0) {
+                        compatibleFry = ItemType.GRASS_CARP_FRY;
+                    } else if (currentCell.type === CellType.FISH_CAGE && (newResources.inventory[ItemType.BASS_FRY] || 0) > 0) {
+                        compatibleFry = ItemType.BASS_FRY;
+                    } else if (currentCell.type === CellType.CRAB_TANK && (newResources.inventory[ItemType.CRAB_FRY] || 0) > 0) {
+                        compatibleFry = ItemType.CRAB_FRY;
+                    }
+                    
+                    if (compatibleFry) {
+                        res = executeAction(currentCell, worker, ToolType.INTERACT, compatibleFry, STAMINA_ACTION_COSTS.SOW, 'FARM');
+                        if (res.success) { 
+                            actionTaken = true; 
+                            journal.push(`投放鱼苗: ${ITEMS[compatibleFry].name}`); 
+                        }
+                    }
+                }
+            }
+            
+            // 8. Farm
             else if (currentCell.type === CellType.FARM) {
                  if (currentCell.soilState === SoilState.UNTILLED) {
                      res = executeAction(currentCell, worker, ToolType.HOE, null, STAMINA_ACTION_COSTS.HOE, 'FARM');

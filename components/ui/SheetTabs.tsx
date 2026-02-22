@@ -1,9 +1,9 @@
 
 import React from 'react';
 import { NetworkState, MapOverlay } from '../../types';
-import { ChevronLeft, ChevronRight, Plus, Check, Loader2, PieChart, LayoutGrid, ArrowRightLeft, Bot, ZoomIn, ZoomOut, Minus, Map as MapIcon, Layers, Sprout, Pickaxe, Shield, Box, Compass, Anvil, MessageCircle, Truck } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Check, Loader2, PieChart, LayoutGrid, ArrowRightLeft, Bot, ZoomIn, ZoomOut, Minus, Map as MapIcon, Layers, Sprout, Pickaxe, Shield, Box, Compass, Anvil, MessageCircle, Truck, Users } from 'lucide-react';
 
-export type SheetView = 'DASHBOARD' | 'MAP' | 'EXCHANGE' | 'MANAGEMENT' | 'EXPLORATION' | 'SMITHY' | 'STAFF' | 'COMMUNITY' | 'LOGISTICS';
+export type SheetView = 'DASHBOARD' | 'MAP' | 'EXCHANGE' | 'MANAGEMENT' | 'EXPLORATION' | 'SMITHY' | 'STAFF' | 'COMMUNITY' | 'LOGISTICS' | 'VISITOR';
 
 interface SheetTabsProps {
     activeView: SheetView;
@@ -62,6 +62,7 @@ export const SheetTabs: React.FC<SheetTabsProps> = ({
                 {renderTab('MAP', '主世界', <LayoutGrid size={12} />, 'text-[#217346]')}
                 {renderTab('EXCHANGE', '大市场', <ArrowRightLeft size={12} />, 'text-amber-700')}
                 {renderTab('LOGISTICS', '物流', <Truck size={12} />, 'text-orange-700')}
+                {renderTab('VISITOR', '游客', <Users size={12} />, 'text-cyan-700')}
                 {renderTab('EXPLORATION', '探险队', <Compass size={12} />, 'text-purple-700')}
                 {renderTab('SMITHY', '打铁铺', <Anvil size={12} />, 'text-slate-700')}
                 {renderTab('COMMUNITY', '摸摸圈', <MessageCircle size={12} />, 'text-pink-600')}

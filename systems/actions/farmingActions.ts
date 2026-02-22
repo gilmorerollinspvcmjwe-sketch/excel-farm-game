@@ -1,7 +1,7 @@
 
 import { CellData, CellType, ItemType, ResourceState, SoilState, ToolType, TerrainType } from '../../types';
 import { ITEMS } from '../../data/items';
-import { ToolResult, consumeFromInventory, deductStamina, createEffect, getRandomInt } from './utils';
+import { ToolResult, consumeFromInventory, deductStamina, createEffect, getRandomInt, generateAnimalName } from './utils';
 import * as FishingSystem from '../fishingSystem';
 
 export const handleHoe = (cell: CellData, resources: ResourceState, staminaCost: number): ToolResult => {
@@ -81,8 +81,8 @@ export const handleSeed = (cell: CellData, resources: ResourceState, staminaCost
 
     const mergeSize = (newCell.mergeData?.width || 1) * (newCell.mergeData?.height || 1);
 
-    // 1. FISHING HUT BAIT (Use baitConfig if available or check category)
-    if (cell.type === CellType.FISHING_HUT && (itemDef.category === 'BAIT' || itemDef.baitConfig)) {
+    // 1. FISHING BUILDING BAIT (Use baitConfig if available or check category)
+    if (FishingSystem.isFishingBuilding(cell.type) && (itemDef.category === 'BAIT' || itemDef.baitConfig)) {
             const cost = 1 * mergeSize; // Scale bait cost
             const consumeRes = consumeFromInventory(resources, selectedSeed, cost);
             if (!consumeRes.success) {
@@ -159,12 +159,15 @@ export const handleSeed = (cell: CellData, resources: ResourceState, staminaCost
                     ? getRandomInt(itemDef.lifespan.min, itemDef.lifespan.max) 
                     : 100;
                 
+                // 生成可爱的动物名字
+                const animalName = generateAnimalName(itemDef.name);
+                
                 newCell.animalState = {
                     age: 0,
                     maxAge: maxAge,
                     health: 100,
                     sickness: null,
-                    name: itemDef.name
+                    name: animalName
                 };
 
                 // QUEST TRIGGER

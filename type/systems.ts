@@ -78,6 +78,9 @@ export interface TraitEffect {
     // --- Production ---
     doubleDropChance?: number; // 双倍产出概率
     failureChance?: number;    // 产出失败概率
+    
+    // --- RPG/Leveling ---
+    expGainMod?: number;       // 经验获取倍率
 }
 
 export interface TraitDef {
