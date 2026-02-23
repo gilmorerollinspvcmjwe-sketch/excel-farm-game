@@ -109,4 +109,12 @@ export interface GameState {
 
   // --- TUTORIAL STATE ---
   tutorial: TutorialState;
+
+  // --- TECH SYSTEM ---
+  techBonuses?: {
+    global?: Record<string, number>;
+    categories?: Record<string, Record<string, number>>;
+  };
+  unlockedMechanics?: string[];
+  passiveIncome?: Record<string, number>;
 }

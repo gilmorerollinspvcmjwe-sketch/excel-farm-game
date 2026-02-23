@@ -41,9 +41,9 @@ export function useGameLoop(
         const stateWithLogistics = LogisticsSystem.calculateLogistics(prev);
         
         // 1. Process Farming & Base Logic (Synchronous Calculation)
-        // Pass the grid with logistics efficiency data
+        // Pass the grid with logistics efficiency data and tech bonuses
         const { newGrid, newResources, structuredLogs, updatedWorkers, effects, statsUpdate } = FarmingSystem.processDayCycle(
-            stateWithLogistics.grid, prev.resources, environmentState, prev.zones, prev.workers, prev.playerId, hasAuthority 
+            stateWithLogistics.grid, prev.resources, environmentState, prev.zones, prev.workers, prev.playerId, hasAuthority, prev.techBonuses
         );
         
         let currentRes = { ...newResources };

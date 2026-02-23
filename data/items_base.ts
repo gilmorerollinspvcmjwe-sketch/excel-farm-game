@@ -1,5 +1,5 @@
 
-import { ItemDef, ItemType, ItemCategory } from '../types';
+import { ItemDef, ItemType, ItemCategory, FoodTag } from '../types';
 
 export const BASE_ITEMS: Record<string, ItemDef> = {
   [ItemType.WOOD]: {

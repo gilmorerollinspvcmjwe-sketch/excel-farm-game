@@ -82,7 +82,10 @@ export function createRecruitCandidate(
         requirements: {
             reputation: calculateReputationRequirement(visitor.rarity),
             satisfactionThreshold: DEFAULT_VISITOR_CONFIG.recruitment.satisfactionThreshold
-        }
+        },
+        requiredGold: salaryRequirement + startingBonus,
+        dailyRecruitLimit: 3,
+        maxConcurrentRecruits: 5
     };
 }
 

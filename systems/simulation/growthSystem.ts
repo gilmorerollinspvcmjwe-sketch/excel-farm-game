@@ -30,7 +30,8 @@ function initializeContext(
     zones: any[] | undefined,
     workers: WorkerData[],
     playerId: string,
-    isHost: boolean
+    isHost: boolean,
+    techBonuses?: { global?: Record<string, number>; categories?: Record<string, Record<string, number>> }
 ): SimulationContext {
     const tickId = Date.now();
     const currentWeather = environment ? environment.currentWeather : WeatherType.SUNNY;
@@ -59,6 +60,7 @@ function initializeContext(
         baseAmbientTemp,
         currentWeather,
         currentSeason,
+        techBonuses,
         logs: [],
         effects: [],
         stats: {
@@ -170,12 +172,13 @@ export const processDayCycle = (
     zones: any[] | undefined,
     workers: WorkerData[],
     playerId: string,
-    isHost: boolean
+    isHost: boolean,
+    techBonuses?: { global?: Record<string, number>; categories?: Record<string, Record<string, number>> }
 ): DayCycleResult => {
     const income = 0;
 
     // 1. 初始化上下文
-    const ctx = initializeContext(grid, currentResources, environment, zones, workers, playerId, isHost);
+    const ctx = initializeContext(grid, currentResources, environment, zones, workers, playerId, isHost, techBonuses);
 
     // 2. 按顺序执行各个阶段
     processWeatherEffects(ctx);           // 天气效果

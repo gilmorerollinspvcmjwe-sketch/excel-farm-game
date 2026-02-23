@@ -136,6 +136,7 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     maintenanceCost: 0,
     description: "交易中心。",
     effectDescription: "点击进入买卖界面。",
+    requiredTech: "COMMERCE_1",
     workerCapacity: 0,
     buildTime: 0
   },
@@ -159,6 +160,7 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     maintenanceCost: 20,
     description: "打造装备。",
     effectDescription: "解锁装备锻造功能。",
+    requiredTech: "INDUSTRY_2",
     workerCapacity: 1,
     buildTime: 3,
     iconName: 'Anvil',
@@ -185,6 +187,7 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     maintenanceCost: 30,
     description: "人才招募中心。",
     effectDescription: "升级可招募更高品质(SSR/UR)员工。",
+    requiredTech: "CULTURE_3",
     workerCapacity: 0,
     buildTime: 3,
     upgradeCosts: [
@@ -253,6 +256,7 @@ export const BUILDINGS: Record<string, BuildingDef> = {
       maintenanceCost: 10,
       description: "制作基础工具和手工艺品。",
       effectDescription: "提供工具制造能力。",
+      requiredTech: "INDUSTRY_1",
       workerCapacity: 1,
       buildTime: 2,
       iconName: 'Hammer',
@@ -357,7 +361,7 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     description: '专门用于捕捉螃蟹的陷阱。',
     effectDescription: '投放诱饵，专门捕捉螃蟹，有更高概率捕获螃蟹。',
     allowedTerrains: [TerrainType.WATER],
-    requiredTech: 'AGRICULTURE_1',
+    requiredTech: 'AGRICULTURE_3',
     workerCapacity: 1,
     buildTime: 2,
     iconName: 'Anchor',
@@ -402,7 +406,7 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     description: '人工挖掘的鱼塘，用于养殖淡水鱼。',
     effectDescription: '养殖草鱼，可定期收获，提供稳定的鱼类供应。',
     forbiddenTerrains: [TerrainType.MOUNTAIN, TerrainType.WATER],
-    requiredTech: 'AGRICULTURE_1',
+    requiredTech: 'AGRICULTURE_3',
     workerCapacity: 1,
     buildTime: 3,
     iconName: 'Droplets',
@@ -447,6 +451,7 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     maintenanceCost: 10,
     description: '提供基础住宿服务，吸引普通游客。',
     effectDescription: '可容纳2名游客，提供基础住宿收入。',
+    requiredTech: 'TOURISM_1',
     workerCapacity: 1,
     buildTime: 2,
     iconName: 'Home',
@@ -462,6 +467,7 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     maintenanceCost: 25,
     description: '提供舒适的住宿体验，吸引中高端游客。',
     effectDescription: '可容纳4名游客，提供更高住宿收入。',
+    requiredTech: 'TOURISM_2',
     workerCapacity: 2,
     buildTime: 3,
     iconName: 'Home',
@@ -477,6 +483,7 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     maintenanceCost: 50,
     description: '提供奢华的住宿服务，吸引高端游客。',
     effectDescription: '可容纳8名游客，提供高额住宿收入。',
+    requiredTech: 'TOURISM_2',
     workerCapacity: 4,
     buildTime: 5,
     iconName: 'Home',
@@ -492,6 +499,7 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     maintenanceCost: 15,
     description: '提供各类美食，满足游客的餐饮需求。',
     effectDescription: '可同时服务6名游客，提供餐饮收入。',
+    requiredTech: 'TOURISM_1',
     workerCapacity: 2,
     buildTime: 2,
     iconName: 'UtensilsCrossed',
@@ -546,51 +554,15 @@ export const BUILDINGS: Record<string, BuildingDef> = {
   }
 };
 
-export const TECHS: Record<string, TechNode> = {
-  'AGRICULTURE_1': {
-    id: 'AGRICULTURE_1',
-    name: '畜牧业',
-    description: '掌握饲养动物和水产养殖的技术。',
-    cost: { gold: 100, wood: 0 },
-    prerequisites: []
-  },
-  'LOGISTICS_1': {
-    id: 'LOGISTICS_1',
-    name: '基础建设',
-    description: '学习建造仓库、水井和道路，更好地管理资源。',
-    cost: { gold: 200, wood: 50 },
-    prerequisites: []
-  },
-  'SUSTAINABILITY_1': {
-    id: 'SUSTAINABILITY_1',
-    name: '生态循环',
-    description: '解锁堆肥技术，利用废弃物。',
-    cost: { gold: 300, wood: 50 },
-    prerequisites: ['AGRICULTURE_1']
-  },
-  'CULTURE_1': {
-    id: 'CULTURE_1',
-    name: '农耕文化',
-    description: '解锁博物馆和训练场，提升文化软实力。',
-    cost: { gold: 1000, wood: 200 },
-    prerequisites: ['LOGISTICS_1']
-  }
-};
+// Re-export TECHS from techData.ts for backward compatibility
+export { TECHS, getTech, getAllTechs, getTechsByCategory, getAvailableTechs, registerTech, overrideTechs } from './techData';
 
 export const registerBuilding = (def: BuildingDef) => {
     BUILDINGS[def.type] = def;
 };
 
-export const registerTech = (def: TechNode) => {
-    TECHS[def.id] = def;
-};
-
 export const overrideBuildings = (newBuildings: Record<string, BuildingDef>) => {
     Object.assign(BUILDINGS, newBuildings);
-};
-
-export const overrideTechs = (newTechs: Record<string, TechNode>) => {
-    Object.assign(TECHS, newTechs);
 };
 
 export const TERRAINS: Record<string, TerrainDef> = {

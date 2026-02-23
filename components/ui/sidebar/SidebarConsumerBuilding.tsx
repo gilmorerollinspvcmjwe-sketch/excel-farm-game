@@ -1,17 +1,23 @@
-
 import React, { useState, useMemo } from 'react';
 import { CellData, ResourceState, GameState, ItemType } from '../../../types';
-import { VisitorData, BuildingStorage, StoredItem, ConsumerBuildingCategory } from '../../../type/visitor';
-import { ConsumerBuildingDef } from '../../../type/visitor';
-import { getConsumerBuildingDef, calculateBuildingCapacity, calculateBuildingQuality } from '../../../data/consumerBuildings';
+import { VisitorData, BuildingStorage, StoredItem } from '../../../type/visitor';
+import { getConsumerBuildingDef, calculateBuildingCapacity } from '../../../data/consumerBuildings';
 import { RARITY_CONFIG } from '../../../config/visitorConfig';
 import { 
-  Users, Coins, Star, Heart, TrendingUp, Home, UtensilsCrossed, ShoppingBag, 
-  Package, AlertTriangle, RefreshCw, Settings, BarChart3, CheckCircle2, 
-  XCircle, ChevronDown, ChevronRight
+  Users, Coins, Home, UtensilsCrossed, ShoppingBag, 
+  Package, AlertTriangle, RefreshCw, Settings, 
+  ArrowUpCircle, Move, Trash2, Flame, User, X
 } from 'lucide-react';
 import { CollapsibleSection } from '../CollapsibleSection';
 import { ITEMS } from '../../../data/items';
+import { VisitorCard } from './SidebarConsumerBuilding/VisitorCard';
+import { 
+  getCategoryName, 
+  getInventoryStatusColor, 
+  getInventoryStatusText,
+  formatNumber
+} from './SidebarConsumerBuilding/utils';
+import { SidebarInfrastructurePanel } from './SidebarInfrastructurePanel';
 
 interface SidebarConsumerBuildingProps {
   cell: CellData;
@@ -24,22 +30,12 @@ interface SidebarConsumerBuildingProps {
   onUpgrade?: (cellId: string) => void;
   onDemolish: () => void;
   onRelocate?: (cellId: string) => void;
+  onAddFuel?: () => void;
+  onPaveRoad?: (cellId: string, level: any) => void;
+  onCancelInfrastructure?: (cellId: string) => void;
+  onAssist?: (cellId: string) => void;
   playerId: string;
 }
-
-// 获取库存状态颜色
-const getInventoryStatusColor = (percentage: number): string => {
-  if (percentage >= 60) return 'bg-green-500';
-  if (percentage >= 30) return 'bg-yellow-500';
-  return 'bg-red-500';
-};
-
-// 获取库存状态文本
-const getInventoryStatusText = (percentage: number): string => {
-  if (percentage >= 60) return '充足';
-  if (percentage >= 30) return '正常';
-  return '不足';
-};
 
 // 获取物品定义
 const getItemDef = (itemType: ItemType) => ITEMS[itemType];
@@ -49,7 +45,6 @@ const ItemIcon: React.FC<{ itemType: ItemType; size?: number }> = ({ itemType, s
   const itemDef = getItemDef(itemType);
   const iconName = itemDef?.iconName || 'Package';
   
-  // 动态导入lucide图标
   const iconMap: Record<string, React.ReactNode> = {
     'Trees': <span style={{ fontSize: size }}>🌲</span>,
     'Box': <span style={{ fontSize: size }}>📦</span>,
@@ -93,7 +88,7 @@ const ItemIcon: React.FC<{ itemType: ItemType; size?: number }> = ({ itemType, s
     'Coffee': <span style={{ fontSize: size }}>☕</span>,
   };
   
-  return <>{iconMap[iconName] || <Package size={size} />}</>;
+  return <>{iconMap[iconName] || <span style={{ fontSize: size }}>📦</span>}</>;
 };
 
 // 库存物品项组件
@@ -105,26 +100,26 @@ const InventoryItemRow: React.FC<{
   const isLowStock = percentage < 30;
   
   return (
-    <div className="flex items-center gap-3 p-2 bg-gray-50 rounded-lg">
-      <div className="w-8 h-8 rounded-lg bg-white border border-gray-200 flex items-center justify-center">
+    <div className="flex items-center gap-3 p-2 rounded-lg bg-slate-50 border border-slate-100">
+      <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center">
         <ItemIcon itemType={item.itemType} size={18} />
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center justify-between">
-          <span className="font-medium text-sm text-gray-800 truncate">
+          <span className="font-medium text-xs text-slate-700 truncate">
             {itemDef?.name || item.itemType}
           </span>
           <div className="flex items-center gap-1">
             {isLowStock && (
-              <AlertTriangle size={14} className="text-red-500" />
+              <AlertTriangle size={12} className="text-red-500" />
             )}
-            <span className={`text-xs font-medium ${isLowStock ? 'text-red-600' : 'text-gray-600'}`}>
+            <span className={`text-[10px] font-medium ${isLowStock ? 'text-red-600' : 'text-slate-600'}`}>
               {item.quantity}/{item.maxQuantity}
             </span>
           </div>
         </div>
         <div className="mt-1">
-          <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
+          <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
             <div
               className={`h-full rounded-full transition-all ${getInventoryStatusColor(percentage)}`}
               style={{ width: `${Math.min(100, percentage)}%` }}
@@ -132,7 +127,7 @@ const InventoryItemRow: React.FC<{
           </div>
         </div>
         {item.dailyConsumption > 0 && (
-          <div className="text-[10px] text-gray-400 mt-0.5">
+          <div className="text-[9px] text-slate-400 mt-0.5">
             日消耗: {item.dailyConsumption.toFixed(1)}
           </div>
         )}
@@ -140,6 +135,42 @@ const InventoryItemRow: React.FC<{
     </div>
   );
 };
+
+// 空状态组件
+const EmptyState: React.FC<{
+  icon: React.ElementType;
+  title: string;
+  description: string;
+  action?: { label: string; onClick: () => void };
+}> = ({ icon: Icon, title, description, action }) => (
+  <div className="text-center py-6">
+    <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-2">
+      <Icon size={24} className="text-slate-400" />
+    </div>
+    <h3 className="font-medium text-xs text-slate-600">{title}</h3>
+    <p className="text-[10px] text-slate-400 mt-1">{description}</p>
+    {action && (
+      <button
+        onClick={action.onClick}
+        className="mt-3 px-4 py-1.5 bg-slate-600 text-white text-[10px] rounded hover:bg-slate-700 transition-colors"
+      >
+        {action.label}
+      </button>
+    )}
+  </div>
+);
+
+// 基础信息行组件
+const InfoRow: React.FC<{ label: string; value: string | number; suffix?: string }> = ({ 
+  label, value, suffix 
+}) => (
+  <div className="flex justify-between items-center py-2 border-b border-slate-100 last:border-0">
+    <span className="text-xs text-slate-600">{label}</span>
+    <span className="text-xs font-medium text-slate-800">
+      {value}{suffix && <span className="text-slate-500 text-[10px] ml-1">{suffix}</span>}
+    </span>
+  </div>
+);
 
 export const SidebarConsumerBuilding: React.FC<SidebarConsumerBuildingProps> = ({
   cell,
@@ -152,21 +183,22 @@ export const SidebarConsumerBuilding: React.FC<SidebarConsumerBuildingProps> = (
   onUpgrade,
   onDemolish,
   onRelocate,
+  onAddFuel,
+  onPaveRoad,
+  onCancelInfrastructure,
+  onAssist,
   playerId
 }) => {
   const def = getConsumerBuildingDef(cell.type as any);
   const [showRestockFeedback, setShowRestockFeedback] = useState(false);
   const [restockResult, setRestockResult] = useState<{
     success: boolean;
-    transferred: Record<string, number>;
-    shortages: Record<string, number>;
   } | null>(null);
   
   if (!def) return null;
 
   const level = cell.level || 1;
   const capacity = calculateBuildingCapacity(cell.type as any, level);
-  const quality = calculateBuildingQuality(cell.type as any, level);
   
   // 获取当前建筑中的游客
   const visitorsInBuilding = visitors.filter(v => v.currentLocation === cell.id);
@@ -192,7 +224,6 @@ export const SidebarConsumerBuilding: React.FC<SidebarConsumerBuildingProps> = (
     const usedCapacity = storage.usedCapacity;
     const capacityPercentage = totalCapacity > 0 ? (usedCapacity / totalCapacity) * 100 : 0;
     
-    // 计算预计可用天数
     let totalDailyConsumption = 0;
     storage.items.forEach(item => {
       totalDailyConsumption += item.dailyConsumption;
@@ -210,34 +241,19 @@ export const SidebarConsumerBuilding: React.FC<SidebarConsumerBuildingProps> = (
   }, [storage]);
 
   // 获取建筑图标
-  const getBuildingIcon = (category: ConsumerBuildingCategory) => {
-    switch (category) {
-      case 'ACCOMMODATION': return <Home size={20} className="text-blue-500" />;
-      case 'FOOD': return <UtensilsCrossed size={20} className="text-orange-500" />;
-      case 'SHOPPING': return <ShoppingBag size={20} className="text-green-500" />;
-      default: return <Star size={20} className="text-gray-500" />;
-    }
-  };
-
-  // 获取建筑类型名称
-  const getCategoryName = (category: ConsumerBuildingCategory) => {
-    switch (category) {
-      case 'ACCOMMODATION': return '住宿';
-      case 'FOOD': return '餐饮';
-      case 'SHOPPING': return '购物';
-      default: return '其他';
+  const getBuildingIcon = () => {
+    switch (def.category) {
+      case 'ACCOMMODATION': return <Home size={18} className="text-slate-600" />;
+      case 'FOOD': return <UtensilsCrossed size={18} className="text-slate-600" />;
+      case 'SHOPPING': return <ShoppingBag size={18} className="text-slate-600" />;
+      default: return <User size={18} className="text-slate-600" />;
     }
   };
 
   // 处理补货
   const handleRestock = () => {
     onRestock(cell.id);
-    // 模拟补货结果反馈
-    setRestockResult({
-      success: true,
-      transferred: { 'FOOD': 10, 'WATER': 20 },
-      shortages: {}
-    });
+    setRestockResult({ success: true });
     setShowRestockFeedback(true);
     setTimeout(() => setShowRestockFeedback(false), 3000);
   };
@@ -253,92 +269,134 @@ export const SidebarConsumerBuilding: React.FC<SidebarConsumerBuildingProps> = (
   };
 
   const isOwner = playerId && cell?.ownerId === playerId;
+  const isMaxLevel = level >= 3;
 
   return (
-    <div className="flex flex-col h-full bg-white">
-      {/* 头部 */}
-      <div className="p-4 border-b border-gray-200">
-        <div className="flex items-center gap-3 mb-2">
-          <div className="p-2 bg-gray-100 rounded-lg">
-            {getBuildingIcon(def.category)}
-          </div>
-          <div className="flex-1">
-            <h3 className="font-bold text-gray-900">{def.name}</h3>
-            <div className="flex items-center gap-2 text-xs text-gray-500">
-              <span>等级 {level}</span>
-              <span>·</span>
-              <span>{getCategoryName(def.category)}</span>
+    <div className="flex flex-col h-full bg-slate-50">
+      {/* 头部区域 - 与SidebarInspector一致 */}
+      <div className="p-3 border-b border-slate-200 bg-white flex items-center justify-between text-slate-800 shrink-0 shadow-sm">
+        <div className="flex items-center gap-2 font-bold truncate">
+          {getBuildingIcon()}
+          <span className="truncate text-sm">{def.name}</span>
+        </div>
+        <span className="text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full border border-slate-200 font-mono">
+          Lv.{level}
+        </span>
+      </div>
+
+      {/* 管理工具栏 - 与SidebarInspector一致 */}
+      {isOwner && (
+        <div className="flex items-center justify-end gap-1 p-1 border-b border-slate-200 bg-slate-100/50 shrink-0">
+          {onAddFuel && (
+            <button
+              onClick={onAddFuel}
+              className={`p-1.5 rounded transition-all flex items-center gap-1 ${
+                (cell.fuelAmount || 0) > 0 ? 'text-orange-500 hover:bg-orange-50' : 'text-gray-300 hover:text-orange-400'
+              }`}
+              title={`添加柴火 (当前: ${cell.fuelAmount || 0}/20)`}
+            >
+              <Flame size={14} className={(cell.fuelAmount || 0) > 0 ? "fill-orange-500" : ""} />
+            </button>
+          )}
+
+          <button
+            onClick={() => onUpgrade && onUpgrade(cell.id)}
+            disabled={isMaxLevel}
+            className={`p-1.5 rounded transition-all ${isMaxLevel ? 'text-gray-300' : 'text-green-600 hover:bg-white hover:shadow-sm'}`}
+            title={isMaxLevel ? "已满级" : "升级建筑"}
+          >
+            <ArrowUpCircle size={14}/>
+          </button>
+          <button
+            onClick={() => onRelocate && onRelocate(cell.id)}
+            className="p-1.5 rounded transition-all text-blue-600 hover:bg-white hover:shadow-sm"
+            title="搬迁设施"
+          >
+            <Move size={14}/>
+          </button>
+          <button 
+            onClick={onDemolish}
+            className="p-1.5 rounded transition-all text-slate-500 hover:bg-white hover:shadow-sm hover:text-red-500"
+            title="拆除建筑"
+          >
+            <Trash2 size={14}/>
+          </button>
+        </div>
+      )}
+
+      {/* 主内容区域 */}
+      <div className="flex-1 overflow-y-auto custom-scrollbar">
+        {/* 基础信息卡片 */}
+        <div className="p-3">
+          <div className="bg-white rounded-lg p-3 border border-slate-200 shadow-sm">
+            <div className="flex justify-between items-start mb-2">
+              <div className="text-xs text-slate-500 flex items-center gap-1">
+                <User size={12}/> {getCategoryName(def.category)} <span className="opacity-50">|</span> 等级 {level}
+              </div>
+            </div>
+            
+            {/* 今日收入和入住人数 */}
+            <div className="flex items-center gap-4 mt-3 pt-3 border-t border-slate-100">
+              <div className="flex items-center gap-2">
+                <Coins size={16} className="text-slate-500" />
+                <div>
+                  <div className="text-lg font-bold text-slate-800">{todayRevenue}</div>
+                  <div className="text-[10px] text-slate-500">今日收入 (G)</div>
+                </div>
+              </div>
+              <div className="flex-1" />
+              <div className="text-right">
+                <div className="text-sm font-medium text-slate-800">{currentVisitors}/{capacity}</div>
+                <div className="text-[10px] text-slate-500">当前入住</div>
+              </div>
             </div>
           </div>
         </div>
-        <p className="text-xs text-gray-600">{def.description}</p>
-      </div>
 
-      {/* 基础信息 */}
-      <div className="p-4 border-b border-gray-200">
-        <h4 className="text-sm font-medium text-gray-700 mb-3">基础信息</h4>
-        <div className="space-y-2 text-sm">
-          <div className="flex justify-between">
-            <span className="text-gray-500">容量</span>
-            <span className="font-medium">{currentVisitors}/{capacity}人</span>
+        {/* 基础信息区域 */}
+        <CollapsibleSection 
+          title="基础信息" 
+          icon={User} 
+          defaultOpen={true}
+        >
+          <div className="p-3">
+            <div className="bg-white rounded-lg border border-slate-200 shadow-sm">
+              <InfoRow label="入住人数" value={`${currentVisitors}/${capacity}`} />
+              <InfoRow label="入住率" value={`${occupancyRate.toFixed(0)}%`} />
+              <InfoRow label="基础价格" value={def.basePrice} suffix="G/人" />
+              <InfoRow label="维护成本" value={def.maintenanceCost} suffix="G/天" />
+            </div>
           </div>
-          <div className="flex justify-between">
-            <span className="text-gray-500">服务质量</span>
-            <span className="font-medium">{quality}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-gray-500">维护成本</span>
-            <span className="font-medium text-red-600">{def.maintenanceCost}G/天</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-gray-500">基础价格</span>
-            <span className="font-medium text-green-600">{def.basePrice}G</span>
-          </div>
-        </div>
+        </CollapsibleSection>
 
-        {/* 入住率进度条 */}
-        <div className="mt-3">
-          <div className="flex justify-between text-xs mb-1">
-            <span className="text-gray-500">入住率</span>
-            <span className="font-medium">{occupancyRate.toFixed(0)}%</span>
-          </div>
-          <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
-            <div
-              className={`h-full rounded-full transition-all ${
-                occupancyRate >= 80 ? 'bg-green-500' : 
-                occupancyRate >= 50 ? 'bg-yellow-500' : 'bg-red-500'
-              }`}
-              style={{ width: `${Math.min(100, occupancyRate)}%` }}
-            />
-          </div>
-        </div>
-      </div>
-
-      <div className="flex-1 overflow-y-auto">
         {/* 库存面板 */}
-        <CollapsibleSection title="存储库存" icon={Package} defaultOpen={true}>
+        <CollapsibleSection 
+          title="存储库存" 
+          icon={Package} 
+          defaultOpen={true}
+        >
           <div className="p-3 space-y-3">
             {storage && inventoryStats ? (
               <>
                 {/* 总容量进度条 */}
-                <div className="bg-blue-50 rounded-lg p-3">
-                  <div className="flex justify-between text-sm mb-2">
-                    <span className="text-gray-600">总容量</span>
-                    <span className="font-medium">
+                <div className="bg-white rounded-lg p-3 border border-slate-200 shadow-sm">
+                  <div className="flex justify-between text-xs mb-2">
+                    <span className="text-slate-600">总容量</span>
+                    <span className="font-medium text-slate-800">
                       {inventoryStats.usedCapacity}/{inventoryStats.totalCapacity}
                     </span>
                   </div>
-                  <div className="w-full h-2.5 bg-gray-200 rounded-full overflow-hidden">
+                  <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
                     <div
-                      className={`h-full rounded-full transition-all ${getInventoryStatusColor(inventoryStats.capacityPercentage)}`}
+                      className="h-full bg-slate-500 rounded-full transition-all"
                       style={{ width: `${Math.min(100, inventoryStats.capacityPercentage)}%` }}
                     />
                   </div>
-                  <div className="flex justify-between text-xs mt-1">
-                    <span className={`${inventoryStats.capacityPercentage < 30 ? 'text-red-500' : 'text-gray-400'}`}>
+                  <div className="flex justify-between text-[10px] mt-1">
+                    <span className={inventoryStats.capacityPercentage < 30 ? 'text-red-500' : 'text-slate-400'}>
                       {getInventoryStatusText(inventoryStats.capacityPercentage)}
                     </span>
-                    <span className="text-gray-400">
+                    <span className="text-slate-400">
                       {inventoryStats.capacityPercentage.toFixed(0)}%
                     </span>
                   </div>
@@ -348,88 +406,71 @@ export const SidebarConsumerBuilding: React.FC<SidebarConsumerBuildingProps> = (
                 {storage.items.length > 0 ? (
                   <div className="space-y-2">
                     {storage.items.map((item, index) => (
-                      <InventoryItemRow key={`${item.itemType}-${index}`} item={item} />
+                      <InventoryItemRow 
+                        key={`${item.itemType}-${index}`} 
+                        item={item}
+                      />
                     ))}
                   </div>
                 ) : (
-                  <div className="text-center py-4 text-gray-400 text-sm">
-                    暂无存储物品
-                  </div>
+                  <EmptyState 
+                    icon={Package}
+                    title="暂无库存"
+                    description="点击补货按钮补充物资"
+                    action={{ label: "立即补货", onClick: handleRestock }}
+                  />
                 )}
 
                 {/* 立即补货按钮 */}
                 {isOwner && (
                   <button
                     onClick={handleRestock}
-                    className="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2"
+                    className="w-full py-2 bg-slate-600 text-white rounded text-xs font-medium hover:bg-slate-700 transition-all flex items-center justify-center gap-2 shadow-sm"
                   >
-                    <RefreshCw size={16} />
+                    <RefreshCw size={14} />
                     立即补货
                   </button>
                 )}
 
                 {/* 补货反馈 */}
                 {showRestockFeedback && restockResult && (
-                  <div className={`p-3 rounded-lg text-sm ${
-                    restockResult.success ? 'bg-green-50 border border-green-200' : 'bg-red-50 border border-red-200'
+                  <div className={`p-2 rounded text-xs ${
+                    restockResult.success ? 'bg-green-50 border border-green-200 text-green-700' : 'bg-red-50 border border-red-200 text-red-700'
                   }`}>
-                    <div className="flex items-center gap-2 mb-2">
-                      {restockResult.success ? (
-                        <CheckCircle2 size={16} className="text-green-600" />
-                      ) : (
-                        <XCircle size={16} className="text-red-600" />
-                      )}
-                      <span className={restockResult.success ? 'text-green-700' : 'text-red-700'}>
-                        {restockResult.success ? '补货成功' : '补货失败'}
-                      </span>
-                    </div>
-                    {Object.keys(restockResult.transferred).length > 0 && (
-                      <div className="text-xs text-gray-600">
-                        <span className="font-medium">已转移物品:</span>
-                        {Object.entries(restockResult.transferred).map(([item, count]) => (
-                          <span key={item} className="ml-1">
-                            {getItemDef(item as ItemType)?.name || item}×{count}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    {Object.keys(restockResult.shortages).length > 0 && (
-                      <div className="text-xs text-red-600 mt-1">
-                        <span className="font-medium">短缺物品:</span>
-                        {Object.entries(restockResult.shortages).map(([item, count]) => (
-                          <span key={item} className="ml-1">
-                            {getItemDef(item as ItemType)?.name || item}×{count}
-                          </span>
-                        ))}
-                      </div>
-                    )}
+                    {restockResult.success ? '补货成功' : '补货失败'}
                   </div>
                 )}
               </>
             ) : (
-              <div className="text-center py-4 text-gray-400 text-sm">
-                暂无库存数据
-              </div>
+              <EmptyState 
+                icon={Package}
+                title="暂无库存数据"
+                description="建筑尚未初始化库存"
+              />
             )}
           </div>
         </CollapsibleSection>
 
         {/* 自动补货设置 */}
         {isOwner && storage && (
-          <CollapsibleSection title="自动补货设置" icon={Settings} defaultOpen={false}>
+          <CollapsibleSection 
+            title="自动补货设置" 
+            icon={Settings} 
+            defaultOpen={false}
+          >
             <div className="p-3 space-y-4">
               {/* 自动补货开关 */}
               <div className="flex items-center justify-between">
-                <span className="text-sm text-gray-700">自动补货</span>
+                <span className="text-xs text-slate-700">自动补货</span>
                 <button
                   onClick={() => handleAutoRestockToggle(!storage.autoRestock)}
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                    storage.autoRestock ? 'bg-blue-600' : 'bg-gray-200'
+                  className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
+                    storage.autoRestock ? 'bg-slate-600' : 'bg-slate-200'
                   }`}
                 >
                   <span
-                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                      storage.autoRestock ? 'translate-x-6' : 'translate-x-1'
+                    className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                      storage.autoRestock ? 'translate-x-5' : 'translate-x-0.5'
                     }`}
                   />
                 </button>
@@ -437,9 +478,9 @@ export const SidebarConsumerBuilding: React.FC<SidebarConsumerBuildingProps> = (
 
               {/* 补货阈值滑块 */}
               <div>
-                <div className="flex justify-between text-sm mb-2">
-                  <span className="text-gray-700">补货阈值</span>
-                  <span className="font-medium text-blue-600">{storage.restockThreshold}%</span>
+                <div className="flex justify-between text-xs mb-2">
+                  <span className="text-slate-700">补货阈值</span>
+                  <span className="font-medium text-slate-800">{storage.restockThreshold}%</span>
                 </div>
                 <input
                   type="range"
@@ -448,9 +489,9 @@ export const SidebarConsumerBuilding: React.FC<SidebarConsumerBuildingProps> = (
                   step="5"
                   value={storage.restockThreshold}
                   onChange={(e) => handleThresholdChange(parseInt(e.target.value))}
-                  className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
+                  className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer"
                 />
-                <div className="flex justify-between text-xs text-gray-400 mt-1">
+                <div className="flex justify-between text-[10px] text-slate-400 mt-1">
                   <span>10%</span>
                   <span>50%</span>
                   <span>90%</span>
@@ -459,15 +500,15 @@ export const SidebarConsumerBuilding: React.FC<SidebarConsumerBuildingProps> = (
 
               {/* 补货策略选择 */}
               <div>
-                <span className="text-sm text-gray-700 block mb-2">补货策略</span>
+                <span className="text-xs text-slate-700 block mb-2">补货策略</span>
                 <div className="space-y-2">
                   {(['THRESHOLD', 'SCHEDULED', 'MANUAL'] as const).map((strategy) => (
                     <label
                       key={strategy}
-                      className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition-colors ${
+                      className={`flex items-center gap-2 p-2 rounded border cursor-pointer transition-colors ${
                         storage.restockStrategy === strategy
-                          ? 'border-blue-500 bg-blue-50'
-                          : 'border-gray-200 hover:bg-gray-50'
+                          ? 'border-slate-400 bg-slate-50'
+                          : 'border-slate-200 hover:bg-slate-50'
                       }`}
                     >
                       <input
@@ -475,9 +516,9 @@ export const SidebarConsumerBuilding: React.FC<SidebarConsumerBuildingProps> = (
                         name="restockStrategy"
                         checked={storage.restockStrategy === strategy}
                         onChange={() => {}}
-                        className="text-blue-600"
+                        className="text-slate-600"
                       />
-                      <span className="text-sm">
+                      <span className="text-xs text-slate-700">
                         {strategy === 'THRESHOLD' && '阈值触发'}
                         {strategy === 'SCHEDULED' && '定时补货'}
                         {strategy === 'MANUAL' && '手动补货'}
@@ -490,137 +531,45 @@ export const SidebarConsumerBuilding: React.FC<SidebarConsumerBuildingProps> = (
           </CollapsibleSection>
         )}
 
-        {/* 消耗统计 */}
-        {storage && inventoryStats && (
-          <CollapsibleSection title="消耗统计" icon={BarChart3} defaultOpen={false}>
-            <div className="p-3 space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="bg-gray-50 rounded-lg p-3">
-                  <div className="text-xs text-gray-500 mb-1">今日消耗</div>
-                  <div className="text-lg font-bold text-gray-800">
-                    {inventoryStats.totalDailyConsumption.toFixed(1)}
-                  </div>
-                  <div className="text-xs text-gray-400">单位/天</div>
-                </div>
-                <div className="bg-gray-50 rounded-lg p-3">
-                  <div className="text-xs text-gray-500 mb-1">预计可用</div>
-                  <div className={`text-lg font-bold ${
-                    inventoryStats.daysRemaining < 3 ? 'text-red-600' : 
-                    inventoryStats.daysRemaining < 7 ? 'text-yellow-600' : 'text-green-600'
-                  }`}>
-                    {inventoryStats.daysRemaining >= 999 ? '∞' : inventoryStats.daysRemaining.toFixed(1)}
-                  </div>
-                  <div className="text-xs text-gray-400">天</div>
-                </div>
-              </div>
-
-              {/* 上次补货时间 */}
-              <div className="text-xs text-gray-500">
-                上次补货: 第{storage.lastRestock}天
-                <span className="ml-2 text-gray-400">
-                  ({state.day - storage.lastRestock}天前)
-                </span>
-              </div>
-
-              {/* 消耗趋势提示 */}
-              {inventoryStats.daysRemaining < 3 && (
-                <div className="flex items-center gap-2 p-2 bg-red-50 border border-red-200 rounded-lg">
-                  <AlertTriangle size={16} className="text-red-500" />
-                  <span className="text-xs text-red-700">
-                    库存即将耗尽，建议立即补货
-                  </span>
-                </div>
-              )}
-            </div>
-          </CollapsibleSection>
-        )}
-
         {/* 当前游客 */}
-        <CollapsibleSection title={`当前游客 (${currentVisitors}人)`} icon={Users} defaultOpen={false}>
+        <CollapsibleSection 
+          title={`当前游客 (${currentVisitors}人)`} 
+          icon={Users} 
+          defaultOpen={false}
+        >
           <div className="p-3">
             {visitorsInBuilding.length === 0 ? (
-              <div className="text-center py-4 text-gray-400 text-sm">
-                暂无游客在此
-              </div>
+              <EmptyState 
+                icon={Users}
+                title="暂无游客"
+                description="等待游客光临..."
+              />
             ) : (
               <div className="space-y-2">
                 {visitorsInBuilding.map((visitor) => (
-                  <div
-                    key={visitor.id}
-                    className="p-2 bg-gray-50 rounded-lg flex items-center gap-2"
-                  >
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-100 to-purple-100 flex items-center justify-center text-sm">
-                      {visitor.gender === '男' ? '👨' : '👩'}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1">
-                        <span className="font-medium text-sm truncate">{visitor.name}</span>
-                        <span className={`text-xs px-1 rounded ${
-                          visitor.rarity === 'UR' ? 'bg-yellow-100 text-yellow-700' :
-                          visitor.rarity === 'SSR' ? 'bg-purple-100 text-purple-700' :
-                          visitor.rarity === 'SR' ? 'bg-blue-100 text-blue-700' :
-                          'bg-gray-100 text-gray-700'
-                        }`}>
-                          {visitor.rarity}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2 text-xs text-gray-500">
-                        <span className="flex items-center gap-1">
-                          <Heart size={10} className="text-red-400" />
-                          {visitor.satisfaction.toFixed(0)}%
-                        </span>
-                        <span>第{visitor.stayDays}天</span>
-                      </div>
-                    </div>
-                  </div>
+                  <VisitorCard key={visitor.id} visitor={visitor} />
                 ))}
               </div>
             )}
           </div>
         </CollapsibleSection>
-      </div>
 
-      {/* 底部信息 */}
-      <div className="border-t border-gray-200">
-        {/* 今日收入 */}
-        <div className="p-4 border-b border-gray-200">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <TrendingUp size={16} className="text-green-500" />
-              <span className="text-sm text-gray-600">今日收入</span>
-            </div>
-            <span className="text-lg font-bold text-green-600">{todayRevenue}G</span>
-          </div>
-        </div>
-
-        {/* 操作按钮 */}
-        {isOwner && (
-          <div className="p-4 space-y-2">
-            {onUpgrade && (
-              <button
-                onClick={() => onUpgrade(cell.id)}
-                className="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition-colors"
-              >
-                升级建筑
-              </button>
-            )}
-            <div className="flex gap-2">
-              {onRelocate && (
-                <button
-                  onClick={() => onRelocate(cell.id)}
-                  className="flex-1 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-sm font-medium transition-colors"
-                >
-                  搬迁
-                </button>
-              )}
-              <button
-                onClick={onDemolish}
-                className="flex-1 py-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg text-sm font-medium transition-colors"
-              >
-                拆除
-              </button>
-            </div>
-          </div>
+        {/* 基础设施 */}
+        {cell && isOwner && (
+          <CollapsibleSection 
+            title="基础设施" 
+            icon={Settings}
+            defaultOpen={false}
+          >
+            <SidebarInfrastructurePanel
+              cell={cell}
+              resources={resources}
+              onPaveRoad={onPaveRoad}
+              onCancelInfrastructure={onCancelInfrastructure}
+              onAssist={onAssist}
+              isOwner={true}
+            />
+          </CollapsibleSection>
         )}
       </div>
     </div>

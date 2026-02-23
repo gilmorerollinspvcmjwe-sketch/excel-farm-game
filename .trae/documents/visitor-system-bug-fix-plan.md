@@ -1,296 +1,268 @@
-# 游客系统Bug修复计划（修订版）
+# 游客系统Bug修复计划（基于代码分析）
 
-## 核心设计原则
+## 分析发现的关键Bug
 
-**游客 = 未招募的员工**
+基于对代码的全面分析，发现以下需要修复的问题：
 
-游客和员工应该是完全相同的实体，使用相同的：
-- 命名方式（姓氏+名字）
-- 特质系统（getRandomTrait）
-- 性格系统（getRandomPersonality）
-- 薪资计算（calculateWorkerSalary）
-- RPG属性（等级、属性点等）
-- 简历和面试系统
-
-游客只是处于"候选"状态的员工，存储在 `state.visitors` 中而非 `state.candidates`。
-
-## 需要修复的7个Bug
-
-### Bug 1: 游客系统未集成到主循环 [P0]
-**位置**: `hooks/useGameLoop.ts`  
-**修复**: 在 `runSimulation` 函数中，第10步（MERCHANT LIFECYCLE）之后添加游客系统调用
-
-### Bug 2: 游客状态未在DayCycleResult中返回 [P0]
-**位置**: `systems/simulation/growthSystem.ts`  
-**修复**: 确保 `buildResult` 返回完整的游客状态
-
-### Bug 3: 游客消费计算逻辑错误 - 重复累加 [P0]
-**位置**: `visitorEconomy.ts`  
-**修复**: 分离本次消费计算和累计消费记录
-
-### Bug 4: 游客永远不会离开 [P0]
-**位置**: `visitorAI.ts`  
-**修复**: 重构游客离开处理逻辑
-
-### Bug 5: 建筑容量检查不准确 [P1]
-**位置**: `visitorAI.ts`  
-**修复**: 改进容量计算逻辑
-
-### Bug 6: 任务系统未与现有任务系统集成 [P1]
-**位置**: `visitorQuests.ts`  
-**修复**: 将游客任务合并到 `state.quests`
-
-### Bug 7: 资金收入失衡 [P1]
-**位置**: `visitorEconomy.ts` 和 `config/visitorConfig.ts`  
-**修复**: 收入减少为1/10
-
-## 重大重构：统一游客和员工生成逻辑
-
-### 分析现有员工生成逻辑
-
-从 `systems/workers/workerManager.ts` 的 `generateCandidates` 函数分析：
-
+### Bug 1: 招募薪资计算错误 [P0]
+**位置**: `systems/visitor/recruitmentSystem.ts` 第 147-163 行
+**问题**: `RARITY_CONFIG` 中没有 `minSalary` 和 `maxSalary` 字段，导致 `NaN`
 ```typescript
-// 员工生成使用以下系统：
-1. 稀有度抽取 - TAVERN_RATES 根据酒馆等级
-2. 命名 - BIO_DATA.surnames + BIO_DATA.male/female.single/double
-3. 特质 - getRandomTrait() 从 data/traits.ts
-4. 性格 - getRandomPersonality() 从 PERSONALITY_DEFS
-5. RPG数据 - createInitialRPGData('NOVICE')
-6. 薪资 - calculateWorkerSalary()
-7. 简历 - WorkerProfile 包含 MBTI、生日等
-8. 面试 - 可以生成面试脚本
+// 错误代码
+const rarityConfig = RARITY_CONFIG[visitor.rarity];
+const raritySalaryBonus = (rarityConfig.minSalary + rarityConfig.maxSalary) / 2; // NaN
 ```
 
-### 重构方案
-
-#### 1. 修改游客数据结构
-
-**当前**: `VisitorData` 是独立接口  
-**改为**: 游客就是 `WorkerData`，只是状态不同
-
+### Bug 2: 库存系统使用硬编码默认值 [P0]
+**位置**: `systems/visitor/inventorySystem.ts` 第 442-443 行
+**问题**: 建筑等级和游客数使用硬编码默认值，导致消耗计算失效
 ```typescript
-// type/visitor.ts - 重新定义
-export type VisitorData = WorkerData & {
-    // 游客特有字段
-    currentLocation: string | null;
-    satisfaction: number;
-    moneySpent: number;
-    stayDays: number;
-    maxStayDays: number;
-    isRecruitable: boolean;
-    currentActivity: VisitorActivity;
-    visitDate: number;
-};
+const buildingLevel = 1; // 硬编码
+const visitorCount = 0;  // 硬编码
 ```
 
-#### 2. 重构游客生成函数
+### Bug 3: 游客AI行为状态更新问题 [P0]
+**位置**: `systems/visitor/visitorAI.ts` 第 56-66 行
+**问题**: `executeBehaviorTree` 修改了对象但返回值未被使用，状态更新不完整
 
-**当前**: `generateSingleVisitor` 自定义生成逻辑  
-**改为**: 复用 `generateCandidates` 的核心逻辑
+### Bug 4: 游客经济结算重复累加 [P0]
+**位置**: `systems/visitor/visitorEconomy.ts`
+**问题**: 游客 `moneySpent` 被重复累加，收入计算不准确
+
+### Bug 5: 建筑存储区未初始化 [P1]
+**位置**: 消费建筑建造时
+**问题**: 建筑存储区 `buildingStorages` 在建筑建造时未自动创建
+
+### Bug 6: 游客系统未正确集成到主循环 [P1]
+**位置**: `hooks/useGameLoop.ts`
+**问题**: 游客系统每日循环调用可能存在时序问题
+
+---
+
+## 修复方案
+
+### 修复1: 招募薪资计算
+
+**文件**: `systems/visitor/recruitmentSystem.ts`
 
 ```typescript
-// systems/visitor/visitorGenerator.ts
-export function generateDailyVisitors(
+// 修复 calculateStartingSalary 函数
+export function calculateStartingSalary(visitor: VisitorData): number {
+    // 基础薪资
+    let baseSalary = 10;
+    
+    // 根据稀有度调整 - 修复：使用正确的配置字段
+    const raritySalaryMap: Record<string, number> = {
+        'R': 6,
+        'SR': 9,
+        'SSR': 12,
+        'UR': 18
+    };
+    baseSalary += raritySalaryMap[visitor.rarity] || 6;
+    
+    // 根据等级调整
+    const level = visitor.rpg?.level || 1;
+    baseSalary += (level - 1) * 2;
+    
+    // 特质加成
+    baseSalary += (visitor.traits?.length || 0);
+    
+    return Math.floor(baseSalary);
+}
+```
+
+### 修复2: 库存系统动态获取数据
+
+**文件**: `systems/visitor/inventorySystem.ts`
+
+```typescript
+// 修改 processDailyConsumption 函数
+export function processDailyConsumption(
     state: GameState,
-    currentDay: number
-): VisitorGenerationResult {
-    // 1. 计算区域吸引力（基础设施、美观度）
-    const attraction = calculateAttraction(state);
-    const visitorCount = calculateVisitorCount(attraction);
+    buildingId: string
+): ConsumptionResult {
+    // ... 查找建筑存储区 ...
     
-    // 2. 复用员工生成逻辑
-    const visitors: VisitorData[] = [];
-    for (let i = 0; i < visitorCount; i++) {
-        // 使用员工生成逻辑，但添加游客特有字段
-        const baseWorker = generateVisitorAsWorker(currentDay);
-        const visitor: VisitorData = {
-            ...baseWorker,
-            // 游客特有字段
-            currentLocation: null,
-            satisfaction: 50,
-            moneySpent: 0,
-            stayDays: 0,
-            maxStayDays: generateStayDays(baseWorker.rarity),
-            isRecruitable: false,
-            currentActivity: 'ARRIVING',
-            visitDate: currentDay
-        };
-        visitors.push(visitor);
+    // 从state.grid获取建筑数据
+    let buildingLevel = 1;
+    let visitorCount = 0;
+    
+    for (const row of state.grid) {
+        for (const cell of row) {
+            if (cell.id === buildingId) {
+                buildingLevel = cell.level || 1;
+                // 统计建筑中的游客数
+                visitorCount = state.visitors?.filter(
+                    v => v.currentLocation === buildingId
+                ).length || 0;
+                break;
+            }
+        }
     }
     
-    return { visitors, logs };
-}
-
-// 复用员工生成逻辑
-function generateVisitorAsWorker(day: number): WorkerData {
-    // 直接复用 workerManager.ts 中的生成逻辑
-    // 1. 抽取稀有度（使用固定概率，不依赖酒馆等级）
-    const rarity = rollVisitorRarity();
+    const requirements = calculateDailyConsumption(
+        buildingType, 
+        visitorCount,  // 使用实际游客数
+        buildingLevel  // 使用实际等级
+    );
     
-    // 2. 生成基础信息（复用BIO_DATA）
-    const gender = Math.random() > 0.5 ? '男' : '女';
-    const name = generateWorkerName(gender); // 复用现有函数
-    
-    // 3. 生成特质（复用getRandomTrait）
-    const traits = generateWorkerTraits(rarity);
-    
-    // 4. 生成性格（复用getRandomPersonality）
-    const personality = getRandomPersonality();
-    
-    // 5. 生成RPG数据（复用createInitialRPGData）
-    const rpg = createInitialRPGData('NOVICE');
-    
-    // 6. 生成简历（复用generateLocalProfile）
-    const profile = generateLocalProfile(personality, traits, rpg);
-    
-    // 7. 计算薪资（复用calculateWorkerSalary）
-    const tempWorker = { rpg, traits, personality } as WorkerData;
-    const expectedSalary = calculateWorkerSalary(tempWorker);
-    
-    // 组装WorkerData
-    return {
-        id: `visitor_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-        name,
-        gender,
-        rarity,
-        traits,
-        personality,
-        rpg,
-        profile,
-        // ... 其他必需字段
-    };
+    // ... 其余逻辑
 }
 ```
 
-#### 3. 重构招募系统
+### 修复3: 游客AI行为状态更新
 
-**当前**: `createTempWorkerFromVisitor` 创建临时WorkerData  
-**改为**: 游客本身就是WorkerData，直接转换
+**文件**: `systems/visitor/visitorAI.ts`
 
 ```typescript
-// systems/visitor/recruitmentGenerator.ts
-export function convertVisitorToWorker(
-    visitor: VisitorData,
-    hiredDay: number
-): WorkerData {
-    // 游客本身就是WorkerData，只需更新状态字段
-    return {
-        ...visitor,
-        id: `worker_${visitor.id}`, // 更新ID
-        status: 'ACTIVE',
-        daysEmployed: 0,
-        diaryHistory: [{ day: hiredDay, content: "今天正式入职，成为农场的一员。" }],
-        // 保留所有原有属性：特质、性格、RPG数据、简历等
-    };
+// 修复 processVisitorAI 函数
+export function processVisitorAI(state: GameState): GameState {
+    let visitors = [...(state.visitors || [])];
+    const logs: string[] = [];
+    const leavingVisitors: string[] = [];
+
+    visitors = visitors.map(visitor => {
+        // 更新停留天数
+        const updatedVisitor = { ...visitor, stayDays: visitor.stayDays + 1 };
+
+        // 检查是否离开
+        if (shouldLeave(updatedVisitor)) {
+            logs.push(`${visitor.name} 结束了旅程，离开了农场`);
+            leavingVisitors.push(visitor.id);
+            return { ...updatedVisitor, currentActivity: 'LEAVING' as VisitorActivity };
+        }
+
+        // 执行行为树 - 修复：使用返回值
+        const behaviorTree = buildBehaviorTree();
+        const behaviorResult = executeBehaviorTree(behaviorTree, updatedVisitor, state);
+        
+        // 如果行为树执行成功，使用更新后的状态
+        if (behaviorResult && behaviorResult.visitor) {
+            Object.assign(updatedVisitor, behaviorResult.visitor);
+        }
+
+        // 更新满意度 - 修复：确保应用到正确的对象
+        const satisfactionChange = calculateSatisfactionChange(updatedVisitor, state);
+        updatedVisitor.satisfaction = Math.max(0, Math.min(100,
+            updatedVisitor.satisfaction + satisfactionChange
+        ));
+
+        return updatedVisitor;
+    }).filter(v => v.currentActivity !== 'LEAVING');
+
+    // ... 返回更新后的状态
 }
 ```
 
-#### 4. 简历和面试系统
+### 修复4: 游客经济结算
 
-游客应该具备完整的简历和面试能力：
+**文件**: `systems/visitor/visitorEconomy.ts`
 
 ```typescript
-// 游客生成时创建简历
-const visitor: VisitorData = {
-    ...baseWorker,
-    profile: {
-        mbti: generateMBTI(personality),
-        resume: generateWorkerResume(baseWorker), // 复用现有简历生成
-        interviewScript: null // 面试时生成
+// 修复 calculateVisitorSpending 函数
+export function calculateVisitorSpending(state: GameState): { 
+    revenue: number; 
+    spendingLogs: string[] 
+} {
+    let totalRevenue = 0;
+    const logs: string[] = [];
+    
+    const visitors = state.visitors || [];
+    
+    visitors.forEach(visitor => {
+        if (visitor.currentLocation) {
+            // 计算当日消费（不修改游客状态）
+            const spending = calculateSingleVisitorSpending(visitor, state);
+            const adjustedSpending = Math.floor(spending * REVENUE_MULTIPLIER);
+            totalRevenue += adjustedSpending;
+            
+            // 修复：不修改 visitor.moneySpent，让经济系统单独追踪
+            if (adjustedSpending > 0) {
+                logs.push(`${visitor.name} 消费 ${adjustedSpending}G`);
+            }
+        }
+    });
+    
+    return { revenue: totalRevenue, spendingLogs: logs };
+}
+```
+
+### 修复5: 建筑存储区初始化
+
+**文件**: `systems/buildingSystem.ts` 或 `hooks/useBuildingManager.ts`
+
+在建筑建造完成时自动创建存储区：
+
+```typescript
+// 在建造完成处理中添加
+import { createBuildingStorage } from '../systems/visitor/logisticsSystem';
+
+// 处理建造完成
+function handleBuildComplete(cell: CellData, state: GameState) {
+    // ... 现有逻辑
+    
+    // 如果是消费建筑，创建存储区
+    const consumerTypes = ['HOTEL_1', 'HOTEL_2', 'HOTEL_3', 'RESTAURANT', 
+                          'SNACK_STAND', 'TAVERN', 'EQUIPMENT_SHOP', 'SOUVENIR_SHOP'];
+    if (consumerTypes.includes(cell.type)) {
+        createBuildingStorage(state, cell.id, cell.type as any, cell.level || 1);
     }
-};
-
-// 招募时可以进行面试
-export function generateVisitorInterview(
-    visitor: VisitorData,
-    state: GameState
-): Promise<{ speaker: string, text: string }[]> {
-    // 复用现有的 generateInterviewScript
-    return generateInterviewScript(visitor, state);
+    
+    // ...
 }
 ```
 
-## 资金平衡调整
+### 修复6: 主循环集成优化
 
-### 调整方案
-1. **消费倍率**: 所有消费计算结果 × 0.1
-2. **建筑基础价格**:
-   - 简易旅馆: 50G → 5G
-   - 舒适旅馆: 100G → 10G
-   - 豪华旅馆: 200G → 20G
-   - 餐厅: 30G → 3G
-   - 小吃摊: 10G → 1G
-   - 酒馆: 25G → 3G
-3. **稀有度倍率**:
-   - UR: 2.0 → 1.2
-   - SSR: 1.5 → 1.15
-   - SR: 1.2 → 1.1
-   - R: 1.0 → 1.05
+**文件**: `hooks/useGameLoop.ts`
+
+```typescript
+// 确保游客系统在正确的时机调用
+const runSimulation = async (environmentState: EnvironmentState) => {
+    // ... 前面的步骤
+    
+    // 11. VISITOR SYSTEM DAILY CYCLE - 确保在物流计算之后
+    nextState = processVisitorDailyCycle(nextState);
+    
+    // 12. Seasonal Report & Stats
+    // ...
+}
+```
+
+---
 
 ## 文件修改清单
 
-### 需要修改的文件
-1. `type/visitor.ts` - 重新定义VisitorData为WorkerData扩展
-2. `hooks/useGameLoop.ts` - 集成游客系统到主循环
-3. `systems/simulation/growthSystem.ts` - 修复buildResult返回游客状态
-4. `systems/visitor/visitorGenerator.ts` - 完全重构，复用员工生成逻辑
-5. `systems/visitor/visitorEconomy.ts` - 修复消费计算，调整收入倍率
-6. `systems/visitor/visitorAI.ts` - 修复游客离开逻辑，修复容量检查
-7. `systems/visitor/recruitmentGenerator.ts` - 简化，游客本身就是WorkerData
-8. `systems/visitor/visitorQuests.ts` - 集成到现有任务系统
-9. `config/visitorConfig.ts` - 调整建筑价格和稀有度倍率
-10. `data/consumerBuildings.ts` - 调整建筑基础价格
+| 文件 | 修改类型 | 修改内容 |
+|------|---------|---------|
+| `systems/visitor/recruitmentSystem.ts` | 修复 | `calculateStartingSalary` 函数 |
+| `systems/visitor/inventorySystem.ts` | 修复 | `processDailyConsumption` 动态获取数据 |
+| `systems/visitor/visitorAI.ts` | 修复 | `processVisitorAI` 状态更新逻辑 |
+| `systems/visitor/visitorEconomy.ts` | 修复 | `calculateVisitorSpending` 避免重复累加 |
+| `systems/visitor/logisticsSystem.ts` | 新增 | 导出 `createBuildingStorage` 函数 |
+| `systems/buildingSystem.ts` | 修改 | 建造完成时创建存储区 |
+| `hooks/useGameLoop.ts` | 优化 | 确保游客系统调用时序 |
 
-### 删除内容
-- `visitorGenerator.ts` 中的自定义命名逻辑（使用BIO_DATA）
-- `recruitmentGenerator.ts` 中的自定义特质生成
-- `type/visitor.ts` 中的独立VisitorData接口（改为WorkerData扩展）
-
-## 实施步骤
-
-### 步骤1: 重构游客数据结构
-1. 修改 `type/visitor.ts` - 重新定义VisitorData
-2. 修改 `visitorGenerator.ts` - 复用员工生成逻辑
-
-### 步骤2: 修复核心集成问题
-3. 修改 `useGameLoop.ts` - 添加游客系统调用
-4. 修改 `growthSystem.ts` - 确保游客状态返回
-
-### 步骤3: 修复逻辑错误
-5. 修改 `visitorEconomy.ts` - 修复消费计算
-6. 修改 `visitorAI.ts` - 修复游客离开逻辑
-7. 修改 `visitorAI.ts` - 修复容量检查
-
-### 步骤4: 系统整合
-8. 修改 `recruitmentGenerator.ts` - 简化招募逻辑
-9. 修改 `visitorQuests.ts` - 集成任务系统
-
-### 步骤5: 平衡性调整
-10. 修改 `visitorConfig.ts` - 调整倍率
-11. 修改 `consumerBuildings.ts` - 调整价格
-12. 修改 `visitorEconomy.ts` - 应用收入倍率
+---
 
 ## 验证清单
 
-- [ ] 游客使用员工相同的命名方式（姓氏+名字）
-- [ ] 游客特质使用getRandomTrait生成
-- [ ] 游客性格使用getRandomPersonality生成
-- [ ] 游客RPG数据使用createInitialRPGData生成
-- [ ] 游客薪资使用calculateWorkerSalary计算
-- [ ] 游客具备完整的WorkerProfile（MBTI、简历等）
-- [ ] 游客可以生成面试脚本
-- [ ] 招募后游客转为员工，保留所有属性
-- [ ] 游客每日正常生成
-- [ ] 游客正常消费并产生收入
-- [ ] 游客满意度正常变化
-- [ ] 游客正常离开
-- [ ] 收入平衡（游客收入 ≈ 农业收入）
-- [ ] TypeScript编译无错误
+- [ ] 招募薪资计算正确，无 NaN
+- [ ] 库存消耗基于实际游客数和建筑等级
+- [ ] 游客AI行为正确更新状态
+- [ ] 经济结算无重复累加
+- [ ] 消费建筑自动创建存储区
+- [ ] 游客系统在主循环中正确执行
+- [ ] TypeScript 编译无错误
+- [ ] 游戏运行无异常
 
-## 注意事项
+---
 
-1. **完全复用员工系统** - 不要引入任何新的生成逻辑
-2. **保持向后兼容** - 确保旧存档能正常加载
-3. **简历和面试** - 游客应该具备和员工相同的简历和面试能力
-4. **入职流程** - 游客入职时应该和酒馆招募的员工完全一致
+## 实施顺序
+
+1. **修复1** - 招募薪资计算（影响招募功能）
+2. **修复4** - 经济结算（影响收入计算）
+3. **修复2** - 库存系统（影响消耗计算）
+4. **修复3** - 游客AI（影响游客行为）
+5. **修复5** - 存储区初始化（影响新建筑）
+6. **修复6** - 主循环集成（确保执行顺序）

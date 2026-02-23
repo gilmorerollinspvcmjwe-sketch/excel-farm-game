@@ -8,12 +8,11 @@
 
 import {
     VisitorData,
-    WorkerData,
     RecruitmentResult,
     RecruitmentError,
-    RecruitmentConfig,
     RecruitCandidate
 } from '../../type/visitor';
+import { WorkerData } from '../../type/systems';
 import { GameState } from '../../type/state';
 import { calculateWorkerSalary } from '../workers/utils';
 import { RARITY_CONFIG, DEFAULT_VISITOR_CONFIG } from '../../config/visitorConfig';
@@ -32,8 +31,9 @@ export interface RecruitmentCheckResult {
 
 /**
  * 招募配置常量
+ * 注意：扩展了类型定义中缺少的字段
  */
-const RECRUITMENT_CONFIG: RecruitmentConfig = {
+const RECRUITMENT_CONFIG = {
     maxDailyRecruits: 3,
     maxConcurrentRecruits: 5,
     baseRecruitmentCost: 100,
@@ -142,12 +142,21 @@ export function calculateStartingSalary(visitor: VisitorData): number {
     // 基础薪资
     let baseSalary = 10;
 
-    // 根据稀有度调整
+    // 根据稀有度调整 - 使用RARITY_CONFIG中的薪资范围
     const rarityConfig = RARITY_CONFIG[visitor.rarity];
     if (rarityConfig) {
         // 使用稀有度配置中的薪资范围的中值
         const raritySalaryBonus = (rarityConfig.minSalary + rarityConfig.maxSalary) / 2;
         baseSalary += raritySalaryBonus;
+    } else {
+        // 如果找不到配置，使用默认值
+        const defaultBonus: Record<string, number> = {
+            'R': 6,
+            'SR': 9,
+            'SSR': 12,
+            'UR': 18
+        };
+        baseSalary += defaultBonus[visitor.rarity] || 6;
     }
 
     // 根据等级调整
@@ -365,7 +374,7 @@ export function getDailyRecruitCount(state: GameState): number {
  * 获取招募配置
  * @returns 招募配置
  */
-export function getRecruitmentConfig(): RecruitmentConfig {
+export function getRecruitmentConfig() {
     return { ...RECRUITMENT_CONFIG };
 }
 

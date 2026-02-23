@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { GamePhase, SeasonType, CellType } from './types';
 import { useGameState } from './hooks/useGameState';
@@ -23,6 +22,7 @@ import { SmithyView } from './components/screens/SmithyView';
 import { SocialMediaView } from './components/screens/SocialMediaView'; 
 import { LogisticsView } from './components/screens/LogisticsView'; // NEW
 import { VisitorManagement } from './components/visitor/VisitorManagement'; // NEW
+import { TechTreeView } from './components/screens/TechTreeView'; // NEW
 import { SeasonalReport } from './components/ui/SeasonalReport'; 
 import { QuestLog } from './components/ui/QuestLog'; 
 import { BossModeOverlay } from './components/ui/BossModeOverlay'; 
@@ -141,7 +141,7 @@ export default function App() {
     handleCheatSetWeather
   } = useGameState();
 
-  const [activeView, setActiveView] = useState<SheetView | 'STAFF'>('MAP'); 
+  const [activeView, setActiveView] = useState<SheetView | 'STAFF' | 'TECH'>('MAP'); 
   const [configLoaded, setConfigLoaded] = useState(false);
   const [loadingMsg, setLoadingMsg] = useState("正在连接云端数据库...");
   const [zoomLevel, setZoomLevel] = useState(1.0); 
@@ -528,6 +528,7 @@ export default function App() {
               merchant={state.merchant} 
               currentDay={state.day}
               visitors={state.visitors}
+              state={state}
               onAssignWorker={handleAssignWorker}
               onRemoveWorker={handleRemoveWorker} 
               onRecruitWorker={handleRecruitWorker}
@@ -680,8 +681,16 @@ export default function App() {
                 onRecruitVisitor={handleRecruitVisitor}
             />
         </div>
+
+        {/* NEW: TECH TREE VIEW */}
+        <div className={`w-full h-full ${activeView === 'TECH' ? 'block' : 'hidden'}`}>
+            <TechTreeView
+                gameState={state}
+                setGameState={setState}
+            />
+        </div>
         
-        {state.gamePhase === GamePhase.PLAYING && activeView !== 'EXPLORATION' && activeView !== 'SMITHY' && activeView !== 'COMMUNITY' && activeView !== 'LOGISTICS' && (
+        {state.gamePhase === GamePhase.PLAYING && activeView !== 'EXPLORATION' && activeView !== 'SMITHY' && activeView !== 'COMMUNITY' && activeView !== 'LOGISTICS' && activeView !== 'TECH' && (
             <ChatBox 
               logs={state.logs} 
               social={state.social}

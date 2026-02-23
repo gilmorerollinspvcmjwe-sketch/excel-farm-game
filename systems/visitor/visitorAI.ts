@@ -53,9 +53,17 @@ export function processVisitorAI(state: GameState): GameState {
             return { ...updatedVisitor, currentActivity: 'LEAVING' as VisitorActivity };
         }
 
-        // 执行行为树
+        // 执行行为树 - 修复：明确处理行为树执行结果
         const behaviorTree = buildBehaviorTree();
-        executeBehaviorTree(behaviorTree, updatedVisitor, state);
+        const behaviorSuccess = executeBehaviorTree(behaviorTree, updatedVisitor, state);
+        
+        // 如果行为树执行失败且游客没有特定活动，尝试随机探索
+        if (!behaviorSuccess && updatedVisitor.currentActivity === 'ARRIVING') {
+            // 尝试随机探索
+            if (Math.random() < 0.5) {
+                exploreInterest(updatedVisitor, state);
+            }
+        }
 
         // 更新满意度
         const satisfactionChange = calculateSatisfactionChange(updatedVisitor, state);

@@ -371,6 +371,9 @@ export function useVisitorManagement(
                         inventory: newInventory
                     },
                     buildingStorages: {
+                        storages: [],
+                        dailyConsumption: {},
+                        lastUpdateDay: prev.day,
                         ...prev.buildingStorages,
                         storages: newStorages
                     },
@@ -739,6 +742,9 @@ export function useVisitorManagement(
             return {
                 ...prev,
                 buildingStorages: {
+                    storages: [],
+                    dailyConsumption: {},
+                    lastUpdateDay: prev.day,
                     ...prev.buildingStorages,
                     storages: newStorages
                 },

@@ -197,12 +197,53 @@ export interface LogEntry {
   isSticky?: boolean; 
 }
 
+/**
+ * 科技类别
+ */
+export type TechCategory =
+  | 'AGRICULTURE'    // 基础农业
+  | 'INDUSTRY'       // 工业生产
+  | 'INFRASTRUCTURE' // 基础建设
+  | 'COMMERCE'       // 商业贸易
+  | 'CULTURE'        // 社会文化
+  | 'EXPLORATION';   // 探索冒险
+
+/**
+ * 科技效果类型
+ */
+export type TechEffect =
+  | { type: 'UNLOCK_BUILDING'; buildingId: string }
+  | { type: 'UNLOCK_RECIPE'; recipeId: string }
+  | { type: 'GLOBAL_BONUS'; stat: string; value: number }
+  | { type: 'CATEGORY_BONUS'; category: string; stat: string; value: number }
+  | { type: 'UNLOCK_MECHANIC'; mechanicId: string }
+  | { type: 'PASSIVE_INCOME'; resource: string; amount: number };
+
+/**
+ * 科技成本
+ */
+export interface TechCost {
+  gold?: number;
+  wood?: number;
+  stone?: number;
+  researchPoints?: number;
+  specialItems?: { itemId: string; count: number }[];
+}
+
+/**
+ * 科技节点
+ */
 export interface TechNode {
   id: string;
   name: string;
   description: string;
-  cost: { gold: number; wood: number };
+  category: TechCategory;
+  cost: TechCost;
   prerequisites: string[];
+  effects: TechEffect[];
+  mutuallyExclusive?: string[];
+  icon?: string;
+  position?: { x: number; y: number };
 }
 
 export interface OnlinePlayer {

@@ -4,13 +4,17 @@ import { ITEMS } from '../../data/items';
 import { BUILDINGS } from '../../data/gameData';
 import { StructuredLog } from '../workers/workerSimulation';
 import { SimulationContext } from './dayCycleTypes';
+import { getGlobalBonus } from '../techEffects';
 
 /**
  * 处理作物生长阶段
  * 包括温度影响、肥料效果、区域政策加成、物流效率等
  */
 export function processCropGrowth(ctx: SimulationContext): void {
-    const { grid, zones, logs } = ctx;
+    const { grid, zones, logs, techBonuses } = ctx;
+
+    // 获取科技加成 - 作物生长速度
+    const growthSpeedBonus = techBonuses?.global?.cropGrowthSpeed || 0;
 
     ctx.grid = grid.map(row => row.map(cell => {
         if (cell.type !== CellType.FARM || !cell.item) {
@@ -36,7 +40,7 @@ export function processCropGrowth(ctx: SimulationContext): void {
         // 使用局部温度（已在 temperaturePhase 中计算）
         const localTemp = cell.temperature ?? ctx.baseAmbientTemp;
 
-        return processCropCell(cell, itemDef, zones, localTemp, logisticsEff, logs);
+        return processCropCell(cell, itemDef, zones, localTemp, logisticsEff, logs, growthSpeedBonus);
     }));
 }
 
@@ -49,7 +53,8 @@ function processCropCell(
     zones: any[] | undefined,
     localTemp: number,
     logisticsEff: number,
-    logs: StructuredLog[]
+    logs: StructuredLog[],
+    growthSpeedBonus: number = 0
 ): CellData {
     const newCell = { ...cell };
 
@@ -57,8 +62,8 @@ function processCropCell(
         return newCell;
     }
 
-    // 计算速度倍数（包含物流效率）
-    let speedMultiplier = 1.0 * logisticsEff;
+    // 计算速度倍数（包含物流效率和科技加成）
+    let speedMultiplier = 1.0 * logisticsEff + growthSpeedBonus;
 
     // 添加区域政策加成
     if (newCell.zoneId && zones) {

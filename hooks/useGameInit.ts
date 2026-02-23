@@ -146,6 +146,11 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
         thisWeek: { visitorCount: 0, totalRevenue: 0, averageSatisfaction: 0, occupancyRate: 0, trend: 'STABLE' },
         thisMonth: { visitorCount: 0, totalRevenue: 0, averageSatisfaction: 0, occupancyRate: 0, trend: 'STABLE' }
     },
+    buildingStorages: {
+        storages: [],
+        dailyConsumption: {},
+        lastUpdateDay: 0
+    },
 
     // Cheat System
     cheatMode: { enabled: false, uiOpen: false, infiniteStamina: false },
@@ -380,6 +385,15 @@ export function useGameInit() {
             ...(saveData.social || {})
         };
 
+        // Ensure buildingStorages is initialized for old saves
+        const mergedBuildingStorages = {
+            storages: [],
+            dailyConsumption: {},
+            lastUpdateDay: 0,
+            ...(base.buildingStorages || {}),
+            ...(saveData.buildingStorages || {})
+        };
+
         const restoredState: GameState = {
             ...base,
             ...saveData,
@@ -395,6 +409,8 @@ export function useGameInit() {
                 ...(saveData.environment || {}),
                 weatherTempModifier: saveData.environment?.weatherTempModifier ?? 5
             },
+            // Ensure buildingStorages is properly merged
+            buildingStorages: mergedBuildingStorages,
             gamePhase: GamePhase.PLAYING,
             network: preservedNetwork,
             playerId: state.playerId, 

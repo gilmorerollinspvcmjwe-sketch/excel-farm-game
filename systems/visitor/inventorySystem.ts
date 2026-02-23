@@ -437,10 +437,24 @@ export function processDailyConsumption(
     }
     
     // 计算每日消耗
-    // 注意: 这里假设可以通过某种方式获取建筑等级和当前游客数
-    // 在实际实现中，这些信息可能需要从其他地方获取
-    const buildingLevel = 1; // 默认值，实际应从建筑数据获取
-    const visitorCount = 0;  // 默认值，实际应从建筑数据获取
+    // 修复：从state.grid获取建筑等级，从state.visitors获取游客数
+    let buildingLevel = 1;
+    let visitorCount = 0;
+    
+    // 从grid中查找建筑数据
+    for (const row of state.grid) {
+        for (const cell of row) {
+            if (cell.id === buildingId) {
+                buildingLevel = cell.level || 1;
+                break;
+            }
+        }
+    }
+    
+    // 统计建筑中的游客数
+    visitorCount = state.visitors?.filter(
+        v => v.currentLocation === buildingId
+    ).length || 0;
     
     const requirements = calculateDailyConsumption(buildingType, visitorCount, buildingLevel);
     

@@ -1,6 +1,6 @@
 
 import React, { useState } from 'react';
-import { CellData, VisibilityState, GamePhase, CellType, ItemType, ResourceState, ZoneData, WorkerData, EnvironmentState, OnlinePlayer, ToolType, Merchant, RoadLevel } from '../../types';
+import { CellData, VisibilityState, GamePhase, CellType, ItemType, ResourceState, ZoneData, WorkerData, EnvironmentState, OnlinePlayer, ToolType, Merchant, RoadLevel, GameState } from '../../types';
 import { Info, ChevronRight, ChevronLeft, Pickaxe } from 'lucide-react';
 import { SidebarUnknown } from './sidebar/SidebarUnknown';
 import { SidebarUnowned } from './sidebar/SidebarUnowned';
@@ -33,7 +33,8 @@ interface SidebarProps {
   manualRefreshCount?: number; 
   merchant?: Merchant | null; 
   currentDay?: number;
-  visitors?: VisitorData[]; 
+  visitors?: VisitorData[];
+  state: GameState; 
   onAssignWorker: (cellId: string) => void;
   onRemoveWorker?: (workerId: string) => void; 
   onRecruitWorker?: () => void;
@@ -76,7 +77,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     onAssignWorker, onHireWorker, onInvestigateCandidate, onBuyItem, onSellItem, onExplore, onDemolish, zones,
     onMergeBuildings, onBuyLand, onBatchBuyLand, onSetPreferredSeed, onCraft, onCancelCraft, onCreateZone, onUpdateZonePolicy, onSplit, onRenameAnimal, onTrainWorker,
     onAssignResident, onEvictResident, onRelocateStart, onUpgrade, onAssist, onAddFuel, onPaveRoad, onCancelInfrastructure, onOpenView, onRemoveWorker, onRecruitWorker,
-    onlinePlayers = [], selectedTool, visitors = []
+    onlinePlayers = [], selectedTool, visitors = [], state
 }) => {
   const [isCollapsed, setIsCollapsed] = useState(false);
 
@@ -412,11 +413,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
           return (
               <SidebarConsumerBuilding
                   cell={cell}
+                  state={state}
                   resources={resources}
                   visitors={visitors}
+                  onRestock={(buildingId, items) => {}}
+                  onSetAutoRestock={(buildingId, enabled) => {}}
+                  onSetRestockThreshold={(buildingId, threshold) => {}}
                   onUpgrade={() => onUpgrade && onUpgrade(cell.id)}
                   onDemolish={onDemolish}
                   onRelocate={() => onRelocateStart && onRelocateStart(cell.id)}
+                  onAddFuel={() => onAddFuel && onAddFuel(cell.id)}
+                  onPaveRoad={(cellId, level) => onPaveRoad && onPaveRoad(cellId, level)}
+                  onCancelInfrastructure={(cellId) => onCancelInfrastructure && onCancelInfrastructure(cellId)}
+                  onAssist={(cellId) => onAssist && onAssist(cellId)}
                   playerId={playerId}
               />
           );

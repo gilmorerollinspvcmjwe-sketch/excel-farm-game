@@ -3,6 +3,14 @@ import { CellData, ResourceState, EnvironmentState, WeatherType, SeasonType, Wor
 import { StructuredLog } from '../workers/workerSimulation';
 
 /**
+ * 科技加成状态
+ */
+export interface TechBonusState {
+    global?: Record<string, number>;
+    categories?: Record<string, Record<string, number>>;
+}
+
+/**
  * 每日循环模拟上下文
  * 用于封装每日循环过程中需要共享的状态
  */
@@ -20,6 +28,9 @@ export interface SimulationContext {
     baseAmbientTemp: number;
     currentWeather: WeatherType;
     currentSeason: SeasonType;
+    
+    // 科技加成
+    techBonuses?: TechBonusState;
     
     // 累积的输出
     logs: StructuredLog[];

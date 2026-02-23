@@ -7,7 +7,7 @@ import {
   IconFarm, IconBarn, IconHouse, IconWarehouse, IconCompost, IconMarket, IconWell,
   IconBuild
 } from '../Icons';
-import { Flag, CheckCircle2, Zap, Battery, Users, Heart, Coins, Trees, Package, Landmark, Anvil } from 'lucide-react';
+import { Flag, CheckCircle2, Zap, Battery, Users, Heart, Coins, Trees, Package, Landmark, Anvil, Lightbulb } from 'lucide-react';
 import { DynamicIcon } from '../Icons';
 
 interface RibbonProps {
@@ -23,7 +23,7 @@ interface RibbonProps {
   onUnlockTech: (id: string) => void;
   onDevCheat: () => void; 
   hasBase?: boolean;
-  onViewChange: (view: 'MAP' | 'STAFF' | 'MANAGEMENT') => void;
+  onViewChange: (view: 'MAP' | 'STAFF' | 'MANAGEMENT' | 'TECH') => void;
   activeView: string;
   onOpenBox?: (itemId: string) => void; // NEW
 }
@@ -33,14 +33,14 @@ export const Ribbon: React.FC<RibbonProps> = ({
     onPlant, onHarvest, onBuild, onUnlockTech, onDevCheat, hasBase = true,
     onViewChange, activeView, onOpenBox
 }) => {
-  const [activeTab, setActiveTab] = useState<'home' | 'build' | 'tech'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'build'>('home');
   const [cheatClickCount, setCheatClickCount] = useState(0);
 
   useEffect(() => {
     if (!hasBase) setActiveTab('build');
   }, [hasBase]);
 
-  const handleTabClick = (tabId: 'home' | 'build' | 'tech') => {
+  const handleTabClick = (tabId: 'home' | 'build') => {
       onViewChange('MAP');
       setActiveTab(tabId);
       
@@ -243,7 +243,7 @@ export const Ribbon: React.FC<RibbonProps> = ({
                                           className={`flex flex-col items-center justify-center p-1 rounded h-[60px] w-[50px] text-center transition-all border border-transparent
                                               ${isLocked ? 'opacity-40 grayscale' : 'hover:bg-white hover:shadow-sm hover:border-gray-200'}
                                           `}
-                                          title={isLocked ? `需要科技: ${TECHS[def.requiredTech!].name}` : `${def.description}\n造价: ${def.cost.gold}G, ${def.cost.wood}W`}
+                                          title={isLocked ? `需要科技: ${TECHS[def.requiredTech!]?.name || def.requiredTech}` : `${def.description}\n造价: ${def.cost.gold}G, ${def.cost.wood}W`}
                                       >
                                           <div className="mb-1">{getBuildingIcon(def.type)}</div>
                                           <span className="text-[9px] leading-tight text-gray-700 truncate w-full">{def.name}</span>
@@ -257,35 +257,6 @@ export const Ribbon: React.FC<RibbonProps> = ({
                  </div>
             );
 
-        case 'tech': 
-            if (!hasBase) return <div className="flex items-center justify-center w-full h-full text-gray-400 italic">请先建立基地以解锁科技树。</div>;
-            return (
-                <div className="flex space-x-3 px-2 h-full items-center overflow-x-auto custom-scrollbar">
-                    {Object.values(TECHS).map(tech => {
-                        const isUnlocked = unlockedTechs.includes(tech.id);
-                        const canUnlock = !isUnlocked && tech.prerequisites.every(p => unlockedTechs.includes(p)) && resources.gold >= tech.cost.gold && resources.wood >= tech.cost.wood;
-                        
-                        return (
-                            <div key={tech.id} className={`flex flex-col justify-between p-2 rounded border h-[70px] w-[140px] text-xs relative shadow-sm flex-shrink-0 ${isUnlocked ? 'bg-green-50 border-green-300' : 'bg-white border-gray-300'}`}>
-                                <div className="flex justify-between items-start">
-                                    <span className="font-bold truncate" title={tech.name}>{tech.name}</span>
-                                    {isUnlocked ? <CheckCircle2 size={12} className="text-green-600"/> : <Zap size={12} className={canUnlock ? "text-blue-500" : "text-gray-300"}/>}
-                                </div>
-                                <div className="text-[9px] text-gray-500 truncate" title={tech.description}>{tech.description}</div>
-                                {!isUnlocked && (
-                                    <button 
-                                        disabled={!canUnlock}
-                                        onClick={() => onUnlockTech(tech.id)}
-                                        className={`mt-1 text-[9px] px-1 py-0.5 rounded border text-center w-full ${canUnlock ? 'bg-blue-600 text-white border-blue-700 hover:bg-blue-700' : 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'} transition-colors`}
-                                    >
-                                        {canUnlock ? `研发 ($${tech.cost.gold})` : '锁定'}
-                                    </button>
-                                )}
-                            </div>
-                        )
-                    })}
-                </div>
-            );
         default: return null;
     }
   };
@@ -298,7 +269,6 @@ export const Ribbon: React.FC<RibbonProps> = ({
         {[
           { id: 'home', label: '资产' },
           { id: 'build', label: '建设' },
-          { id: 'tech', label: '科技' },
         ].map(tab => (
           <button
             key={tab.id}
@@ -338,6 +308,20 @@ export const Ribbon: React.FC<RibbonProps> = ({
             `}
         >
             员工管理
+        </button>
+
+        <button
+            id="ribbon-tab-TECH"
+            onClick={() => onViewChange('TECH')}
+            className={`px-4 py-1 text-xs rounded-t transition-colors ml-1 flex items-center gap-1
+                ${activeView === 'TECH'
+                    ? 'bg-[#f3f2f1] text-[#217346] font-bold'
+                    : 'text-white/90 hover:bg-[#1e6b41]'
+                }
+            `}
+        >
+            <Lightbulb size={12} />
+            科技
         </button>
       </div>
       

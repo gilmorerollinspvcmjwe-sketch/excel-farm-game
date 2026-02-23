@@ -217,8 +217,9 @@ function updateVisitorEconomyState(
     });
     
     // 计算平均消费和满意度
+    // 修复：使用当日收入计算平均消费，而不是累加的moneySpent
     const averageSpending = visitors.length > 0 
-        ? visitors.reduce((sum, v) => sum + v.moneySpent, 0) / visitors.length 
+        ? revenue / visitors.length 
         : 0;
     const averageSatisfaction = visitors.length > 0 
         ? visitors.reduce((sum, v) => sum + v.satisfaction, 0) / visitors.length 
