@@ -99,6 +99,16 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
     playerId: getGuestPlayerId(), 
     userEmail: null,
     unlockedTechs: [],
+    
+    // Research System
+    currentResearch: null,
+    researchPoints: {
+        current: 0,
+        dailyIncome: 5,
+        totalSpent: 0,
+        totalEarned: 0
+    },
+
     workers: [],
     candidates: [], 
     lastTavernRefreshDay: 0, 
@@ -174,6 +184,17 @@ const getInitialState = (config: MapConfig = defaultMapConfig): GameState => ({
     clipboard: null,
     zones: [],
     activeEffects: [],
+
+    // Culture & Policy System
+    cultureState: {
+        current: 0,
+        dailyIncome: 0,
+        totalEarned: 0,
+        totalSpent: 0
+    },
+    unlockedPolicies: [],
+    activePolicies: [],
+
     hotbar: [
         ToolType.CURSOR,
         ToolType.HOE,

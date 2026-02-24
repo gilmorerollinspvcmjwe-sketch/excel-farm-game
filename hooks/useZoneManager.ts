@@ -9,7 +9,7 @@ export function useZoneManager(
     addLog: (message: string, options?: Partial<LogEntry>) => void,
     syncNetworkCell: (cell: CellData) => void
 ) {
-    const handleCreateZone = useCallback((name: string, color: string) => {
+    const handleCreateZone = useCallback((name: string, color: string, zoneType: ZonePolicy = ZonePolicy.NONE) => {
         setState(prev => {
             const selected = prev.selectedCells;
             if (selected.length === 0) return prev;
@@ -18,7 +18,7 @@ export function useZoneManager(
                 id: `zone-${Date.now()}`,
                 name: name || "新建区域",
                 color: color || "#217346",
-                policy: ZonePolicy.NONE,
+                zoneType: zoneType,
                 cells: selected.map(pos => prev.grid[pos.y][pos.x].id)
             };
 
@@ -45,12 +45,12 @@ export function useZoneManager(
         });
     }, [setState, addLog, syncNetworkCell]);
 
-    const handleUpdateZonePolicy = useCallback((zoneId: string, policy: ZonePolicy) => {
+    const handleUpdateZonePolicy = useCallback((zoneId: string, zoneType: ZonePolicy) => {
         setState(prev => ({
             ...prev,
-            zones: prev.zones.map(z => z.id === zoneId ? { ...z, policy } : z)
+            zones: prev.zones.map(z => z.id === zoneId ? { ...z, zoneType } : z)
         }));
-        addLog("已更新区域政策。", { type: 'system' });
+        addLog("已更新区域类型。", { type: 'system' });
     }, [setState, addLog]);
 
     const handleMergeBuildings = useCallback(() => {

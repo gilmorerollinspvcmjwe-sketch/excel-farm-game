@@ -30,7 +30,7 @@ export const canUnlockTech = (techId: string, state: GameState): boolean => {
     if (tech.cost.gold && (state.resources.gold || 0) < tech.cost.gold) return false;
     if (tech.cost.wood && (state.resources.wood || 0) < tech.cost.wood) return false;
     if (tech.cost.stone && (state.resources.stone || 0) < tech.cost.stone) return false;
-    if (tech.cost.researchPoints && (state.resources.researchPoints || 0) < tech.cost.researchPoints) return false;
+    if (tech.cost.researchPoints && (state.researchPoints?.current || 0) < tech.cost.researchPoints) return false;
 
     // Check Special Items
     if (tech.cost.specialItems) {

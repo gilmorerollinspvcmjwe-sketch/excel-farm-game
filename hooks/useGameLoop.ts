@@ -15,6 +15,8 @@ import { evaluateWorkerTriggers, processSocialNetwork } from '../systems/narrati
 import { createEffect } from '../systems/actions/utils';
 import { generateMerchant } from '../systems/merchantSystem';
 import { processVisitorDailyCycle } from '../systems/visitor';
+import { processDailyResearch } from '../systems/researchSystem';
+import { addDailyCulturePoints } from '../systems/cultureSystem';
 
 export function useGameLoop(
     state: GameState,
@@ -213,6 +215,12 @@ export function useGameLoop(
 
         // 11. VISITOR SYSTEM DAILY CYCLE
         nextState = processVisitorDailyCycle(nextState);
+
+        // 11.5. RESEARCH SYSTEM DAILY PROCESSING
+        nextState = processDailyResearch(nextState);
+
+        // 11.6. CULTURE SYSTEM DAILY PROCESSING
+        nextState = addDailyCulturePoints(nextState);
 
         // 12. Seasonal Report & Stats
         const isNewSeason = environmentState.currentSeason !== prev.environment.currentSeason;

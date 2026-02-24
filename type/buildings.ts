@@ -9,9 +9,9 @@ import {
   VisibilityState, 
   DiscoveryType, 
   DisasterType, 
-  ZonePolicy, 
   HazardType,
-  RoadLevel
+  RoadLevel,
+  ZonePolicy
 } from './enums';
 import { AquacultureData } from './aquaculture';
 
@@ -19,7 +19,7 @@ export interface ZoneData {
     id: string;
     name: string;
     color: string;
-    policy: ZonePolicy;
+    zoneType: ZonePolicy;
     cells: string[];
 }
 
@@ -198,6 +198,9 @@ export interface BuildingDef {
   // NEW: Logistics Params
   transportCapacity?: number; // For Warehouses (Base capacity)
   transportLoad?: number;     // Base load per tick for producers
+  
+  // NEW: Culture Output
+  cultureOutput?: number;      // Daily culture points output
 }
 
 export interface FacilityEntry {

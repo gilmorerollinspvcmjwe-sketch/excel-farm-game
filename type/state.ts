@@ -2,12 +2,14 @@
 import { GamePhase, CellType, ToolType, ItemType, AIProvider, MapOverlay } from './enums';
 import { CellData, ZoneData } from './buildings';
 import { ResourceState } from './items';
-import { LogEntry, WorkerData, NetworkState, AIModPack, EnvironmentState, EffectEvent, SeasonalStats } from './systems';
+import { LogEntry, WorkerData, NetworkState, AIModPack, EnvironmentState, EffectEvent, SeasonalStats, ResearchProgress, ResearchPointsState } from './systems';
 import { QuestInstance } from './quests';
 import { MapConfig } from './map';
 import { Expedition } from './rpg';
 import { SocialState } from './social';
-import { Merchant } from './merchant'; // New Import
+import { Merchant } from './merchant';
+import { CultureState } from './culture';
+import { ActivePolicy } from './policy'; // New Import
 import { VisitorData, VisitorEconomyState, VisitorQuest, RecruitCandidate, VisitorRequest, VisitorDashboardData, BuildingStorageState } from './visitor'; // Visitor System Import
 
 export interface ClipboardContent {
@@ -116,5 +118,16 @@ export interface GameState {
     categories?: Record<string, Record<string, number>>;
   };
   unlockedMechanics?: string[];
+  
+  // --- RESEARCH SYSTEM ---
+  currentResearch: ResearchProgress | null;  // 当前研究进度
+  researchPoints: ResearchPointsState;        // 研究点数状态
+  
+  // --- CULTURE & POLICY SYSTEM ---
+  cultureState: CultureState;                // 文化值状态
+  unlockedPolicies: string[];                // 已解锁政策ID列表
+  activePolicies: ActivePolicy[];            // 激活的政策列表
+
+  // --- TECH EFFECTS ---
   passiveIncome?: Record<string, number>;
 }

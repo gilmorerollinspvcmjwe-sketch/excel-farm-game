@@ -7,7 +7,7 @@ import {
   IconFarm, IconBarn, IconHouse, IconWarehouse, IconCompost, IconMarket, IconWell,
   IconBuild
 } from '../Icons';
-import { Flag, CheckCircle2, Zap, Battery, Users, Heart, Coins, Trees, Package, Landmark, Anvil, Lightbulb } from 'lucide-react';
+import { Flag, CheckCircle2, Zap, Battery, Users, Heart, Coins, Trees, Package, Landmark, Anvil, Lightbulb, BookOpen, Truck, Plane } from 'lucide-react';
 import { DynamicIcon } from '../Icons';
 
 interface RibbonProps {
@@ -23,7 +23,7 @@ interface RibbonProps {
   onUnlockTech: (id: string) => void;
   onDevCheat: () => void; 
   hasBase?: boolean;
-  onViewChange: (view: 'MAP' | 'STAFF' | 'MANAGEMENT' | 'TECH') => void;
+  onViewChange: (view: 'MAP' | 'STAFF' | 'MANAGEMENT' | 'TECH' | 'POLICY' | 'LOGISTICS' | 'VISITOR') => void;
   activeView: string;
   onOpenBox?: (itemId: string) => void; // NEW
 }
@@ -261,7 +261,7 @@ export const Ribbon: React.FC<RibbonProps> = ({
     }
   };
 
-  const showContent = activeView !== 'STAFF' && activeView !== 'MANAGEMENT';
+  const showContent = activeView !== 'STAFF' && activeView !== 'MANAGEMENT' && activeView !== 'TECH' && activeView !== 'POLICY' && activeView !== 'LOGISTICS' && activeView !== 'VISITOR';
 
   return (
     <div className="flex flex-col bg-white border-b border-gray-300 flex-shrink-0 shadow-sm z-40">
@@ -322,6 +322,48 @@ export const Ribbon: React.FC<RibbonProps> = ({
         >
             <Lightbulb size={12} />
             科技
+        </button>
+
+        <button
+            id="ribbon-tab-POLICY"
+            onClick={() => onViewChange('POLICY')}
+            className={`px-4 py-1 text-xs rounded-t transition-colors ml-1 flex items-center gap-1
+                ${activeView === 'POLICY'
+                    ? 'bg-[#f3f2f1] text-[#217346] font-bold'
+                    : 'text-white/90 hover:bg-[#1e6b41]'
+                }
+            `}
+        >
+            <BookOpen size={12} />
+            文化
+        </button>
+
+        <button
+            id="ribbon-tab-LOGISTICS"
+            onClick={() => onViewChange('LOGISTICS')}
+            className={`px-4 py-1 text-xs rounded-t transition-colors ml-1 flex items-center gap-1
+                ${activeView === 'LOGISTICS'
+                    ? 'bg-[#f3f2f1] text-[#217346] font-bold'
+                    : 'text-white/90 hover:bg-[#1e6b41]'
+                }
+            `}
+        >
+            <Truck size={12} />
+            物流
+        </button>
+
+        <button
+            id="ribbon-tab-VISITOR"
+            onClick={() => onViewChange('VISITOR')}
+            className={`px-4 py-1 text-xs rounded-t transition-colors ml-1 flex items-center gap-1
+                ${activeView === 'VISITOR'
+                    ? 'bg-[#f3f2f1] text-[#217346] font-bold'
+                    : 'text-white/90 hover:bg-[#1e6b41]'
+                }
+            `}
+        >
+            <Plane size={12} />
+            游客
         </button>
       </div>
       

@@ -22,7 +22,8 @@ import { SmithyView } from './components/screens/SmithyView';
 import { SocialMediaView } from './components/screens/SocialMediaView'; 
 import { LogisticsView } from './components/screens/LogisticsView'; // NEW
 import { VisitorManagement } from './components/visitor/VisitorManagement'; // NEW
-import { TechTreeView } from './components/screens/TechTreeView'; // NEW
+import { TechTreeView } from './components/screens/TechTreeView';
+import { PolicyView } from './components/screens/PolicyView'; // NEW
 import { SeasonalReport } from './components/ui/SeasonalReport'; 
 import { QuestLog } from './components/ui/QuestLog'; 
 import { BossModeOverlay } from './components/ui/BossModeOverlay'; 
@@ -141,7 +142,7 @@ export default function App() {
     handleCheatSetWeather
   } = useGameState();
 
-  const [activeView, setActiveView] = useState<SheetView | 'STAFF' | 'TECH'>('MAP'); 
+  const [activeView, setActiveView] = useState<SheetView | 'STAFF' | 'TECH' | 'POLICY' | 'LOGISTICS' | 'VISITOR'>('MAP'); 
   const [configLoaded, setConfigLoaded] = useState(false);
   const [loadingMsg, setLoadingMsg] = useState("正在连接云端数据库...");
   const [zoomLevel, setZoomLevel] = useState(1.0); 
@@ -687,6 +688,14 @@ export default function App() {
             <TechTreeView
                 gameState={state}
                 setGameState={setState}
+            />
+        </div>
+
+        {/* NEW: POLICY VIEW */}
+        <div className={`w-full h-full ${activeView === 'POLICY' ? 'block' : 'hidden'}`}>
+            <PolicyView
+                state={state}
+                setState={setState}
             />
         </div>
         

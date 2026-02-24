@@ -209,6 +209,16 @@ export type TechCategory =
   | 'EXPLORATION';   // 探索冒险
 
 /**
+ * 科技时代
+ */
+export type TechEra =
+  | 'PRIMITIVE'      // 原始时代
+  | 'AGRICULTURAL'   // 农耕时代
+  | 'INDUSTRIAL'     // 工业时代
+  | 'MODERN'         // 现代时代
+  | 'FUTURE';        // 未来时代
+
+/**
  * 科技效果类型
  */
 export type TechEffect =
@@ -238,12 +248,36 @@ export interface TechNode {
   name: string;
   description: string;
   category: TechCategory;
+  era?: TechEra;                    // 科技时代
   cost: TechCost;
   prerequisites: string[];
   effects: TechEffect[];
   mutuallyExclusive?: string[];
   icon?: string;
-  position?: { x: number; y: number };
+  position: { x: number; y: number }; // 网格位置坐标
+  researchDuration: number;           // 研究天数
+  recommendedPriority?: number;       // 推荐优先级
+}
+
+/**
+ * 研究进度
+ */
+export interface ResearchProgress {
+  techId: string;                     // 正在研究的科技ID
+  startDay: number;                   // 开始研究的天数
+  duration: number;                   // 总研究天数
+  currentProgress: number;            // 当前进度 0-100
+  assignedResearchers: string[];      // 分配的研究员ID
+}
+
+/**
+ * 研究点数状态
+ */
+export interface ResearchPointsState {
+  current: number;                    // 当前研究点数
+  dailyIncome: number;                // 每日产出
+  totalSpent: number;                 // 累计消耗
+  totalEarned: number;                // 累计获得
 }
 
 export interface OnlinePlayer {

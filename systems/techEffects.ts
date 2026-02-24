@@ -1,7 +1,7 @@
 /**
- * 科技效果处理系统
+ * 科技效果应用系统
  *
- * 处理各种科技效果的激活和应用
+ * 处理科技效果的应用和追踪
  */
 
 import { GameState } from '../type/state';
@@ -9,71 +9,192 @@ import { TechEffect, TechNode } from '../type/systems';
 import { LogEntry } from '../types';
 
 /**
- * 应用单个科技效果
- * @param state 游戏状态
- * @param effect 科技效果
- * @returns 更新后的游戏状态
+ * 应用科技效果
  */
-export function applyTechEffect(state: GameState, effect: TechEffect): GameState {
+export function applyTechEffects(state: GameState, tech: TechNode): GameState {
+  let newState = { ...state };
+
+  for (const effect of tech.effects) {
+    newState = applyEffect(newState, effect, tech.name);
+  }
+
+  return newState;
+}
+
+/**
+ * 应用单个效果
+ */
+function applyEffect(state: GameState, effect: TechEffect, techName: string): GameState {
   switch (effect.type) {
     case 'UNLOCK_BUILDING':
-      // 建筑解锁在建造系统中检查，这里只需记录日志
-      return addTechLog(state, `解锁建筑: ${effect.buildingId}`);
-
+      return applyUnlockBuilding(state, effect.buildingId, techName);
+    
     case 'UNLOCK_RECIPE':
-      // 配方解锁在相应建筑中检查
-      return addTechLog(state, `解锁配方: ${effect.recipeId}`);
-
+      return applyUnlockRecipe(state, effect.recipeId, techName);
+    
     case 'GLOBAL_BONUS':
-      // 全局加成存储在状态中，由相应系统读取
-      return applyGlobalBonus(state, effect.stat, effect.value);
-
+      return applyGlobalBonus(state, effect.stat, effect.value, techName);
+    
     case 'CATEGORY_BONUS':
-      // 类别加成存储在状态中
-      return applyCategoryBonus(state, effect.category, effect.stat, effect.value);
-
+      return applyCategoryBonus(state, effect.category, effect.stat, effect.value, techName);
+    
     case 'UNLOCK_MECHANIC':
-      // 机制解锁存储在状态中
-      return unlockMechanic(state, effect.mechanicId);
-
+      return applyUnlockMechanic(state, effect.mechanicId, techName);
+    
     case 'PASSIVE_INCOME':
-      // 被动收入存储在状态中，由每日循环处理
-      return addPassiveIncome(state, effect.resource, effect.amount);
-
+      return applyPassiveIncome(state, effect.resource, effect.amount, techName);
+    
     default:
       return state;
   }
 }
 
 /**
- * 应用科技的所有效果
- * @param state 游戏状态
- * @param tech 科技节点
- * @returns 更新后的游戏状态
+ * 应用解锁建筑效果
  */
-export function applyTechEffects(state: GameState, tech: TechNode): GameState {
-  let newState = { ...state };
-
-  // 应用所有效果
-  for (const effect of tech.effects) {
-    newState = applyTechEffect(newState, effect);
-  }
-
-  // 添加解锁日志
-  newState = addTechLog(newState, `解锁科技: ${tech.name}`);
-
-  return newState;
+function applyUnlockBuilding(state: GameState, buildingId: string, techName: string): GameState {
+  return addTechEffectLog(state, `【${techName}】解锁建筑: ${buildingId}`);
 }
 
 /**
- * 添加科技相关日志
- * @param state 游戏状态
- * @param message 日志消息
- * @returns 更新后的游戏状态
+ * 应用解锁配方效果
  */
-function addTechLog(state: GameState, message: string): GameState {
+function applyUnlockRecipe(state: GameState, recipeId: string, techName: string): GameState {
+  return addTechEffectLog(state, `【${techName}】解锁配方: ${recipeId}`);
+}
+
+/**
+ * 应用全局加成效果
+ */
+function applyGlobalBonus(state: GameState, stat: string, value: number, techName: string): GameState {
+  const techBonuses = state.techBonuses || { global: {}, categories: {} };
+
+  const newValue = (techBonuses.global?.[stat] || 0) + value;
+
+  const percentage = value > 0 ? `+${Math.round(value * 100)}%` : `${Math.round(value * 100)}%`;
+
+  return {
+    ...state,
+    techBonuses: {
+      ...techBonuses,
+      global: {
+        ...techBonuses.global,
+        [stat]: newValue
+      }
+    },
+    logs: [
+      ...state.logs,
+      {
+        id: `tech-effect-${Date.now()}`,
+        timestamp: `第 ${state.day} 天`,
+        message: `【${techName}】全局加成: ${stat} ${percentage}`,
+        type: 'system',
+        severity: 'success'
+      }
+    ]
+  };
+}
+
+/**
+ * 应用类别加成效果
+ */
+function applyCategoryBonus(
+  state: GameState, 
+  category: string, 
+  stat: string, 
+  value: number, 
+  techName: string
+): GameState {
+  const techBonuses = state.techBonuses || { global: {}, categories: {} };
+
+  const categoryBonuses = techBonuses.categories || {};
+  const currentCategoryBonuses = categoryBonuses[category] || {};
+  const newValue = (currentCategoryBonuses[stat] || 0) + value;
+
+  const percentage = value > 0 ? `+${Math.round(value * 100)}%` : `${Math.round(value * 100)}%`;
+
+  return {
+    ...state,
+    techBonuses: {
+      ...techBonuses,
+      categories: {
+        ...categoryBonuses,
+        [category]: {
+          ...currentCategoryBonuses,
+          [stat]: newValue
+        }
+      }
+    },
+    logs: [
+      ...state.logs,
+      {
+        id: `tech-effect-${Date.now()}`,
+        timestamp: `第 ${state.day} 天`,
+        message: `【${techName}】${category}类加成: ${stat} ${percentage}`,
+        type: 'system',
+        severity: 'success'
+      }
+    ]
+  };
+}
+
+/**
+ * 应用解锁机制效果
+ */
+function applyUnlockMechanic(state: GameState, mechanicId: string, techName: string): GameState {
+  const unlockedMechanics = state.unlockedMechanics || [];
+
+  if (unlockedMechanics.includes(mechanicId)) {
+    return state;
+  }
+
+  return {
+    ...state,
+    unlockedMechanics: [...unlockedMechanics, mechanicId],
+    logs: [
+      ...state.logs,
+      {
+        id: `tech-effect-${Date.now()}`,
+        timestamp: `第 ${state.day} 天`,
+        message: `【${techName}】解锁新功能: ${getMechanicName(mechanicId)}`,
+        type: 'system',
+        severity: 'success'
+      }
+    ]
+  };
+}
+
+/**
+ * 应用被动收入效果
+ */
+function applyPassiveIncome(state: GameState, resource: string, amount: number, techName: string): GameState {
+  const passiveIncome = state.passiveIncome || {};
+
+  return {
+    ...state,
+    passiveIncome: {
+      ...passiveIncome,
+      [resource]: (passiveIncome[resource] || 0) + amount
+    },
+    logs: [
+      ...state.logs,
+      {
+        id: `tech-effect-${Date.now()}`,
+        timestamp: `第 ${state.day} 天`,
+        message: `【${techName}】获得被动收入: ${resource} +${Math.round(amount * 100)}%/天`,
+        type: 'system',
+        severity: 'success'
+      }
+    ]
+  };
+}
+
+/**
+ * 添加科技效果日志
+ */
+function addTechEffectLog(state: GameState, message: string): GameState {
   const newLog: LogEntry = {
-    id: `tech-${Date.now()}`,
+    id: `tech-effect-${Date.now()}`,
     timestamp: `第 ${state.day} 天`,
     message,
     type: 'system',
@@ -87,101 +208,27 @@ function addTechLog(state: GameState, message: string): GameState {
 }
 
 /**
- * 应用全局加成
- * @param state 游戏状态
- * @param stat 属性名
- * @param value 加成值
- * @returns 更新后的游戏状态
+ * 获取机制名称
  */
-function applyGlobalBonus(state: GameState, stat: string, value: number): GameState {
-  const techBonuses = state.techBonuses || {};
-
-  return {
-    ...state,
-    techBonuses: {
-      ...techBonuses,
-      global: {
-        ...techBonuses.global,
-        [stat]: (techBonuses.global?.[stat] || 0) + value
-      }
-    }
+function getMechanicName(mechanicId: string): string {
+  const mechanicNames: Record<string, string> = {
+    'ADVANCED_SEEDS': '高级种子',
+    'ELITE_SEEDS': '精英种子',
+    'AUTO_HARVEST': '自动收获',
+    'TRADING': '交易系统',
+    'REMOTE_TRADING': '远程贸易',
+    'EXPLORATION': '探险系统',
+    'COMBAT': '战斗系统',
+    'ZONE_PLANNING': '区域规划',
+    'GUILD_SYSTEM': '公会系统',
+    'POLICY_SYSTEM': '政策系统'
   };
-}
 
-/**
- * 应用类别加成
- * @param state 游戏状态
- * @param category 类别
- * @param stat 属性名
- * @param value 加成值
- * @returns 更新后的游戏状态
- */
-function applyCategoryBonus(
-  state: GameState,
-  category: string,
-  stat: string,
-  value: number
-): GameState {
-  const techBonuses = state.techBonuses || {};
-
-  return {
-    ...state,
-    techBonuses: {
-      ...techBonuses,
-      categories: {
-        ...techBonuses.categories,
-        [category]: {
-          ...techBonuses.categories?.[category],
-          [stat]: (techBonuses.categories?.[category]?.[stat] || 0) + value
-        }
-      }
-    }
-  };
-}
-
-/**
- * 解锁机制
- * @param state 游戏状态
- * @param mechanicId 机制ID
- * @returns 更新后的游戏状态
- */
-function unlockMechanic(state: GameState, mechanicId: string): GameState {
-  const unlockedMechanics = state.unlockedMechanics || [];
-
-  if (unlockedMechanics.includes(mechanicId)) {
-    return state;
-  }
-
-  return {
-    ...state,
-    unlockedMechanics: [...unlockedMechanics, mechanicId]
-  };
-}
-
-/**
- * 添加被动收入
- * @param state 游戏状态
- * @param resource 资源类型
- * @param amount 收入数量
- * @returns 更新后的游戏状态
- */
-function addPassiveIncome(state: GameState, resource: string, amount: number): GameState {
-  const passiveIncome = state.passiveIncome || {};
-
-  return {
-    ...state,
-    passiveIncome: {
-      ...passiveIncome,
-      [resource]: (passiveIncome[resource] || 0) + amount
-    }
-  };
+  return mechanicNames[mechanicId] || mechanicId;
 }
 
 /**
  * 获取全局加成值
- * @param state 游戏状态
- * @param stat 属性名
- * @returns 加成值
  */
 export function getGlobalBonus(state: GameState, stat: string): number {
   return state.techBonuses?.global?.[stat] || 0;
@@ -189,10 +236,6 @@ export function getGlobalBonus(state: GameState, stat: string): number {
 
 /**
  * 获取类别加成值
- * @param state 游戏状态
- * @param category 类别
- * @param stat 属性名
- * @returns 加成值
  */
 export function getCategoryBonus(state: GameState, category: string, stat: string): number {
   return state.techBonuses?.categories?.[category]?.[stat] || 0;
@@ -200,65 +243,31 @@ export function getCategoryBonus(state: GameState, category: string, stat: strin
 
 /**
  * 检查机制是否已解锁
- * @param state 游戏状态
- * @param mechanicId 机制ID
- * @returns 是否已解锁
  */
 export function isMechanicUnlocked(state: GameState, mechanicId: string): boolean {
   return state.unlockedMechanics?.includes(mechanicId) || false;
 }
 
 /**
- * 获取被动收入
- * @param state 游戏状态
- * @returns 被动收入记录
+ * 获取科技效果描述
  */
-export function getPassiveIncome(state: GameState): Record<string, number> {
-  return state.passiveIncome || {};
-}
-
-/**
- * 处理每日被动收入
- * @param state 游戏状态
- * @returns 更新后的游戏状态
- */
-export function processPassiveIncome(state: GameState): GameState {
-  const passiveIncome = state.passiveIncome || {};
-  let newResources = { ...state.resources };
-  const logs: string[] = [];
-
-  for (const [resource, amount] of Object.entries(passiveIncome)) {
-    if (amount > 0) {
-      // 假设被动收入是百分比或固定值
-      if (resource === 'gold') {
-        const income = Math.floor(newResources.gold * amount);
-        newResources.gold += income;
-        if (income > 0) {
-          logs.push(`被动收入: ${income}G`);
-        }
-      }
-      // 可以扩展其他资源类型
-    }
+export function getEffectDescription(effect: TechEffect): string {
+  switch (effect.type) {
+    case 'UNLOCK_BUILDING':
+      return `解锁建筑: ${effect.buildingId}`;
+    case 'UNLOCK_RECIPE':
+      return `解锁配方: ${effect.recipeId}`;
+    case 'GLOBAL_BONUS':
+      const percentage = effect.value > 0 ? `+${Math.round(effect.value * 100)}%` : `${Math.round(effect.value * 100)}%`;
+      return `全局 ${effect.stat} ${percentage}`;
+    case 'CATEGORY_BONUS':
+      const catPercentage = effect.value > 0 ? `+${Math.round(effect.value * 100)}%` : `${Math.round(effect.value * 100)}%`;
+      return `${effect.category}类 ${effect.stat} ${catPercentage}`;
+    case 'UNLOCK_MECHANIC':
+      return `解锁功能: ${getMechanicName(effect.mechanicId)}`;
+    case 'PASSIVE_INCOME':
+      return `被动收入: ${effect.resource} +${Math.round(effect.amount * 100)}%/天`;
+    default:
+      return '未知效果';
   }
-
-  if (logs.length === 0) {
-    return state;
-  }
-
-  const newLogs = [...state.logs];
-  logs.forEach(message => {
-    newLogs.push({
-      id: `passive-${Date.now()}`,
-      timestamp: `第 ${state.day} 天`,
-      message,
-      type: 'system',
-      severity: 'normal'
-    });
-  });
-
-  return {
-    ...state,
-    resources: newResources,
-    logs: newLogs
-  };
 }

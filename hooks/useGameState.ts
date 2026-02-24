@@ -343,9 +343,20 @@ export function useGameState() {
     const handleCheatUnlockAllTech = useCallback(() => {
         setState(prev => ({
             ...prev,
-            unlockedTechs: Object.keys(TECHS)
+            unlockedTechs: Object.keys(TECHS),
+            unlockedMechanics: [...(prev.unlockedMechanics || []), 'POLICY_SYSTEM'],
+            cultureState: prev.cultureState ? {
+                ...prev.cultureState,
+                current: prev.cultureState.current + 1000,
+                totalEarned: prev.cultureState.totalEarned + 1000
+            } : { current: 1000, dailyIncome: 10, totalEarned: 1000, totalSpent: 0 },
+            researchPoints: prev.researchPoints ? {
+                ...prev.researchPoints,
+                current: prev.researchPoints.current + 1000,
+                totalEarned: prev.researchPoints.totalEarned + 1000
+            } : { current: 1000, dailyIncome: 10, totalEarned: 1000, totalSpent: 0 }
         }));
-        addLog("ADMIN: 已解锁所有科技树。", { type: 'system', severity: 'success' });
+        addLog("ADMIN: 已解锁所有科技和文化系统，赠送1000研究点和文化值。", { type: 'system', severity: 'success' });
     }, [setState, addLog]);
 
     const handleCheatSetDay = useCallback((newDay: number) => {
